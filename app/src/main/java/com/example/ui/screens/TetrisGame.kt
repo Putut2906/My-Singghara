@@ -618,12 +618,14 @@ fun TetrisGame(
     var racingTicks by remember { mutableStateOf(0) }
     var roadStripesOffset by remember { mutableStateOf(false) }
 
-    // Kolom tengah mobil 3 sel. Lane kanan memakai 7 (bukan 8) supaya badan
-    // mobil tidak menimpa sel tembok di kolom 9.
+    // Badan mobil kini selebar 2 sel (kolom pusat dan kolom+1), jadi tiga lajur
+    // muat tanpa tumpang tindih di jalan kolom 1..8: 2-3, 4-5, dan 6-7. Versi lama
+    // memakai pusat 2, 5, 7 sehingga lajur dua dan tiga berbagi kolom 6 dan
+    // dianggap satu lajur oleh uji tabrakan.
     fun getLaneCol(lane: Int): Int = when (lane) {
         0 -> 2
-        1 -> 5
-        else -> 7
+        1 -> 4
+        else -> 6
     }
 
     // ----------------------------------------
@@ -1241,10 +1243,11 @@ fun TetrisGame(
                 val obsCol = getLaneCol(obsLane)
                 val playerCol = getLaneCol(racingPlayerLane)
 
-                // Crash overlap formula. Badan mobil selebar 3 sel, jadi dua
-                // mobil bertabrakan saat jarak kolomnya kurang dari 3.
+                // Crash overlap formula. Mobil selebar 2 sel dan pusat lajur
+                // berjarak 2 kolom, jadi tabrakan hanya terjadi bila selisih
+                // kolomnya kurang dari 2 (lajur yang sama).
                 val overlapR = (16..19).any { pr -> pr >= nextR && pr <= nextR + 3 }
-                val overlapC = Math.abs(playerCol - obsCol) < 3
+                val overlapC = Math.abs(playerCol - obsCol) < 2
 
                 if (overlapR && overlapC) {
                     collisionDetected = true
@@ -1284,7 +1287,7 @@ fun TetrisGame(
         val rate = (32 - level * 2).coerceAtLeast(15)
         if (racingTicks % rate == 0) {
             val busyCols = racingObstacles.filter { it.first < 8 }.map { getLaneCol(it.second) }
-            val allowed = (0..2).filter { lane -> busyCols.none { Math.abs(getLaneCol(lane) - it) < 3 } }
+            val allowed = (0..2).filter { lane -> busyCols.none { Math.abs(getLaneCol(lane) - it) < 2 } }
             if (allowed.isNotEmpty()) {
                 val spawnL = allowed[Random.nextInt(allowed.size)]
                 racingObstacles.add(Pair(-6, spawnL))
@@ -1671,10 +1674,10 @@ fun TetrisGame(
                 // Player F1 car shape
                 val col = getLaneCol(racingPlayerLane)
                 val F1Car = listOf(
-                    Pair(19, col - 1), Pair(19, col + 1),
-                    Pair(18, col),
-                    Pair(17, col - 1), Pair(17, col), Pair(17, col + 1),
-                    Pair(16, col)
+                    Pair(19, col), Pair(19, col + 1),
+                    Pair(18, col), Pair(18, col + 1),
+                    Pair(17, col), Pair(17, col + 1),
+                    Pair(16, col), Pair(16, col + 1)
                 )
                 for (cell in F1Car) {
                     if (cell.first in 0 until rowsCount && cell.second in 0 until colsCount) {
@@ -1687,15 +1690,16 @@ fun TetrisGame(
                     val r = obs.first
                     val enemyCol = getLaneCol(obs.second)
                     
-                    val ec1 = Pair(r, enemyCol - 1)
+                    val ec1 = Pair(r, enemyCol)
                     val ec2 = Pair(r, enemyCol + 1)
                     val ec3 = Pair(r + 1, enemyCol)
-                    val ec4 = Pair(r + 2, enemyCol - 1)
+                    val ec4 = Pair(r + 1, enemyCol + 1)
                     val ec5 = Pair(r + 2, enemyCol)
                     val ec6 = Pair(r + 2, enemyCol + 1)
                     val ec7 = Pair(r + 3, enemyCol)
+                    val ec8 = Pair(r + 3, enemyCol + 1)
 
-                    val ecList = listOf(ec1, ec2, ec3, ec4, ec5, ec6, ec7)
+                    val ecList = listOf(ec1, ec2, ec3, ec4, ec5, ec6, ec7, ec8)
                     for (cell in ecList) {
                         if (cell.first in 0 until rowsCount && cell.second in 0 until colsCount) {
                             result[cell.first][cell.second] = 1
