@@ -18043,10 +18043,10 @@ class LocalHttpServer(
                 // Player F1 car
                 const col = getLaneCol(window.brickRacingLane);
                 const F1Car = [
-                    [19, col], [19, col + 1],
-                    [18, col], [18, col + 1],
-                    [17, col], [17, col + 1],
-                    [16, col], [16, col + 1]
+                    [19, col - 1], [19, col + 1],
+                    [18, col],
+                    [17, col - 1], [17, col], [17, col + 1],
+                    [16, col]
                 ];
                 for (let cell of F1Car) {
                     if (cell[0] >= 0 && cell[0] < 20 && cell[1] >= 0 && cell[1] < 10) {
@@ -18059,10 +18059,10 @@ class LocalHttpServer(
                     const r = obs.r;
                     const enemyCol = getLaneCol(obs.lane);
                     const ecList = [
-                        [r, enemyCol], [r, enemyCol + 1],
-                        [r + 1, enemyCol], [r + 1, enemyCol + 1],
-                        [r + 2, enemyCol], [r + 2, enemyCol + 1],
-                        [r + 3, enemyCol], [r + 3, enemyCol + 1]
+                        [r, enemyCol - 1], [r, enemyCol + 1],
+                        [r + 1, enemyCol],
+                        [r + 2, enemyCol - 1], [r + 2, enemyCol], [r + 2, enemyCol + 1],
+                        [r + 3, enemyCol]
                     ];
                     for (let cell of ecList) {
                         if (cell[0] >= 0 && cell[0] < 20 && cell[1] >= 0 && cell[1] < 10) {
@@ -18127,12 +18127,12 @@ class LocalHttpServer(
             return grid;
         }
 
-        // Sama seperti mobile: badan mobil 2 sel (col dan col+1) dan pusat lajur
-        // 2, 4, 6 sehingga tiga lajur menempati 2-3, 4-5, 6-7 tanpa tumpang tindih.
+        // Sama seperti mobile: badan mobil 3 sel dan lajur kanan memakai pusat 8,
+        // sehingga tiga lajur menempati 1-3, 4-6, dan 7-9 tanpa berbagi kolom.
         function getLaneCol(lane) {
             if (lane === 0) return 2;
-            if (lane === 1) return 4;
-            return 6;
+            if (lane === 1) return 5;
+            return 8;
         }
 
         function drawBrickGame() {
@@ -18713,14 +18713,14 @@ class LocalHttpServer(
             }
 
             // Check collision with player car (player is at row 16..19). Badan
-            // mobil selebar 2 sel dan pusat lajur berjarak 2 kolom, jadi tabrakan
+            // mobil selebar 3 sel dan pusat lajur berjarak 3 kolom, jadi tabrakan
             // Mobile menampilkan LIVES untuk mode ini, jadi tabrakan mengurangi nyawa
             // dan hanya berakhir habis nyawa (sebelumnya langsung game over).
             const playerCol = getLaneCol(window.brickRacingLane);
             if ((window.brickRacingInvul || 0) > 0) window.brickRacingInvul--;
             for (let obs of window.brickRacingObstacles) {
                 const obsCol = getLaneCol(obs.lane);
-                const overlapCol = Math.abs(playerCol - obsCol) < 2;
+                const overlapCol = Math.abs(playerCol - obsCol) < 3;
                 if (overlapCol && obs.r + 3 >= 16 && obs.r <= 19 && !window.brickRacingInvul) {
                     window.brickLives = Math.max(0, window.brickLives - 1);
                     updateBrickHUD();
@@ -18755,7 +18755,7 @@ class LocalHttpServer(
             if (window.brickRacingObstacles.length === 0 || (window.brickRacingObstacles[window.brickRacingObstacles.length - 1].r >= 8)) {
                 const busyCols = window.brickRacingObstacles.filter(o => o.r < 10).map(o => getLaneCol(o.lane));
                 const freeLanes = [0, 1, 2].filter(l =>
-                    busyCols.every(bc => Math.abs(getLaneCol(l) - bc) >= 2));
+                    busyCols.every(bc => Math.abs(getLaneCol(l) - bc) >= 3));
                 if (freeLanes.length > 0 && Math.random() < 0.6) {
                     const newLane = freeLanes[Math.floor(Math.random() * freeLanes.length)];
                     window.brickRacingObstacles.push({ r: -4, lane: newLane });
@@ -19235,7 +19235,10 @@ class LocalHttpServer(
                 window.brickTankBullets = sisa;
             }
 
-            // Peluru musuh: 3 tick per sel, 2 tick mulai level 4.
+            // Peluru musuh melaju SESUAI ARAH BIDIKANNYA (b[2]), sama seperti
+            // TetrisGame.kt L1501-1510. 3 tick per sel, 2 tick mulai level 4.
+            // Sebelumnya arah ini diabaikan sehingga tank yang terbit di pojok
+            // bawah dan menghadap ke atas malah menembakkan peluru ke bawah.
             const jedaLuruMusuh = lvl >= 4 ? 2 : 3;
             if (window.brickTankTicks % jedaLuruMusuh === 0) {
                 const sisaE = [];
@@ -19243,15 +19246,18 @@ class LocalHttpServer(
                 const playerCells = tankCellsAt(window.brickTankPos[0], window.brickTankPos[1], window.brickTankDir);
                 for (let i = 0; i < window.brickTankEnemyBullets.length; i++) {
                     const b = window.brickTankEnemyBullets[i];
-                    const r = b[0] + 1, c = b[1];
-                    if (r >= TANK_ROWS) continue;
+                    let r = b[0], c = b[1];
+                    if (b[2] === 0) r--; else if (b[2] === 1) r++; else if (b[2] === 2) c--; else c++;
+                    if (r < 0 || r >= TANK_ROWS || c < 0 || c >= TANK_COLS) continue;
+                    // Urutan sama seperti mobile: badan pemain diperiksa lebih dulu,
+                    // baru pembatalan dengan peluru pemain.
+                    if (playerCells.some(function (pc) { return pc[0] === r && pc[1] === c; })) { pemainKena = true; break; }
                     const vs = window.brickTankBullets.findIndex(function (pb) { return pb[0] === r && pb[1] === c; });
                     if (vs !== -1) {
                         window.brickTankBullets.splice(vs, 1);
                         playBrickBeep('nack');
                         continue;
                     }
-                    if (playerCells.some(function (pc) { return pc[0] === r && pc[1] === c; })) { pemainKena = true; break; }
                     sisaE.push([r, c, b[2]]);
                 }
                 if (pemainKena) { tankHitPlayer(); return; }
