@@ -811,6 +811,9 @@ class LocalHttpServer(
                     path.startsWith("/api/puzzle") -> {
                         handlePuzzleRoute(path, method, queryParams, output)
                     }
+                    path.startsWith("/api/brick") -> {
+                        handleBrickRoute(path, method, queryParams, output)
+                    }
                     else -> {
                         sendResponse(output, 404, "Not Found", "text/plain", "404 Not Found")
                     }
@@ -2231,6 +2234,43 @@ class LocalHttpServer(
             sendJsonResponse(output, JSONObject().put("success", false).put("message", "Rute puzzle tidak dikenal").toString(), 404)
         } catch (e: Exception) {
             sendResponse(output, 500, "Error", "text/plain", e.message ?: "Gagal memuat gambar tema")
+        }
+    }
+
+    /**
+     * Sajikan rekaman efek suara Brick Game dari res/raw supaya browser PC memutar
+     * AUDIO YANG SAMA dengan mobile. TetrisGame.kt memuat lewat SoundPool (maxStreams 8,
+     * volume 0.9) hanya untuk id 01, 02, 03, 04, 05, 06, 07, 08, 11, dan 13; id lain
+     * (termasuk mr_9999_00) tidak pernah dipakai, jadi ikut ditolak di sini.
+     */
+    private fun handleBrickRoute(path: String, method: String, queryParams: Map<String, String>, output: OutputStream) {
+        try {
+            if (path == "/api/brick/sound" && method == "GET") {
+                val allowed = setOf("01", "02", "03", "04", "05", "06", "07", "08", "11", "13")
+                val id = (queryParams["id"] ?: "").trim()
+                if (!allowed.contains(id)) {
+                    sendResponse(output, 404, "Not Found", "text/plain", "Efek suara tidak dikenal")
+                    return
+                }
+                val resId = when (id) {
+                    "01" -> com.example.R.raw.mr_9999_01
+                    "02" -> com.example.R.raw.mr_9999_02
+                    "03" -> com.example.R.raw.mr_9999_03
+                    "04" -> com.example.R.raw.mr_9999_04
+                    "05" -> com.example.R.raw.mr_9999_05
+                    "06" -> com.example.R.raw.mr_9999_06
+                    "07" -> com.example.R.raw.mr_9999_07
+                    "08" -> com.example.R.raw.mr_9999_08
+                    "11" -> com.example.R.raw.mr_9999_11
+                    else -> com.example.R.raw.mr_9999_13
+                }
+                val bytes = context.resources.openRawResource(resId).use { it.readBytes() }
+                sendBinaryResponse(output, 200, "OK", "audio/wav", bytes, cacheable = true)
+                return
+            }
+            sendJsonResponse(output, JSONObject().put("success", false).put("message", "Rute brick tidak dikenal").toString(), 404)
+        } catch (e: Exception) {
+            sendResponse(output, 500, "Error", "text/plain", e.message ?: "Gagal memuat efek suara")
         }
     }
 
@@ -12214,14 +12254,14 @@ class LocalHttpServer(
                 <div class="sidebar-group">
                     <div class="sidebar-group-header d-flex align-items-center justify-content-between text-uppercase fw-bold mb-1" onclick="toggleSidebarGroup('grp-game-emulator')" title="Game &amp; Emulator">
                         <span class="d-flex align-items-center gap-2">
-                            <i class="bi bi-gamepad-fill fs-5 sidebar-group-icon" style="color: #306230;"></i>
+                            <i class="bi bi-controller fs-5 sidebar-group-icon" style="color: #306230;"></i>
                             <span class="nav-text">Game &amp; Emulator</span>
                         </span>
                         <i class="bi bi-chevron-right nav-text group-chevron" id="chevron-grp-game-emulator"></i>
                     </div>
                     <div class="sidebar-sub-items ps-2" id="grp-game-emulator" style="display: none;">
                         <div class="sidebar-popover-title d-none fw-bold text-uppercase px-2 py-1 mb-2 border-bottom border-secondary border-opacity-25 small" style="color: #306230;">
-                            <i class="bi bi-gamepad-fill me-1"></i> Game &amp; Emulator
+                            <i class="bi bi-controller me-1"></i> Game &amp; Emulator
                         </div>
                         <div class="nav-link-item" onclick="switchTab('j2me', this)" data-title="J2ME Loader">
                             <i class="bi bi-controller fs-5" style="color: #306230;"></i>
@@ -15539,7 +15579,7 @@ class LocalHttpServer(
                                             <i class="bi ${dol}{window.puzzleSoundEnabled ? 'bi-volume-up-fill' : 'bi-volume-mute-fill'}" style="font-size: 14px;"></i>
                                         </button>
                                         <button class="btn btn-sm ${dol}{window.puzzleMusicEnabled ? 'btn-outline-warning' : 'btn-outline-secondary'} rounded-circle d-flex align-items-center justify-content-center" style="width: 32px; height: 32px; padding: 0;" onclick="togglePuzzleMusic()" title="Musik Latar">
-                                            <i class="bi ${dol}{window.puzzleMusicEnabled ? 'bi-music-note-beamed' : 'bi-music-note-off'}" style="font-size: 14px;"></i>
+                                            <i class="bi ${dol}{window.puzzleMusicEnabled ? 'bi-music-note-beamed' : 'bi-music-note'}" style="font-size: 14px;"></i>
                                         </button>
                                         <button class="btn btn-sm btn-outline-info rounded-circle d-flex align-items-center justify-content-center" style="width: 32px; height: 32px; padding: 0;" onclick="togglePuzzlePause()" title="Jeda Permainan">
                                             <i class="bi ${dol}{window.puzzleIsPaused ? 'bi-play-circle' : 'bi-pause-circle'}" style="font-size: 14px;"></i>
@@ -16277,7 +16317,7 @@ class LocalHttpServer(
             { id: 'alam', title: 'Alam', subtitle: 'Pegunungan & Air Terjun Tropis', icon: 'bi-tree-fill', image: 'alam' },
             { id: 'hewan', title: 'Hewan', subtitle: 'Harimau Rimba Tropis', icon: 'bi-emoji-dizzy-fill', image: 'hewan' },
             { id: 'karya_seni', title: 'Karya Seni', subtitle: 'Stupa Borobudur Senja Keemasan', icon: 'bi-bank', image: 'karya_seni' },
-            { id: 'foto_pribadi', title: 'Foto Galeri', subtitle: 'Pilih Foto Pribadi dari Galeri HP', icon: 'bi-photo-library-fill', image: null },
+            { id: 'foto_pribadi', title: 'Foto Galeri', subtitle: 'Pilih Foto Pribadi dari Galeri HP', icon: 'bi-images', image: null },
             { id: 'angka_klasik', title: 'Angka Klasik', subtitle: '15-Puzzle Ubin Kayu Tradisional', icon: 'bi-grid-3x3-gap-fill', image: null }
         ];
         // Palet light-mode mobile (PuzzleAccentDeep dst.) agar terasa identik.
@@ -16934,53 +16974,62 @@ class LocalHttpServer(
         // Theme Block Colors (Index 1..7) with Dark / Light / Classic / Neon modes
         const BRICK_THEME_PALETTES = {
             dark: {
-                bg: '#0F172A',
-                border: '#38BDF8',
+                // Warna dasar & blok mengikuti blockColors cabang gelap TetrisGame.kt.
+                bg: '#0D121B',
+                border: '#00FFD2',
                 grid: '#1E293B',
+                gridAlpha: 0.4,
                 textColor: '#F8FAFC',
-                accentColor: '#38BDF8',
+                accentColor: '#00FFD2',
                 colors: [
-                    '#0F172A', // 0: empty
-                    '#38BDF8', // 1: Sky Blue
-                    '#22C55E', // 2: Emerald Green
-                    '#A855F7', // 3: Purple
-                    '#F59E0B', // 4: Amber
-                    '#EF4444', // 5: Rose Red
-                    '#06B6D4', // 6: Cyan
-                    '#EC4899'  // 7: Pink
+                    '#0D121B', // 0: empty
+                    '#00FFD2', // 1: Cyan Neon
+                    '#FF007F', // 2: Cyber Pink
+                    '#7000FF', // 3: Electric Violet
+                    '#39FF14', // 4: Lime
+                    '#FFCC00', // 5: Yellow
+                    '#FF5E00', // 6: Orange
+                    '#00FF66'  // 7: Mint
                 ]
             },
             light: {
-                bg: '#F8FAFC',
-                border: '#0284C7',
-                grid: '#E2E8F0',
-                textColor: '#0F172A',
-                accentColor: '#0284C7',
+                // blockColors cabang terang TetrisGame.kt L543-551.
+                bg: '#E9F0EE',
+                border: '#059669',
+                grid: '#CBD5E1',
+                gridAlpha: 0.5,
+                textColor: '#111827',
+                accentColor: '#059669',
                 colors: [
-                    '#F8FAFC', // 0: empty
+                    '#E9F0EE', // 0: empty
                     '#0284C7', // 1: Brand Blue
-                    '#10B981', // 2: Emerald
+                    '#DB2777', // 2: Pink
                     '#7C3AED', // 3: Violet
-                    '#D97706', // 4: Amber
-                    '#DC2626', // 5: Red
-                    '#0891B2', // 6: Cyan
-                    '#DB2777'  // 7: Pink
+                    '#16A34A', // 4: Green
+                    '#D97706', // 5: Amber
+                    '#EA580C', // 6: Orange
+                    '#059669'  // 7: Emerald
                 ]
             },
             classic: {
+                // Mode monokrom mobile hanyalah DUA warna: pemain (indeks 2) memakai
+                // #306230 dan SEMUA blok lain #0F380F di atas latar #9BBC0F, jadi
+                // daftar hijau bertingkat versi lama dibuat menyamai aslinya.
                 bg: '#9BBC0F',
                 border: '#306230',
-                grid: '#8BAC0F',
+                grid: '#306230',
+                gridAlpha: 0.08,
                 textColor: '#0F380F',
-                accentColor: '#306230',
+                accentColor: '#0F380F',
+                mono: true,
                 colors: [
-                    '#9BBC0F', // 0: Empty
-                    '#306230', // 1: Active Piece dark
-                    '#0F380F', // 2: Tetris block color
-                    '#4C5E03', // 3: Medium green
-                    '#2C3E02', // 4: Dark green
-                    '#1B2C01', // 5: Deep green
-                    '#0A1B00', // 6: Extra dark
+                    '#9BBC0F', // 0: empty
+                    '#0F380F', // 1: blok biasa
+                    '#306230', // 2: objek pemain
+                    '#0F380F', // 3
+                    '#0F380F', // 4
+                    '#0F380F', // 5
+                    '#0F380F', // 6
                     '#0F380F'  // 7
                 ]
             },
@@ -17050,8 +17099,64 @@ class LocalHttpServer(
             return window.brickAudioCtx;
         }
 
+        // Pemetaan kejadian -> id rekaman. Angkanya persis tabel brickSoundIds pada
+        // TetrisGame.kt (L397-420): TONE_PROP_ACK=_05, TONE_CDMA_PIP=_06, TONE_DTMF_1=_11,
+        // TONE_CDMA_ABBR_ALERT=_04, TONE_PROP_BEEP=_01, TONE_PROP_BEEP2=_07,
+        // TONE_PROP_NACK=_13, TONE_DTMF_S=_02, TONE_DTMF_B=_03, TONE_DTMF_0=_08.
+        const BRICK_SOUND_SAMPLES = {
+            move: '05', rotate: '05', drop: '01', clear: '02', gameover: '04',
+            shoot: '11', enemyshot: '07', spawn: '01', hit: '05', crash: '06',
+            eat: '03', paddle: '01', brick: '08', nack: '13', powerup: '05'
+        };
+
+        // SoundPool mobile memakai maxStreams 8 dan volume 0.9, jadi tiap sampel disiapkan
+        // beberapa suara (voice) agar kejadian beruntun bisa tumpang tindih, bukan terpotong.
+        window.brickSamplePool = {};
+        window.brickSampleVoice = {};
+        window.brickSoundsLoaded = false;
+        const BRICK_VOICES_PER_SAMPLE = 3;
+
+        function preloadBrickSounds() {
+            if (window.brickSoundsLoaded) return;
+            window.brickSoundsLoaded = true;
+            const ids = {};
+            Object.keys(BRICK_SOUND_SAMPLES).forEach(function (k) { ids[BRICK_SOUND_SAMPLES[k]] = true; });
+            Object.keys(ids).forEach(function (id) {
+                const voices = [];
+                for (let v = 0; v < BRICK_VOICES_PER_SAMPLE; v++) {
+                    try {
+                        const a = new Audio('/api/brick/sound?id=' + id);
+                        a.preload = 'auto';
+                        a.volume = 0.9;
+                        voices.push(a);
+                    } catch (e) { }
+                }
+                window.brickSamplePool[id] = voices;
+                window.brickSampleVoice[id] = 0;
+            });
+        }
+
+        function playBrickSample(id) {
+            const voices = window.brickSamplePool[id];
+            if (!voices || !voices.length) return false;
+            const idx = (window.brickSampleVoice[id] || 0) % voices.length;
+            window.brickSampleVoice[id] = idx + 1;
+            try {
+                const a = voices[idx];
+                if (a.readyState < 1) return false;
+                a.currentTime = 0;
+                const pr = a.play();
+                if (pr && pr.catch) pr.catch(function () { });
+                return true;
+            } catch (e) { return false; }
+        }
+
         function playBrickBeep(type) {
             if (!window.brickSoundEnabled) return;
+            // Utamakan rekaman asli dari APK supaya identik dengan mobile; kalau belum
+            // siap (mis. belum ada interaksi pengguna), pakai sintesis sebagai cadangan.
+            const sampleId = BRICK_SOUND_SAMPLES[type];
+            if (sampleId && playBrickSample(sampleId)) return;
             try {
                 const ctx = getBrickAudioCtx();
                 if (!ctx) return;
@@ -17128,6 +17233,17 @@ class LocalHttpServer(
                     gain.gain.exponentialRampToValueAtTime(0.001, now + 0.65);
                     osc.start(now);
                     osc.stop(now + 0.65);
+                } else {
+                    // Nama lain (enemyshot, spawn, eat, paddle, brick, nack, powerup) tidak
+                    // punya bentuk gelombang khusus. Cadangan mobile sendiri hanya memanggil
+                    // ToneGenerator.startTone(type, 70), jadi nada pendek seragam ini yang
+                    // paling dekat perilakunya ketika berkas WAV belum sempat dimuat.
+                    osc.type = 'square';
+                    osc.frequency.setValueAtTime(660, now);
+                    gain.gain.setValueAtTime(0.07, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
+                    osc.start(now);
+                    osc.stop(now + 0.07);
                 }
             } catch (e) {
                 console.warn('Audio error', e);
@@ -17182,7 +17298,7 @@ class LocalHttpServer(
                             </div>
 
                             <!-- LCD SCREEN HOUSING (ENLARGED GAME AREA) -->
-                            <div class="brick-game-lcd-frame mb-3">
+                            <div class="brick-game-lcd-frame mb-3" id="brickLcdFrame">
                                 <div class="brick-game-lcd p-2 p-sm-3 d-flex justify-content-center align-items-start gap-2 gap-sm-3">
                                     
                                     <!-- 10x20 MAIN MATRIX CANVAS (ENLARGED 240x480) -->
@@ -17324,6 +17440,7 @@ class LocalHttpServer(
             `;
 
             document.getElementById('tab-content').innerHTML = html;
+            preloadBrickSounds();
             setupBrickKeyboardListeners();
             setupBrickGamepadListeners();
             // Klik baris lobi memilih mode (selectLobbyGame sebelumnya tidak pernah terpanggil).
@@ -17449,7 +17566,8 @@ class LocalHttpServer(
                 spawnTankWave(1);
             }
 
-            playBrickBeep('rotate');
+            // Mobile senyap saat memulai permainan (resetAndStartGame tidak
+            // memanggil playBeep), jadi tidak ada bunyi di sini.
             updateBrickHUD();
             startBrickGameLoop();
         }
@@ -17463,7 +17581,7 @@ class LocalHttpServer(
             window.brickCurrentPiece = null;
             // Panel kanan kembali menampilkan rekor dari mode yang sedang disorot.
             window.brickHighScore = brickReadHi(window.brickSelectedLobbyId);
-            playBrickBeep('move');
+            playBrickBeep('nack');
             updateBrickHUD();
             drawBrickGame();
             drawBrickNext();
@@ -17763,13 +17881,40 @@ class LocalHttpServer(
             }, 50);
         }
 
+        // Guncangan layar saat kalah. Mobile memakai LaunchedEffect(isGameOver) dengan 9
+        // kunci offset dan delay 40 ms (total 360 ms), HANYA untuk Tetris, dan yang
+        // bergeser hanya panel LCD, bukan seluruh casing. Angka kunci diambil apa adanya
+        // dari TetrisGame.kt L567-571 supaya gerakannya identik.
+        const BRICK_SHAKE_STEPS = [
+            [-12, 8], [10, -9], [-9, -6], [7, 7], [-6, 4], [4, -4], [-3, 2], [2, -1], [0, 0]
+        ];
+        function startBrickScreenShake() {
+            const frame = document.getElementById('brickLcdFrame');
+            if (!frame) return;
+            if (window.brickShakeTimer) clearInterval(window.brickShakeTimer);
+            let i = 0;
+            window.brickShakeTimer = setInterval(function () {
+                if (i >= BRICK_SHAKE_STEPS.length) {
+                    clearInterval(window.brickShakeTimer);
+                    window.brickShakeTimer = null;
+                    frame.style.transform = '';
+                    return;
+                }
+                frame.style.transform = 'translate(' + BRICK_SHAKE_STEPS[i][0] + 'px,' + BRICK_SHAKE_STEPS[i][1] + 'px)';
+                i++;
+            }, 40);
+        }
+
         function handleBrickGameOver() {
             window.brickGameOver = true;
             if (window.brickInterval) clearInterval(window.brickInterval);
             window.brickInterval = null;
             window.brickCurrentPiece = null;
             checkAndUpdateHighScore();
-            playBrickBeep('gameover');
+            // Mobile hanya membunyikan TONE_CDMA_ABBR_ALERT untuk Tetris dan Breakout;
+            // mode lain berhenti tanpa nada khusus.
+            if (window.brickGameType === 1 || window.brickGameType === 5) playBrickBeep('gameover');
+            if (window.brickGameType === 1) startBrickScreenShake();
             drawBrickGame();
         }
 
@@ -18008,6 +18153,10 @@ class LocalHttpServer(
 
             // Draw background cell bevel grids ONLY during active gameplay (polos / tanpa grid saat menu pilihan game)
             if (window.brickGameType !== 0) {
+                // Mobile memakai garis 0.5 px dengan alpha per tema: gelap 0.4, terang 0.5,
+                // monokrom #306230 di 0.08.
+                ctx.save();
+                if (palette.gridAlpha !== undefined) ctx.globalAlpha = palette.gridAlpha;
                 for (let r = 0; r < 20; r++) {
                     for (let c = 0; c < 10; c++) {
                         ctx.strokeStyle = palette.grid;
@@ -18015,6 +18164,7 @@ class LocalHttpServer(
                         ctx.strokeRect(c * blockSize, r * blockSize, blockSize, blockSize);
                     }
                 }
+                ctx.restore();
             }
 
             // LOBBY (GAME TYPE 0): daftar 6 baris dengan kursor, sama seperti lobi
@@ -18088,7 +18238,17 @@ class LocalHttpServer(
                     const colorIdx = matrix[r][c];
                     if (colorIdx > 0) {
                         const colorHex = palette.colors[colorIdx % palette.colors.length] || palette.colors[1];
-                        drawPyramidBlock(ctx, c * blockSize, r * blockSize, blockSize, colorHex, false);
+                        if (palette.mono) {
+                            // Sel monokrom mobile bukan piramida: kotak rata dengan inset
+                            // 1 px, lalu garis hitam alpha 0.25 setebal 1.3 px pada inset 3 px.
+                            ctx.fillStyle = colorHex;
+                            ctx.fillRect(c * blockSize + 1, r * blockSize + 1, blockSize - 2, blockSize - 2);
+                            ctx.strokeStyle = 'rgba(0,0,0,0.25)';
+                            ctx.lineWidth = 1.3;
+                            ctx.strokeRect(c * blockSize + 3, r * blockSize + 3, blockSize - 6, blockSize - 6);
+                        } else {
+                            drawPyramidBlock(ctx, c * blockSize, r * blockSize, blockSize, colorHex, false);
+                        }
                     }
                 }
             }
@@ -18120,6 +18280,17 @@ class LocalHttpServer(
                 ctx.fillStyle = palette.colors[2] || '#EF4444';
                 ctx.font = 'bold 20px monospace';
                 ctx.textAlign = 'center';
+                // Border berkedip khusus Tetris, meniru syarat globalTicks % 8 < 4 pada
+                // mobile. Karena loop berhenti saat game over, keliminya ikut membeku
+                // persis seperti perilaku aplikasi aslinya.
+                if (window.brickGameType === 1 && (window.brickGlobalTicks % 8) < 4) {
+                    ctx.strokeStyle = (palette.colors[2] || '#FF007F');
+                    ctx.globalAlpha = 0.5;
+                    ctx.lineWidth = 3;
+                    ctx.strokeRect(20, 160, 200, 170);
+                    ctx.globalAlpha = 1.0;
+                }
+
                 ctx.fillText('GAME OVER', 120, 202);
 
                 ctx.fillStyle = '#FFFFFF';
@@ -18178,6 +18349,22 @@ class LocalHttpServer(
         // ==========================================
         // --- INPUT DISPATCHERS ---
         // ==========================================
+        // Mobile hanya membunyikan TONE_PROP_ACK bila gerak benar-benar terjadi;
+        // gerakan yang mentok tepi atau ditolak tidak bersuara. Fungsi ini
+        // mengambil posisi terkini supaya pemanggil bisa membanding sebelum/sesudah.
+        function brickSnapshotPos() {
+            switch (window.brickGameType) {
+                case 1: return (window.brickCurRow || 0) + ':' + (window.brickCurCol || 0);
+                case 2: return String(window.brickShooterCol);
+                case 3: return String(window.brickRacingLane);
+                case 4: return window.brickSnakePendingDir
+                    ? window.brickSnakePendingDir.r + ':' + window.brickSnakePendingDir.c : '0:0';
+                case 5: return String(window.brickBreakoutPaddleCol);
+                case 6: return (window.brickTankRow || 0) + ':' + (window.brickTankCol || 0) + ':' + (window.brickTankDir || 0);
+                default: return '';
+            }
+        }
+
         function brickInputLeft() {
             if (window.brickGameOver || window.brickIsPaused) return;
             if (window.brickGameType === 0) {
@@ -18186,13 +18373,14 @@ class LocalHttpServer(
                 playBrickBeep('move');
                 drawBrickGame();
             } else if (window.brickGameType > 0) {
+                const before = brickSnapshotPos();
                 if (window.brickGameType === 1) moveTetrisLeft();
                 else if (window.brickGameType === 2) window.brickShooterCol = Math.max(1, window.brickShooterCol - 1);
                 else if (window.brickGameType === 3) window.brickRacingLane = Math.max(0, window.brickRacingLane - 1);
                 else if (window.brickGameType === 4) queueSnakeDir(0, -1);
                 else if (window.brickGameType === 5) window.brickBreakoutPaddleCol = Math.max(1, window.brickBreakoutPaddleCol - 1);
                 else if (window.brickGameType === 6) moveTank(0, -1, 3);
-                playBrickBeep('move');
+                if (brickSnapshotPos() !== before) playBrickBeep('move');
                 drawBrickGame();
             }
         }
@@ -18205,13 +18393,14 @@ class LocalHttpServer(
                 playBrickBeep('move');
                 drawBrickGame();
             } else if (window.brickGameType > 0) {
+                const before = brickSnapshotPos();
                 if (window.brickGameType === 1) moveTetrisRight();
                 else if (window.brickGameType === 2) window.brickShooterCol = Math.min(8, window.brickShooterCol + 1);
                 else if (window.brickGameType === 3) window.brickRacingLane = Math.min(2, window.brickRacingLane + 1);
                 else if (window.brickGameType === 4) queueSnakeDir(0, 1);
                 else if (window.brickGameType === 5) window.brickBreakoutPaddleCol = Math.min(8, window.brickBreakoutPaddleCol + 1);
                 else if (window.brickGameType === 6) moveTank(0, 1, 1);
-                playBrickBeep('move');
+                if (brickSnapshotPos() !== before) playBrickBeep('move');
                 drawBrickGame();
             }
         }
@@ -18418,7 +18607,7 @@ class LocalHttpServer(
                     window.brickLevel++;
                 }
                 checkAndUpdateHighScore();
-                playBrickBeep('clear');
+                for (let i = 0; i < cleared; i++) playBrickBeep('clear');
                 updateBrickHUD();
             } else {
                 playBrickBeep('drop');
@@ -18449,7 +18638,8 @@ class LocalHttpServer(
             window.brickShooterBullets = window.brickShooterBullets.filter(b => b.r >= 0);
 
             // Move enemies down
-            const moveThreshold = Math.max(4, 18 - window.brickLevel * 2);
+            // Mobile: creepThreshold = (16 - level) dengan lantai 3.
+            const moveThreshold = Math.max(3, 16 - window.brickLevel);
             if (window.brickShooterTicks % moveThreshold === 0) {
                 for (let i = 0; i < window.brickShooterEnemies.length; i++) {
                     window.brickShooterEnemies[i].r += 1;
@@ -18463,7 +18653,7 @@ class LocalHttpServer(
                     bullet.c === enemy.c && (bullet.r === enemy.r || bullet.r === enemy.r - 1));
                 if (hitIdx !== -1) {
                     window.brickShooterBullets.splice(hitIdx, 1);
-                    window.brickScore += 50;
+                    window.brickScore += 15;
                     checkAndUpdateHighScore();
                     updateBrickHUD();
                     playBrickBeep('hit');
@@ -18510,11 +18700,18 @@ class LocalHttpServer(
         // ==========================================
         function updateRacing() {
             window.brickRacingTicks++;
-            const speedLimit = Math.max(1, 6 - Math.floor(window.brickLevel / 2));
-            if (window.brickRacingTicks % speedLimit !== 0) return;
+            // Mobile: strip jalan bergeser tiap 3 tick (150 ms) TERPISAH dari laju
+            // mobil, dan scrollSpeed = (4 - level/3) dengan lantai 1.
+            if (window.brickRacingTicks % 3 === 0) {
+                window.brickRoadStripesOffset = !window.brickRoadStripesOffset;
+            }
+            const scrollSpeed = Math.max(1, 4 - Math.floor(window.brickLevel / 3));
+            if (window.brickRacingTicks % scrollSpeed !== 0) return;
 
-            window.brickRoadStripesOffset = !window.brickRoadStripesOffset;
-
+            // Move enemy cars down
+            for (let obs of window.brickRacingObstacles) {
+                obs.r += 1;
+            }
             // Move enemy cars down
             for (let obs of window.brickRacingObstacles) {
                 obs.r += 1;
@@ -18537,7 +18734,7 @@ class LocalHttpServer(
                         playBrickBeep('crash');
                         handleBrickGameOver();
                     } else {
-                        playBrickBeep('hit');
+                        playBrickBeep('crash');
                         window.brickRacingInvul = 12;
                     }
                     return;
@@ -18547,8 +18744,9 @@ class LocalHttpServer(
             // Remove passed cars & award score
             window.brickRacingObstacles = window.brickRacingObstacles.filter(obs => {
                 if (obs.r > 20) {
-                    window.brickScore += 50;
-                    if (window.brickScore % 500 === 0) {
+                    window.brickScore += 20;
+                    playBrickBeep('move');
+                    if (window.brickScore % 200 === 0 && window.brickLevel < 10) {
                         window.brickLevel++;
                     }
                     checkAndUpdateHighScore();
@@ -18595,11 +18793,14 @@ class LocalHttpServer(
             if (current.r === -r && current.c === -c) return;
             if (current.r === r && current.c === c) return;
             window.brickSnakePendingDir = { r, c };
+            // Mobile membunyikan TONE_PROP_ACK untuk belokan yang diterima.
+            playBrickBeep('move');
         }
 
         function updateSnake() {
             window.brickSnakeTicks++;
-            const speedLimit = Math.max(2, 8 - window.brickLevel);
+            // Mobile: delayTicks = (5 - level/3) dengan lantai 2.
+            const speedLimit = Math.max(2, 5 - Math.floor(window.brickLevel / 3));
             if (window.brickSnakeTicks % speedLimit !== 0) return;
 
             if (window.brickSnakePendingDir) {
@@ -18631,14 +18832,15 @@ class LocalHttpServer(
             // Food eating
             if (nextH.r === window.brickSnakeFood.r && nextH.c === window.brickSnakeFood.c) {
                 window.brickSnakeBody.unshift(nextH);
-                window.brickScore += 100;
+                window.brickScore += 50;
                 window.brickLines += 1;
-                if (window.brickLines % 5 === 0 && window.brickLevel < 10) {
+                // Mobile menaikkan level tiap 250 poin, bukan tiap 5 umpan.
+                if (window.brickScore % 250 === 0 && window.brickLevel < 10) {
                     window.brickLevel++;
                 }
                 checkAndUpdateHighScore();
                 updateBrickHUD();
-                playBrickBeep('hit');
+                playBrickBeep('eat');
                 spawnSnakeFood();
             } else {
                 window.brickSnakeBody.unshift(nextH);
@@ -18686,7 +18888,7 @@ class LocalHttpServer(
 
                     const offset = Math.max(-2, Math.min(2, window.brickBallX - window.brickBreakoutPaddleCol));
                     window.brickBallVx = Math.max(-0.65, Math.min(0.65, window.brickBallVx + offset * 0.22));
-                    playBrickBeep('hit');
+                    playBrickBeep('paddle');
                 }
             }
 
@@ -18701,7 +18903,7 @@ class LocalHttpServer(
                     window.brickScore += 20;
                     checkAndUpdateHighScore();
                     updateBrickHUD();
-                    playBrickBeep('hit');
+                    playBrickBeep('brick');
 
                     if (window.brickBreakoutBricks.length === 0) {
                         window.brickLevel++;
@@ -18848,6 +19050,7 @@ class LocalHttpServer(
             if (window.brickTankEnemies.length && window.brickTankTicks % Math.max(10, 26 - window.brickLevel * 2) === 0) {
                 const shooter = window.brickTankEnemies[Math.floor(Math.random() * window.brickTankEnemies.length)];
                 window.brickTankEnemyBullets.push({ r: shooter.r + 1, c: shooter.c });
+                playBrickBeep('enemyshot');
             }
 
             // Peluru pemain.
@@ -18883,6 +19086,13 @@ class LocalHttpServer(
                     if (window.brickTankCovers[k].r === b.r && window.brickTankCovers[k].c === b.c) { hitCover = true; break; }
                 }
                 if (hitCover) continue;
+                // Dua peluru yang bertemu saling membatalkan, seperti mobile (TONE_PROP_NACK).
+                const clash = window.brickTankBullets.findIndex(pb => pb.r === b.r && pb.c === b.c);
+                if (clash !== -1) {
+                    window.brickTankBullets.splice(clash, 1);
+                    playBrickBeep('nack');
+                    continue;
+                }
                 if (b.r === window.brickTankRow && Math.abs(b.c - window.brickTankCol) <= 1) {
                     tankLoseLife('shot');
                     if (window.brickGameOver) return;
@@ -18903,7 +19113,7 @@ class LocalHttpServer(
                 window.brickScore += 100;
                 window.brickTankEnemyDir = 1;
                 spawnTankWave(window.brickTankStage);
-                playBrickBeep('clear');
+                playBrickBeep('move');
             }
             checkAndUpdateHighScore();
         }
