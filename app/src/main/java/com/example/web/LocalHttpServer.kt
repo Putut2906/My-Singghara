@@ -808,6 +808,9 @@ class LocalHttpServer(
                     path.startsWith("/api/cat") -> {
                         handleCatRoute(path, method, queryParams, body, output)
                     }
+                    path.startsWith("/api/puzzle") -> {
+                        handlePuzzleRoute(path, method, queryParams, output)
+                    }
                     else -> {
                         sendResponse(output, 404, "Not Found", "text/plain", "404 Not Found")
                     }
@@ -2197,6 +2200,37 @@ class LocalHttpServer(
             }
         } catch (e: Exception) {
             sendJsonResponse(output, JSONObject().put("success", false).put("message", e.message ?: "error").toString(), 500)
+        }
+    }
+
+    /**
+     * Sajikan gambar tema Puzzle Geser langsung dari resource APK, supaya browser PC
+     * memakai aset yang sama persis dengan mobile. Pemetaannya mengikuti enum
+     * SlidingPuzzleTheme di SlidingPuzzleGame.kt: alam = img_puzzle_nature,
+     * hewan = img_puzzle_tiger, karya_seni = img_puzzle_borobudur.
+     * Tema "Foto Galeri" memakai foto pilihan pengguna (tidak ada resource-nya) dan
+     * "Angka Klasik" memang tanpa gambar, jadi keduanya sengaja tidak dilayani di sini.
+     */
+    private fun handlePuzzleRoute(path: String, method: String, queryParams: Map<String, String>, output: OutputStream) {
+        try {
+            if (path == "/api/puzzle/image" && method == "GET") {
+                val resId = when (queryParams["theme"]?.lowercase(Locale.getDefault())) {
+                    "alam" -> com.example.R.drawable.img_puzzle_nature
+                    "hewan" -> com.example.R.drawable.img_puzzle_tiger
+                    "karya_seni", "karya-seni", "karyaseni" -> com.example.R.drawable.img_puzzle_borobudur
+                    else -> 0
+                }
+                if (resId == 0) {
+                    sendResponse(output, 404, "Not Found", "text/plain", "Tema gambar tidak dikenal")
+                    return
+                }
+                val bytes = context.resources.openRawResource(resId).use { it.readBytes() }
+                sendBinaryResponse(output, 200, "OK", "image/jpeg", bytes, cacheable = true)
+                return
+            }
+            sendJsonResponse(output, JSONObject().put("success", false).put("message", "Rute puzzle tidak dikenal").toString(), 404)
+        } catch (e: Exception) {
+            sendResponse(output, 500, "Error", "text/plain", e.message ?: "Gagal memuat gambar tema")
         }
     }
 
@@ -16116,90 +16150,592 @@ class LocalHttpServer(
         }
 
         // ==========================================
-        // --- 5. PUZZLE GESER (15-PUZZLE) ---
+        // --- 5. PUZZLE GESER (Sliding Puzzle Nusantara) ---
+        // Folio struktur, teks, dan palet SlidingPuzzleGame.kt (mobile):
+        // lobi -> gameplay, 4 tingkat kesulitan, 5 tema, timer, rekor, geser multi-ubin.
+        // Catatan: memakai konvensi template Kotlin, jadi setiap interpolasi JS ditulis
+        // sebagai dollar-kurung-dol{...}, dan sengaja tidak ada emoji maupun blok komentar.
         // ==========================================
-        window.slidePuzzleBoard = [1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,0];
-        window.slidePuzzleMoves = 0;
 
-        function shufflePuzzle() {
-            window.slidePuzzleBoard = [1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,0];
-            window.slidePuzzleMoves = 0;
-            for (let i = 0; i < 200; i++) {
-                const zeroIdx = window.slidePuzzleBoard.indexOf(0);
-                const neighbors = [];
-                const zr = Math.floor(zeroIdx / 4);
-                const zc = zeroIdx % 4;
-                if (zr > 0) neighbors.push(zeroIdx - 4);
-                if (zr < 3) neighbors.push(zeroIdx + 4);
-                if (zc > 0) neighbors.push(zeroIdx - 1);
-                if (zc < 3) neighbors.push(zeroIdx + 1);
-                const randomSwap = neighbors[Math.floor(Math.random() * neighbors.length)];
-                window.slidePuzzleBoard[zeroIdx] = window.slidePuzzleBoard[randomSwap];
-                window.slidePuzzleBoard[randomSwap] = 0;
+        const SP_DIFF = [
+            { size: 3, label: '3\u00D73', badge: 'Santai (8 Ubin)', desc: 'Ideal untuk pemula & permainan santai.' },
+            { size: 4, label: '4\u00D74', badge: 'Klasik (15 Ubin)', desc: 'Standar 15-Puzzle legendaris internasional.' },
+            { size: 5, label: '5\u00D75', badge: 'Tantangan (24 Ubin)', desc: 'Tingkat lanjutan untuk menguji strategi.' },
+            { size: 6, label: '6\u00D76', badge: 'Master (35 Ubin)', desc: 'Tingkat tersulit bagi master logika.' }
+        ];
+        const SP_THEMES = [
+            { id: 'alam', title: 'Alam', subtitle: 'Pegunungan & Air Terjun Tropis', icon: 'bi-tree-fill', image: 'alam' },
+            { id: 'hewan', title: 'Hewan', subtitle: 'Harimau Rimba Tropis', icon: 'bi-emoji-dizzy-fill', image: 'hewan' },
+            { id: 'karya_seni', title: 'Karya Seni', subtitle: 'Stupa Borobudur Senja Keemasan', icon: 'bi-bank', image: 'karya_seni' },
+            { id: 'foto_pribadi', title: 'Foto Galeri', subtitle: 'Pilih Foto Pribadi dari Galeri HP', icon: 'bi-photo-library-fill', image: null },
+            { id: 'angka_klasik', title: 'Angka Klasik', subtitle: '15-Puzzle Ubin Kayu Tradisional', icon: 'bi-grid-3x3-gap-fill', image: null }
+        ];
+        // Palet light-mode mobile (PuzzleAccentDeep dst.) agar terasa identik.
+        const SP_C = {
+            deep: '#B45309', soft: '#FFF7ED', border: '#FED7AA', hairline: '#E2E8F0',
+            sunken: '#F1F5F9', goldSoft: '#FFFBEB', goldBorder: '#FDE68A', brown: '#7C2D12'
+        };
+
+        window.spScreen = 'lobby';
+        window.spDifficulty = 4;
+        window.spTheme = 'alam';
+        window.spShowNumbers = true;
+        window.spBoard = [];
+        window.spMoves = 0;
+        window.spElapsed = 0;
+        window.spStartTs = 0;
+        window.spSolved = false;
+        window.spCustomPhoto = null;
+        window.spNewRecord = false;
+        window.spTimerId = null;
+
+        function spThemeObj() {
+            for (let i = 0; i < SP_THEMES.length; i++) { if (SP_THEMES[i].id === window.spTheme) return SP_THEMES[i]; }
+            return SP_THEMES[0];
+        }
+        function spDiffObj() {
+            for (let i = 0; i < SP_DIFF.length; i++) { if (SP_DIFF[i].size === window.spDifficulty) return SP_DIFF[i]; }
+            return SP_DIFF[1];
+        }
+        function spThemeLabel() { return spThemeObj().title; }
+        function spIsNumeric() { return window.spTheme === 'angka_klasik'; }
+
+        // Sumber gambar ubin: tema bawaan lewat endpoint baru, foto pribadi lewat dataURL.
+        function spImageSrc() {
+            if (window.spTheme === 'foto_pribadi') return window.spCustomPhoto;
+            const t = spThemeObj();
+            return t.image ? ('/api/puzzle/image?theme=' + t.image) : null;
+        }
+
+        function spRecKey(kind) {
+            return 'sliding_puzzle_' + kind + '_' + window.spDifficulty + '_' + window.spTheme.toUpperCase();
+        }
+        function spBestMoves() { const v = parseInt(localStorage.getItem(spRecKey('best_moves')) || '0', 10); return v > 0 ? v : 0; }
+        function spBestTime() { const v = parseInt(localStorage.getItem(spRecKey('best_time')) || '0', 10); return v > 0 ? v : 0; }
+
+        function spFormatClock(ms) {
+            const total = Math.max(0, Math.floor(ms / 1000));
+            const m = Math.floor(total / 60), s = total % 60;
+            return (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s;
+        }
+
+        function spEnsureStyle() {
+            if (document.getElementById('spStyles')) return;
+            const st = document.createElement('style');
+            st.id = 'spStyles';
+            st.textContent =
+                '.sp-page{max-width:1040px;margin:0 auto;}'
+                + '.sp-hero{display:flex;align-items:center;gap:18px;padding:22px 24px;border-radius:22px;color:#fff;'
+                + 'background:linear-gradient(135deg,' + SP_C.brown + ' 0%,' + SP_C.deep + ' 55%,#D97706 100%);'
+                + 'box-shadow:0 12px 30px rgba(124,45,18,.26);margin-bottom:18px;}'
+                + '.sp-hero-logo{width:62px;height:62px;border-radius:18px;background:rgba(255,255,255,.18);display:flex;'
+                + 'align-items:center;justify-content:center;font-size:30px;flex-shrink:0;}'
+                + '.sp-eyebrow{font-size:11px;font-weight:800;letter-spacing:1.6px;opacity:.85;text-transform:uppercase;}'
+                + '.sp-hero-title{font-size:23px;font-weight:800;margin:2px 0 4px;line-height:1.15;}'
+                + '.sp-hero-sub{font-size:13px;opacity:.92;line-height:1.5;}'
+                + '.sp-section-title{font-size:12px;font-weight:800;letter-spacing:1.2px;text-transform:uppercase;'
+                + 'color:' + SP_C.deep + ';margin:0 0 10px;}'
+                + '.sp-card{background:var(--bg-card,#fff);border:1px solid var(--border-color,' + SP_C.hairline + ');'
+                + 'border-radius:18px;padding:16px 18px;margin-bottom:14px;box-shadow:var(--card-shadow,0 4px 14px rgba(0,0,0,.05));}'
+                + '.sp-card-head{display:flex;align-items:center;justify-content:space-between;gap:12px;}'
+                + '.sp-card-title{font-size:14px;font-weight:800;color:var(--text-main,#1e293b);margin:0;}'
+                + '.sp-card-sub{font-size:12.5px;color:var(--text-secondary,#64748B);margin:3px 0 0;line-height:1.5;}'
+                + '.sp-badge{display:inline-flex;align-items:center;gap:5px;padding:3px 11px;border-radius:999px;font-size:11.5px;'
+                + 'font-weight:800;background:' + SP_C.soft + ';color:' + SP_C.deep + ';border:1px solid ' + SP_C.border + ';}'
+                + '.sp-badge-gold{background:' + SP_C.goldSoft + ';color:#92400E;border-color:' + SP_C.goldBorder + ';}'
+                + '.sp-btn{border-radius:12px;font-weight:700;font-size:13px;padding:8px 16px;border:1px solid ' + SP_C.border + ';'
+                + 'background:#fff;color:' + SP_C.deep + ';cursor:pointer;transition:.15s;}'
+                + '.sp-btn:hover{background:' + SP_C.soft + ';}'
+                + '.sp-btn-primary{background:' + SP_C.deep + ';border-color:' + SP_C.deep + ';color:#fff;}'
+                + '.sp-btn-primary:hover{background:' + SP_C.brown + ';border-color:' + SP_C.brown + ';}'
+                + '.sp-btn-cta{width:100%;padding:14px;font-size:15px;border-radius:14px;}'
+                + '.sp-topbar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px;flex-wrap:wrap;}'
+                + '.sp-hud{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:12px;}'
+                + '.sp-hud-cell{background:var(--bg-card,#fff);border:1px solid var(--border-color,' + SP_C.hairline + ');'
+                + 'border-radius:14px;padding:10px 12px;text-align:center;}'
+                + '.sp-hud-label{font-size:10.5px;font-weight:700;letter-spacing:.8px;text-transform:uppercase;color:var(--text-secondary,#64748B);}'
+                + '.sp-hud-value{font-size:19px;font-weight:800;color:var(--text-main,#1e293b);margin-top:2px;line-height:1.2;}'
+                + '.sp-board-frame{background:linear-gradient(160deg,#5B3A22,#3E2716);border-radius:20px;padding:12px;'
+                + 'box-shadow:inset 0 2px 10px rgba(0,0,0,.45),0 10px 26px rgba(0,0,0,.18);max-width:460px;margin:0 auto;}'
+                + '.sp-board{display:grid;gap:6px;position:relative;aspect-ratio:1;}'
+                + '.sp-tile{position:absolute;border-radius:9px;overflow:hidden;cursor:pointer;'
+                + 'box-shadow:0 2px 6px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.25);'
+                + 'transition:transform .15s cubic-bezier(.22,.9,.36,1);display:flex;align-items:center;justify-content:center;}'
+                + '.sp-tile:hover{filter:brightness(1.07);}'
+                + '.sp-tile-img{background-size:cover;background-position:center;}'
+                + '.sp-tile-num{font-weight:800;color:#fff;background:rgba(0,0,0,.42);border-radius:8px;padding:2px 8px;'
+                + 'font-size:14px;backdrop-filter:blur(2px);}'
+                + '.sp-tile-plain{background:linear-gradient(150deg,#FBBF24,#D97706);color:#3E2716;font-size:22px;font-weight:800;}'
+                + '.sp-num-toggle{font-size:12px;font-weight:800;padding:6px 12px;border-radius:999px;cursor:pointer;'
+                + 'border:1px solid ' + SP_C.border + ';background:' + SP_C.soft + ';color:' + SP_C.deep + ';}'
+                + '.sp-overlay{position:fixed;inset:0;background:rgba(15,23,42,.55);display:flex;align-items:center;'
+                + 'justify-content:center;z-index:3000;padding:18px;animation:spFade .18s ease;}'
+                + '.sp-dialog{background:var(--bg-card,#fff);border-radius:20px;max-width:520px;width:100%;'
+                + 'max-height:86vh;overflow:auto;box-shadow:0 22px 55px rgba(0,0,0,.35);}'
+                + '.sp-dialog-head{padding:16px 20px;border-bottom:1px solid var(--border-color,' + SP_C.hairline + ');'
+                + 'display:flex;align-items:center;justify-content:space-between;gap:10px;}'
+                + '.sp-dialog-title{font-size:15.5px;font-weight:800;color:var(--text-main,#1e293b);margin:0;}'
+                + '.sp-dialog-body{padding:16px 20px;}'
+                + '.sp-dialog-foot{padding:14px 20px;border-top:1px solid var(--border-color,' + SP_C.hairline + ');'
+                + 'display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap;}'
+                + '.sp-opt{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:14px;cursor:pointer;'
+                + 'border:1.5px solid var(--border-color,' + SP_C.hairline + ');margin-bottom:9px;background:var(--bg-card,#fff);transition:.15s;}'
+                + '.sp-opt:hover{border-color:' + SP_C.border + ';background:' + SP_C.soft + ';}'
+                + '.sp-opt-active{border-color:' + SP_C.deep + ';background:' + SP_C.soft + ';box-shadow:0 0 0 2px rgba(180,83,9,.16);}'
+                + '.sp-opt-icon{width:40px;height:40px;border-radius:12px;display:flex;align-items:center;justify-content:center;'
+                + 'font-size:19px;background:' + SP_C.soft + ';color:' + SP_C.deep + ';flex-shrink:0;border:1px solid ' + SP_C.border + ';}'
+                + '.sp-opt-title{font-size:13.5px;font-weight:800;color:var(--text-main,#1e293b);}'
+                + '.sp-opt-sub{font-size:12px;color:var(--text-secondary,#64748B);margin-top:2px;line-height:1.45;}'
+                + '.sp-opt-check{margin-left:auto;color:' + SP_C.deep + ';font-size:17px;font-weight:800;}'
+                + '.sp-win-stats{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:14px 0 4px;}'
+                + '.sp-win-thumb{width:150px;height:150px;border-radius:16px;margin:4px auto 0;background-size:cover;'
+                + 'background-position:center;border:3px solid ' + SP_C.goldBorder + ';box-shadow:0 8px 20px rgba(0,0,0,.18);}'
+                + '.sp-preview-img{width:100%;max-width:330px;aspect-ratio:1;border-radius:16px;margin:0 auto;'
+                + 'background-size:cover;background-position:center;border:1px solid ' + SP_C.hairline + ';}'
+                + '.sp-preview-note{font-size:12.5px;color:var(--text-secondary,#64748B);text-align:center;padding:26px 12px;'
+                + 'border:1px dashed ' + SP_C.border + ';border-radius:14px;background:' + SP_C.soft + ';}'
+                + '@keyframes spFade{from{opacity:0}to{opacity:1}}'
+                + 'body.dark .sp-card,body.dark .sp-opt,body.dark .sp-hud-cell{background:rgba(148,163,184,.07);}'
+                + 'body.dark .sp-btn{background:rgba(148,163,184,.1);color:#FDBA74;border-color:rgba(251,146,60,.35);}'
+                + 'body.dark .sp-badge{background:rgba(180,83,9,.22);color:#FDBA74;border-color:rgba(251,146,60,.3);}'
+                + 'body.dark .sp-opt-active{background:rgba(180,83,9,.18);}';
+            document.head.appendChild(st);
+        }
+
+        // ---- Audio prosedural (padanan SlidingPuzzleAudio.kt: klik kayu, acak, fanfare) ----
+        window.spAudioCtx = null;
+        function spAudio() {
+            try {
+                if (!window.spAudioCtx) {
+                    const AC = window.AudioContext || window.webkitAudioContext;
+                    if (!AC) return null;
+                    window.spAudioCtx = new AC();
+                }
+                if (window.spAudioCtx.state === 'suspended') window.spAudioCtx.resume();
+                return window.spAudioCtx;
+            } catch (e) { return null; }
+        }
+        function spPlaySound(kind) {
+            if (localStorage.getItem('sliding_puzzle_sound') === '0') return;
+            const ctx = spAudio();
+            if (!ctx) return;
+            const t0 = ctx.currentTime;
+            if (kind === 'move' || kind === 'shuffle') {
+                const bursts = kind === 'shuffle' ? 4 : 1;
+                for (let i = 0; i < bursts; i++) {
+                    const at = t0 + i * 0.055;
+                    const len = 0.05;
+                    const buf = ctx.createBuffer(1, Math.floor(ctx.sampleRate * len), ctx.sampleRate);
+                    const d = buf.getChannelData(0);
+                    for (let j = 0; j < d.length; j++) d[j] = (Math.random() * 2 - 1) * Math.pow(1 - j / d.length, 2.2);
+                    const src = ctx.createBufferSource(); src.buffer = buf;
+                    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 900 + i * 120;
+                    const g = ctx.createGain(); g.gain.value = kind === 'shuffle' ? 0.16 : 0.26;
+                    src.connect(lp); lp.connect(g); g.connect(ctx.destination); src.start(at);
+                }
+                return;
+            }
+            if (kind === 'win') {
+                const notes = [523.25, 659.25, 783.99, 1046.5];
+                notes.forEach(function (f, i) {
+                    const o = ctx.createOscillator(), g = ctx.createGain();
+                    o.type = 'triangle'; o.frequency.value = f;
+                    const at = t0 + i * 0.13;
+                    g.gain.setValueAtTime(0.0001, at);
+                    g.gain.exponentialRampToValueAtTime(0.22, at + 0.02);
+                    g.gain.exponentialRampToValueAtTime(0.0001, at + 0.34);
+                    o.connect(g); g.connect(ctx.destination); o.start(at); o.stop(at + 0.36);
+                });
+                return;
+            }
+            if (kind === 'record') {
+                const notes = [783.99, 1046.5, 1318.5];
+                notes.forEach(function (f, i) {
+                    const o = ctx.createOscillator(), g = ctx.createGain();
+                    o.type = 'square'; o.frequency.value = f;
+                    const at = t0 + i * 0.09;
+                    g.gain.setValueAtTime(0.0001, at);
+                    g.gain.exponentialRampToValueAtTime(0.12, at + 0.015);
+                    g.gain.exponentialRampToValueAtTime(0.0001, at + 0.2);
+                    o.connect(g); g.connect(ctx.destination); o.start(at); o.stop(at + 0.22);
+                });
             }
         }
 
-        function loadPuzzle() {
-            let html = `
-                <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
-                    <div>
-                        <h4 class="fw-bold mb-0 text-success d-flex align-items-center gap-2">
-                            <i class="bi bi-puzzle-fill" style="color: #0288D1;"></i> Teka-Teki Geser Angka 15
-                        </h4>
-                        <small class="text-secondary">Geser ubin untuk mengurutkan angka 1 hingga 15!</small>
-                    </div>
-                    <div class="d-flex align-items-center gap-3">
-                        <span class="badge bg-secondary bg-opacity-25 text-secondary fs-6 px-3 py-2">Langkah: <b class="text-success">${dol}{window.slidePuzzleMoves}</b></span>
-                        <button class="btn btn-sm btn-brand" onclick="shufflePuzzle(); loadPuzzle();"><i class="bi bi-shuffle me-1"></i> Acak Ulang</button>
-                    </div>
-                </div>
+        // ---- Logika papan ----
+        function spSolvedBoard() {
+            const n = window.spDifficulty * window.spDifficulty;
+            const b = [];
+            for (let i = 1; i < n; i++) b.push(i);
+            b.push(0);
+            return b;
+        }
+        function spIsSolved() {
+            const b = window.spBoard;
+            if (!b.length) return false;
+            for (let i = 0; i < b.length; i++) { if (b[i] !== (i === b.length - 1 ? 0 : i + 1)) return false; }
+            return true;
+        }
+        // Acak lewat jalan acak dari keadaan selesai, jadi posisi selalu bisa dipecahkan.
+        function spShuffle() {
+            const size = window.spDifficulty;
+            window.spBoard = spSolvedBoard();
+            window.spMoves = 0;
+            window.spSolved = false;
+            window.spNewRecord = false;
+            let zero = window.spBoard.length - 1;
+            const steps = size * size * 60;
+            let prev = -1;
+            for (let i = 0; i < steps; i++) {
+                const cand = [];
+                const zr = Math.floor(zero / size), zc = zero % size;
+                if (zr > 0) cand.push(zero - size);
+                if (zr < size - 1) cand.push(zero + size);
+                if (zc > 0) cand.push(zero - 1);
+                if (zc < size - 1) cand.push(zero + 1);
+                const pick = cand.filter(function (v) { return v !== prev; });
+                const list = pick.length ? pick : cand;
+                const t = list[Math.floor(Math.random() * list.length)];
+                prev = zero;
+                window.spBoard[zero] = window.spBoard[t];
+                window.spBoard[t] = 0;
+                zero = t;
+            }
+            if (spIsSolved()) spShuffle();
+        }
 
-                <div class="row justify-content-center">
-                    <div class="col-12 col-md-7 col-lg-5">
-                        <div class="card card-custom p-3 p-md-4 text-center mx-auto" style="max-width: 400px; border-radius: 20px;">
-                            <div class="d-grid gap-2 mb-2" style="grid-template-columns: repeat(4, 1fr);" id="puzzleGridContainer">
-            `;
-
-            window.slidePuzzleBoard.forEach((num, idx) => {
-                if (num === 0) {
-                    html += `<div class="rounded-3" style="aspect-ratio: 1; background: transparent;"></div>`;
-                } else {
-                    html += `
-                        <button class="btn btn-outline-info fw-black fs-4 rounded-3 d-flex align-items-center justify-content-center shadow-sm" 
-                                onclick="movePuzzleTile(${dol}{idx})" style="aspect-ratio: 1; background-color: var(--card-bg); color: var(--text-main); border: 2px solid #0288D1;">
-                            ${dol}{num}
-                        </button>
-                    `;
+        // Perpindahan ala mobile: ketuk ubin di baris/kolom kosong -> seluruh ubin
+        // di antaranya bergeser satu langkah beruntun (multi-tile slide).
+        function spSlideTo(idx) {
+            if (window.spSolved) return;
+            const size = window.spDifficulty, b = window.spBoard;
+            const zero = b.indexOf(0);
+            const r1 = Math.floor(idx / size), c1 = idx % size;
+            const r2 = Math.floor(zero / size), c2 = zero % size;
+            if (idx === zero) return;
+            let changed = false;
+            if (r1 === r2) {
+                const dir = c1 < c2 ? 1 : -1;
+                for (let c = c2; c !== c1; c -= dir) {
+                    b[r1 * size + c] = b[r1 * size + c - dir];
+                    changed = true;
                 }
-            });
+                b[r1 * size + c1] = 0;
+            } else if (c1 === c2) {
+                const dir = r1 < r2 ? 1 : -1;
+                for (let r = r2; r !== r1; r -= dir) {
+                    b[r * size + c1] = b[(r - dir) * size + c1];
+                    changed = true;
+                }
+                b[r1 * size + c1] = 0;
+            }
+            if (!changed) return;
+            window.spMoves += Math.abs(r1 === r2 ? c1 - c2 : r1 - r2);
+            spPlaySound('move');
+            if (spIsSolved()) { spOnWin(); return; }
+            spRenderBoard();
+            spUpdateHud();
+        }
 
-            html += `
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            `;
+        function spOnWin() {
+            window.spSolved = true;
+            spStopTimer();
+            const moves = window.spMoves, secs = Math.floor(window.spElapsed / 1000);
+            const prevMoves = spBestMoves(), prevTime = spBestTime();
+            const recordMoves = prevMoves === 0 || moves < prevMoves;
+            const recordTime = prevTime === 0 || secs < prevTime;
+            if (recordMoves) localStorage.setItem(spRecKey('best_moves'), String(moves));
+            if (recordTime) localStorage.setItem(spRecKey('best_time'), String(secs));
+            window.spNewRecord = recordMoves || recordTime;
+            spRenderBoard();
+            spUpdateHud();
+            spPlaySound('win');
+            if (window.spNewRecord) setTimeout(function () { spPlaySound('record'); }, 520);
+            setTimeout(function () { spOpenWinDialog(); }, 260);
+        }
 
+        // ---- Timer ----
+        function spStartTimer() {
+            spStopTimer();
+            window.spStartTs = Date.now() - window.spElapsed;
+            window.spTimerId = setInterval(function () {
+                if (window.spSolved || !document.getElementById('spTimeValue')) { spStopTimer(); return; }
+                window.spElapsed = Date.now() - window.spStartTs;
+                const el = document.getElementById('spTimeValue');
+                if (el) {
+                    el.textContent = spFormatClock(window.spElapsed);
+                    el.style.color = (window.spDifficulty > 0 && (90000 - window.spElapsed) < 0) ? '#DC2626' : '';
+                }
+            }, 500);
+        }
+        function spStopTimer() {
+            if (window.spTimerId) { clearInterval(window.spTimerId); window.spTimerId = null; }
+        }
+
+        // ---- Render ----
+        function loadPuzzle() {
+            spEnsureStyle();
+            if (window.spScreen === 'gameplay' && !window.spBoard.length) window.spScreen = 'lobby';
+            if (window.spScreen === 'gameplay') spRenderGameplay();
+            else spRenderLobby();
+        }
+
+        function spRenderLobby() {
+            spStopTimer();
+            const d = spDiffObj(), th = spThemeObj();
+            const bm = spBestMoves(), bt = spBestTime();
+            const recHtml = (bm || bt)
+                ? '<div class="sp-hud-value">' + (bm ? bm + ' Langkah' : '--') + '</div>'
+                  + '<div class="sp-card-sub mt-1">' + (bt ? spFormatClock(bt * 1000) : '--:--') + '</div>'
+                : '<div class="sp-hud-value" style="font-size:15px;">Belum Ada Rekor</div>';
+
+            let html = '<div class="sp-page">'
+                + '<div class="sp-hero"><div class="sp-hero-logo"><i class="bi bi-puzzle-fill"></i></div>'
+                + '<div><div class="sp-eyebrow">Sliding Puzzle Nusantara</div>'
+                + '<div class="sp-hero-title">Permainan Puzzle Geser</div>'
+                + '<div class="sp-hero-sub">Tantang logika dengan geseran beruntun multi-tile dan susun puzzle hingga sempurna!</div>'
+                + '</div></div>'
+                + '<div class="sp-section-title"><i class="bi bi-sliders me-1"></i> Pengaturan Permainan</div>'
+                + '<div class="sp-card"><div class="sp-card-head"><div>'
+                + '<p class="sp-card-title"><i class="bi bi-bar-chart-steps me-1" style="color:' + SP_C.deep + ';"></i> Tingkat Kesulitan</p>'
+                + '<p class="sp-card-sub">' + d.desc + '</p></div>'
+                + '<div class="d-flex align-items-center gap-2"><span class="sp-badge">' + d.badge + '</span>'
+                + '<button class="sp-btn" onclick="spOpenDifficultyDialog()">Ganti</button></div></div></div>'
+                + '<div class="sp-card"><div class="sp-card-head"><div>'
+                + '<p class="sp-card-title"><i class="bi bi-images me-1" style="color:' + SP_C.deep + ';"></i> Tema Puzzle</p>'
+                + '<p class="sp-card-sub">' + th.subtitle + '</p></div>'
+                + '<div class="d-flex align-items-center gap-2"><span class="sp-badge">' + th.title + '</span>'
+                + '<button class="sp-btn" onclick="spOpenThemeDialog()">Pilih</button></div></div></div>'
+                + '<div class="sp-card"><div class="sp-card-head"><div>'
+                + '<p class="sp-card-title"><i class="bi bi-trophy-fill me-1" style="color:#D97706;"></i> Rekor Terbaik (' + d.label + ')</p>'
+                + '<p class="sp-card-sub">Tema: ' + th.title + '</p></div>' + recHtml + '</div></div>'
+                + '<div style="position:sticky;bottom:14px;padding-top:6px;">'
+                + '<button class="sp-btn sp-btn-primary sp-btn-cta" onclick="spStartGame()">'
+                + '<i class="bi bi-play-fill me-1"></i> Mulai Main (' + d.label + ' \u2022 ' + th.title + ')</button></div>'
+                + '</div>';
             document.getElementById('tab-content').innerHTML = html;
         }
 
-        function movePuzzleTile(idx) {
-            const zeroIdx = window.slidePuzzleBoard.indexOf(0);
-            const r1 = Math.floor(idx / 4), c1 = idx % 4;
-            const r2 = Math.floor(zeroIdx / 4), c2 = zeroIdx % 4;
+        function spStartGame() {
+            spShuffle();
+            window.spElapsed = 0;
+            window.spScreen = 'gameplay';
+            spPlaySound('shuffle');
+            loadPuzzle();
+        }
+        function spBackToLobby() {
+            window.spScreen = 'lobby';
+            spStopTimer();
+            loadPuzzle();
+        }
 
-            if (Math.abs(r1 - r2) + Math.abs(c1 - c2) === 1) {
-                window.slidePuzzleBoard[zeroIdx] = window.slidePuzzleBoard[idx];
-                window.slidePuzzleBoard[idx] = 0;
-                window.slidePuzzleMoves++;
-                loadPuzzle();
+        function spRenderGameplay() {
+            const d = spDiffObj(), th = spThemeObj();
+            const bm = spBestMoves(), bt = spBestTime();
+            const rekor = (bm || bt)
+                ? (bm ? bm + 'L' : '--') + ' \u2022 ' + (bt ? spFormatClock(bt * 1000) : '--:--')
+                : '--:--';
+            const numeric = spIsNumeric();
+            const intipBtn = numeric ? '' :
+                '<button class="sp-btn" onclick="spOpenPreviewDialog()"><i class="bi bi-eye-fill me-1"></i> Intip Asli</button>';
 
-                // Check win
-                const isWon = window.slidePuzzleBoard.every((val, i) => i === 15 ? val === 0 : val === i + 1);
-                if (isWon) {
-                    setTimeout(() => alert('Selamat! Anda berhasil menyelesaikan Puzzle Geser dalam ' + window.slidePuzzleMoves + ' langkah!'), 100);
+            let html = '<div class="sp-page">'
+                + '<div class="sp-topbar">'
+                + '<span class="sp-badge sp-badge-gold"><i class="bi bi-grid-3x3-gap-fill me-1"></i> ' + d.label + ' \u2022 ' + th.title + '</span>'
+                + '<div class="d-flex align-items-center gap-2">' + intipBtn
+                + '<button class="sp-btn" onclick="spReshuffle()"><i class="bi bi-shuffle me-1"></i> Acak Ulang</button>'
+                + '<button class="sp-btn" onclick="spBackToLobby()"><i class="bi bi-house-door me-1"></i> Lobi</button>'
+                + '</div></div>'
+                + '<div class="sp-hud">'
+                + '<div class="sp-hud-cell"><div class="sp-hud-label">Langkah</div><div class="sp-hud-value" id="spMovesValue">' + window.spMoves + '</div></div>'
+                + '<div class="sp-hud-cell"><div class="sp-hud-label">Waktu</div><div class="sp-hud-value" id="spTimeValue">' + spFormatClock(window.spElapsed) + '</div></div>'
+                + '<div class="sp-hud-cell"><div class="sp-hud-label">Rekor</div><div class="sp-hud-value" style="font-size:15px;" id="spRekorValue">' + rekor + '</div></div>'
+                + '</div>'
+                + '<div style="display:flex;justify-content:center;margin-bottom:10px;">'
+                + (numeric ? '' : '<div class="sp-num-toggle" onclick="spToggleNumbers()" id="spNumToggle">'
+                    + (window.spShowNumbers ? 'No. ON' : 'No. OFF') + '</div>')
+                + '</div>'
+                + '<div class="sp-board-frame"><div class="sp-board" id="spBoard"></div></div>'
+                + '<div class="d-flex justify-content-center gap-2 mt-3">'
+                + '<button class="sp-btn" onclick="spReshuffle()"><i class="bi bi-shuffle me-1"></i> Acak Ulang</button>' + intipBtn
+                + '</div></div>';
+            document.getElementById('tab-content').innerHTML = html;
+            spRenderBoard();
+            spStartTimer();
+        }
+
+        function spUpdateHud() {
+            const m = document.getElementById('spMovesValue');
+            if (m) m.textContent = window.spMoves;
+        }
+
+        // Papan digambar absolut supaya ubin bisa beranimasi (transform), meniru
+        // animasi offset 150ms pada mobile.
+        function spRenderBoard() {
+            const host = document.getElementById('spBoard');
+            if (!host) return;
+            const size = window.spDifficulty, b = window.spBoard;
+            host.style.gridTemplateColumns = 'repeat(' + size + ', 1fr)';
+            const src = spImageSrc();
+            const useImage = !!src && !spIsNumeric();
+            const cell = 100 / size;
+            let html = '';
+            for (let idx = 0; idx < b.length; idx++) {
+                const val = b[idx];
+                if (val === 0) {
+                    // Saat selesai, ubin terakhir ikut ditampilkan agar gambar utuh (ala mobile).
+                    if (!window.spSolved) continue;
                 }
+                const r = Math.floor(idx / size), c = idx % size;
+                const solvedR = Math.floor((val === 0 ? b.length - 1 : val - 1) / size);
+                const solvedC = (val === 0 ? b.length - 1 : val - 1) % size;
+                let bg = '';
+                if (useImage) {
+                    const bx = size > 1 ? (solvedC * 100) / (size - 1) : 0;
+                    const by = size > 1 ? (solvedR * 100) / (size - 1) : 0;
+                    bg = 'background-image:url("' + src + '");background-size:' + (size * 100) + '% ' + (size * 100) + '%;'
+                        + 'background-position:' + bx + '% ' + by + '%;';
+                }
+                const showNum = useImage ? (window.spShowNumbers && val !== 0) : true;
+                const numHtml = showNum ? '<span class="' + (useImage ? 'sp-tile-num' : '') + '">' + (val === 0 ? size * size : val) + '</span>' : '';
+                html += '<div class="sp-tile ' + (useImage ? 'sp-tile-img' : 'sp-tile-plain') + '" '
+                    + 'style="width:' + cell + '%;height:' + cell + '%;left:' + (c * cell) + '%;top:' + (r * cell) + '%;' + bg + '"'
+                    + ' onclick="spSlideTo(' + idx + ')">' + numHtml + '</div>';
             }
+            host.innerHTML = html;
+        }
+
+        function spReshuffle() {
+            spShuffle();
+            window.spElapsed = 0;
+            spPlaySound('shuffle');
+            spRenderBoard();
+            spUpdateHud();
+            const t = document.getElementById('spTimeValue');
+            if (t) { t.textContent = '00:00'; t.style.color = ''; }
+            spStartTimer();
+        }
+        function spToggleNumbers() {
+            window.spShowNumbers = !window.spShowNumbers;
+            const btn = document.getElementById('spNumToggle');
+            if (btn) btn.textContent = window.spShowNumbers ? 'No. ON' : 'No. OFF';
+            spRenderBoard();
+        }
+
+        // ---- Overlay / dialog ----
+        function spShowOverlay(html) {
+            let ov = document.getElementById('spOverlay');
+            if (!ov) {
+                ov = document.createElement('div');
+                ov.id = 'spOverlay';
+                ov.className = 'sp-overlay';
+                ov.addEventListener('click', function (ev) { if (ev.target === ov) spCloseOverlay(); });
+                document.body.appendChild(ov);
+            }
+            ov.innerHTML = html;
+            ov.style.display = 'flex';
+        }
+        function spCloseOverlay() {
+            const ov = document.getElementById('spOverlay');
+            if (ov) { ov.style.display = 'none'; ov.innerHTML = ''; }
+        }
+
+        function spOpenDifficultyDialog() {
+            let rows = '';
+            SP_DIFF.forEach(function (d) {
+                const active = d.size === window.spDifficulty;
+                rows += '<div class="sp-opt ' + (active ? 'sp-opt-active' : '') + '" onclick="spPickDifficulty(' + d.size + ')">'
+                    + '<div class="sp-opt-icon"><i class="bi bi-grid-3x3-gap-fill"></i></div>'
+                    + '<div><div class="sp-opt-title">' + d.label + '</div><div class="sp-opt-sub">' + d.badge + ' \u2014 ' + d.desc + '</div></div>'
+                    + (active ? '<div class="sp-opt-check"><i class="bi bi-check-circle-fill"></i></div>' : '') + '</div>';
+            });
+            spShowOverlay('<div class="sp-dialog"><div class="sp-dialog-head">'
+                + '<h6 class="sp-dialog-title"><i class="bi bi-bar-chart-steps me-1" style="color:' + SP_C.deep + ';"></i> Pilih Tingkat Kesulitan</h6>'
+                + '<button class="sp-btn" onclick="spCloseOverlay()">Tutup</button></div>'
+                + '<div class="sp-dialog-body">' + rows + '</div></div>');
+        }
+        function spPickDifficulty(size) {
+            window.spDifficulty = size;
+            window.spBoard = [];
+            spCloseOverlay();
+            spRenderLobby();
+        }
+
+        function spOpenThemeDialog() {
+            let rows = '';
+            SP_THEMES.forEach(function (t) {
+                const active = t.id === window.spTheme;
+                rows += '<div class="sp-opt ' + (active ? 'sp-opt-active' : '') + '" onclick="spPickTheme(\'' + t.id + '\')">'
+                    + '<div class="sp-opt-icon"><i class="bi ' + t.icon + '"></i></div>'
+                    + '<div><div class="sp-opt-title">' + t.title + '</div><div class="sp-opt-sub">' + t.subtitle + '</div></div>'
+                    + (active ? '<div class="sp-opt-check"><i class="bi bi-check-circle-fill"></i></div>' : '') + '</div>';
+            });
+            rows += '<input type="file" id="spPhotoInput" accept="image/jpeg,image/png,image/webp,image/gif" style="display:none;" onchange="spOnPhotoPicked(this)">';
+            spShowOverlay('<div class="sp-dialog"><div class="sp-dialog-head">'
+                + '<h6 class="sp-dialog-title"><i class="bi bi-images me-1" style="color:' + SP_C.deep + ';"></i> Pilih Tema Gambar</h6>'
+                + '<button class="sp-btn" onclick="spCloseOverlay()">Tutup</button></div>'
+                + '<div class="sp-dialog-body">' + rows + '</div></div>');
+        }
+        function spPickTheme(id) {
+            if (id === 'foto_pribadi') {
+                const inp = document.getElementById('spPhotoInput');
+                if (inp) { inp.click(); return; }
+            }
+            window.spTheme = id;
+            spCloseOverlay();
+            spRenderLobby();
+        }
+        // Padanan Android Photo Picker di web: file input lokal, tidak mengunggah ke mana pun.
+        function spOnPhotoPicked(input) {
+            const f = input.files && input.files[0];
+            if (!f) return;
+            const reader = new FileReader();
+            reader.onload = function () {
+                window.spCustomPhoto = String(reader.result);
+                window.spTheme = 'foto_pribadi';
+                spCloseOverlay();
+                spRenderLobby();
+            };
+            reader.readAsDataURL(f);
+        }
+
+        function spPreviewInner() {
+            if (spIsNumeric() || !spImageSrc()) {
+                return '<div class="sp-preview-note"><i class="bi bi-info-circle me-1"></i> Mode Angka Tradisional '
+                    + '(Susun angka berurutan 1 sampai ' + (window.spDifficulty * window.spDifficulty - 1) + ')</div>';
+            }
+            return '<div class="sp-preview-img" style="background-image:url(&quot;' + spImageSrc() + '&quot;);"></div>';
+        }
+        function spOpenPreviewDialog() {
+            spShowOverlay('<div class="sp-dialog"><div class="sp-dialog-head">'
+                + '<h6 class="sp-dialog-title"><i class="bi bi-eye-fill me-1" style="color:' + SP_C.deep + ';"></i> Target Gambar Asli</h6>'
+                + '<button class="sp-btn" onclick="spCloseOverlay()">Tutup</button></div>'
+                + '<div class="sp-dialog-body">' + spPreviewInner() + '</div>'
+                + '<div class="sp-dialog-foot"><button class="sp-btn sp-btn-primary" onclick="spCloseOverlay()">Kembali Bermain</button></div></div>');
+        }
+
+        function spOpenWinDialog() {
+            const bm = spBestMoves(), bt = spBestTime();
+            const badge = window.spNewRecord
+                ? '<div class="sp-badge sp-badge-gold mb-2" style="font-size:12.5px;padding:6px 14px;">'
+                  + '<i class="bi bi-star-fill me-1"></i> REKOR BARU TERCIPTA!</div>'
+                : '';
+            const thumb = (!spIsNumeric() && spImageSrc())
+                ? '<div class="sp-win-thumb" style="background-image:url(&quot;' + spImageSrc() + '&quot;);"></div>'
+                : '';
+            spShowOverlay('<div class="sp-dialog"><div class="sp-dialog-head">'
+                + '<h6 class="sp-dialog-title"><i class="bi bi-emoji-smile-fill me-1" style="color:#D97706;"></i> Luar Biasa! Puzzle Selesai!</h6>'
+                + '</div><div class="sp-dialog-body text-center">' + badge + thumb
+                + '<div class="sp-win-stats">'
+                + '<div class="sp-hud-cell"><div class="sp-hud-label">Total Waktu</div><div class="sp-hud-value">' + spFormatClock(window.spElapsed) + '</div></div>'
+                + '<div class="sp-hud-cell"><div class="sp-hud-label">Jumlah Langkah</div><div class="sp-hud-value">' + window.spMoves + '</div></div>'
+                + '</div>'
+                + '<div class="sp-card-sub mt-2">Rekor tersimpan untuk ' + spDiffObj().label + ' \u2022 ' + spThemeLabel()
+                + ': ' + (bm ? bm + 'L' : '--') + ' / ' + (bt ? spFormatClock(bt * 1000) : '--:--') + '</div>'
+                + '</div><div class="sp-dialog-foot">'
+                + '<button class="sp-btn" onclick="spCloseOverlay(); spBackToLobby();">Ke Lobi</button>'
+                + '<button class="sp-btn sp-btn-primary" onclick="spCloseOverlay(); spReshuffle();">'
+                + '<i class="bi bi-arrow-repeat me-1"></i> Main Lagi</button></div></div>');
         }
 
         // ==========================================
