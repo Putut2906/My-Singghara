@@ -18083,8 +18083,14 @@ class LocalHttpServer(
         // ==========================================
         // --- COMPUTE RENDER GRID (5 GAME MODES) ---
         // ==========================================
+        // Mode Balapan memakai satu kolom ekstra (sebelas) supaya dua pembatas jalan
+        // dan tiga lajur selebar tiga sel (2 + 9 = 11) muat tanpa bersinggungan.
+        // Mode lain tetap sepuluh kolom, sama seperti colsForMode di mobile.
+        function brickCols() {
+            return window.brickGameType === 3 ? 11 : 10;
+        }
         function computeRenderGrid() {
-            const grid = Array(20).fill(null).map(() => Array(10).fill(0));
+            const grid = Array(20).fill(null).map(() => Array(brickCols()).fill(0));
 
             if (window.brickGameType === 1) { // Tetris
                 for (let r = 0; r < 20; r++) {
@@ -18128,7 +18134,7 @@ class LocalHttpServer(
                     const active = window.brickRoadStripesOffset ? (r % 4 === 0 || r % 4 === 1) : (r % 4 === 2 || r % 4 === 3);
                     if (active) {
                         grid[r][0] = 4;
-                        grid[r][9] = 4;
+                        grid[r][brickCols() - 1] = 4;
                     }
                 }
 
@@ -18223,9 +18229,9 @@ class LocalHttpServer(
         // (lajur 1, 4, 7) sehingga pembatas kanan di kolom 9 punya jarak sendiri dan
         // mobil tidak menyatu dengannya. Medan hanya sepuluh kolom.
         function getLaneCol(lane) {
-            if (lane === 0) return 1;
-            if (lane === 1) return 4;
-            return 7;
+            if (lane === 0) return 2;
+            if (lane === 1) return 5;
+            return 8;
         }
 
         function drawBrickGame() {
@@ -18233,7 +18239,11 @@ class LocalHttpServer(
             if (!canvas) return;
             const ctx = canvas.getContext('2d');
             const palette = getBrickThemePalette();
-            const blockSize = 24; // 10 cols x 24px = 240px, 20 rows x 24px = 480px
+            const blockSize = 24; // sel persegi: 20 baris x 24px = 480px
+            // Kanvas ikut melebar untuk Racing; CSS max-width:100% membuat skala otomatis.
+            const wantW = brickCols() * blockSize;
+            if (canvas.width !== wantW) canvas.width = wantW;
+            const cx = canvas.width / 2;
 
             // Background LCD fill (polos)
             ctx.fillStyle = palette.bg;
@@ -18246,7 +18256,7 @@ class LocalHttpServer(
                 ctx.save();
                 if (palette.gridAlpha !== undefined) ctx.globalAlpha = palette.gridAlpha;
                 for (let r = 0; r < 20; r++) {
-                    for (let c = 0; c < 10; c++) {
+                    for (let c = 0; c < brickCols(); c++) {
                         ctx.strokeStyle = palette.grid;
                         ctx.lineWidth = 0.5;
                         ctx.strokeRect(c * blockSize, r * blockSize, blockSize, blockSize);
@@ -18322,7 +18332,7 @@ class LocalHttpServer(
 
             // Render all active beveled cells
             for (let r = 0; r < 20; r++) {
-                for (let c = 0; c < 10; c++) {
+                for (let c = 0; c < brickCols(); c++) {
                     const colorIdx = matrix[r][c];
                     if (colorIdx > 0) {
                         const colorHex = palette.colors[colorIdx % palette.colors.length] || palette.colors[1];
@@ -18344,26 +18354,26 @@ class LocalHttpServer(
             // PAUSED OVERLAY (tulisan PAUSED di dalam layar, seperti mobile)
             if (window.brickIsPaused && !window.brickGameOver) {
                 ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
-                ctx.fillRect(24, 200, 192, 80);
+                ctx.fillRect(cx - 96, 200, 192, 80);
                 ctx.strokeStyle = palette.colors[4] || '#FBBF24';
                 ctx.lineWidth = 2;
-                ctx.strokeRect(24, 200, 192, 80);
+                ctx.strokeRect(cx - 96, 200, 192, 80);
                 ctx.fillStyle = palette.colors[4] || '#FBBF24';
                 ctx.font = 'bold 24px monospace';
                 ctx.textAlign = 'center';
-                ctx.fillText('PAUSED', 120, 236);
+                ctx.fillText('PAUSED', cx, 236);
                 ctx.fillStyle = '#FFFFFF';
                 ctx.font = 'bold 10.5px monospace';
-                ctx.fillText('TEKAN START / PAUS', 120, 262);
+                ctx.fillText('TEKAN START / PAUS', cx, 262);
             }
 
             // GAME OVER OVERLAY (judul, Skor, tombol MAINKAN, petunjuk gamepad)
             if (window.brickGameOver) {
                 ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
-                ctx.fillRect(20, 160, 200, 170);
+                ctx.fillRect(cx - 100, 160, 200, 170);
                 ctx.strokeStyle = palette.colors[2] || '#EF4444';
                 ctx.lineWidth = 2;
-                ctx.strokeRect(20, 160, 200, 170);
+                ctx.strokeRect(cx - 100, 160, 200, 170);
 
                 ctx.fillStyle = palette.colors[2] || '#EF4444';
                 ctx.font = 'bold 20px monospace';
@@ -18375,32 +18385,32 @@ class LocalHttpServer(
                     ctx.strokeStyle = (palette.colors[2] || '#FF007F');
                     ctx.globalAlpha = 0.5;
                     ctx.lineWidth = 3;
-                    ctx.strokeRect(20, 160, 200, 170);
+                    ctx.strokeRect(cx - 100, 160, 200, 170);
                     ctx.globalAlpha = 1.0;
                 }
 
-                ctx.fillText('GAME OVER', 120, 202);
+                ctx.fillText('GAME OVER', cx, 202);
 
                 ctx.fillStyle = '#FFFFFF';
                 ctx.font = 'bold 15px monospace';
-                ctx.fillText('Skor: ' + window.brickScore, 120, 234);
+                ctx.fillText('Skor: ' + window.brickScore, cx, 234);
 
                 // Tombol MAINKAN, persis seperti tombol restart pada lobi mobile
                 ctx.fillStyle = palette.colors[1] || '#38BDF8';
                 ctx.globalAlpha = 0.18;
-                ctx.fillRect(60, 252, 120, 30);
+                ctx.fillRect(cx - 60, 252, 120, 30);
                 ctx.globalAlpha = 1.0;
                 ctx.strokeStyle = palette.colors[1] || '#38BDF8';
                 ctx.lineWidth = 1.5;
-                ctx.strokeRect(60, 252, 120, 30);
+                ctx.strokeRect(cx - 60, 252, 120, 30);
                 ctx.fillStyle = palette.colors[1] || '#38BDF8';
                 ctx.font = 'bold 13px monospace';
-                ctx.fillText('MAINKAN', 120, 272);
+                ctx.fillText('MAINKAN', cx, 272);
 
                 ctx.fillStyle = palette.textColor || '#E2E8F0';
                 ctx.font = 'bold 9.5px monospace';
-                ctx.fillText('TEKAN SEGITIGA', 120, 302);
-                ctx.fillText('UNTUK RESTART', 120, 316);
+                ctx.fillText('TEKAN SEGITIGA', cx, 302);
+                ctx.fillText('UNTUK RESTART', cx, 316);
             }
         }
 

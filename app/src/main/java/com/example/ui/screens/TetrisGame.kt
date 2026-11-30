@@ -453,6 +453,11 @@ fun TetrisGame(
     // Grid details
     val rowsCount = 20
     val colsCount = 10
+    // Mode Balapan (3) butuh satu kolom ekstra: dua pembatas jalan ditambah tiga
+    // lajur selebar tiga sel menghasilkan sebelas kolom, sementara mode lain tetap
+    // sepuluh. Lebar diambil dari fungsi ini, bukan dari colsCount, supaya Tetris,
+    // Snake, Shooter, Breakout, dan Tank tidak berubah sedikit pun.
+    fun colsForMode(type: Int): Int = if (type == 3) 11 else colsCount
 
     // Monochrome vs Retro Theme (Modern colored is default)
     var isMonochromeMode by remember { mutableStateOf(false) }
@@ -618,16 +623,14 @@ fun TetrisGame(
     var racingTicks by remember { mutableStateOf(0) }
     var roadStripesOffset by remember { mutableStateOf(false) }
 
-    // Kolom tengah mobil 3 sel. Jalan digeser satu blok ke kiri supaya pembatas kanan
-    // punya kolomnya sendiri: tiga lajur menempati 0-2, 3-5, dan 6-8, sementara garis
-    // tepi kanan tetap di kolom 9 sehingga mobil yang mentok kanan tidak lagi menyatu
-    // dengan pembatas. Medan hanya punya sepuluh kolom, jadi 2 pembatas + 9 sel lajur
-    // (11) tidak akan pernah muat; konsekuensi paket ini berpindah ke lajur kiri, yang
-    // kini berbagi kolom 0 dengan garis tepi kiri.
+    // Kolom tengah mobil 3 sel. Jalan Racing kini sebelas kolom (lihat colsForMode),
+    // jadi tiga lajur menempati 1-3, 4-6, dan 7-9 sementara pembatas kiri di kolom 0
+    // dan pembatas kanan di kolom 10. Kedua sisi berjarak, tidak ada lagi mobil yang
+    // menyatu dengan pembatas saat mentok.
     fun getLaneCol(lane: Int): Int = when (lane) {
-        0 -> 1
-        1 -> 4
-        else -> 7
+        0 -> 2
+        1 -> 5
+        else -> 8
     }
 
     // ----------------------------------------
@@ -1621,7 +1624,7 @@ fun TetrisGame(
     // RENDER MATRIX COMPU-ENGINE
     // ----------------------------------------
     fun computeRenderGrid(): List<List<Int>> {
-        val result = List(rowsCount) { MutableList(colsCount) { 0 } }
+        val result = List(rowsCount) { MutableList(colsForMode(gameType)) { 0 } }
 
         when (gameType) {
             1 -> { // Tetris
@@ -1668,7 +1671,7 @@ fun TetrisGame(
                     val active = if (roadStripesOffset) (r % 4 == 0 || r % 4 == 1) else (r % 4 == 2 || r % 4 == 3)
                     if (active) {
                         result[r][0] = 4
-                        result[r][9] = 4
+                        result[r][colsForMode(gameType) - 1] = 4
                     }
                 }
 
@@ -2343,7 +2346,8 @@ fun TetrisGame(
                                         val gridMatrix = remember(globalTicks, gameType) { computeRenderGrid() }
                                         
                                         Canvas(modifier = Modifier.fillMaxSize()) {
-                                            val w = size.width / colsCount
+                                            val cols = colsForMode(gameType)
+                                            val w = size.width / cols
                                             val h = size.height / rowsCount
                                             
                                             // Draw refined, modern cell grid lines on OLED / LCD
@@ -2353,7 +2357,7 @@ fun TetrisGame(
                                                 if (systemIsDark) Color(0xFF1E293B).copy(alpha = 0.4f) else Color(0xFFCBD5E1).copy(alpha = 0.5f)
                                             }
                                             for (r in 0 until rowsCount) {
-                                                for (c in 0 until colsCount) {
+                                                for (c in 0 until cols) {
                                                     drawRect(
                                                         color = guideColor,
                                                         topLeft = Offset(c * w, r * h),
@@ -2364,7 +2368,7 @@ fun TetrisGame(
                                             }
 
                                             for (r in 0 until rowsCount) {
-                                                for (c in 0 until colsCount) {
+                                                for (c in 0 until cols) {
                                                     val type = gridMatrix[r][c]
                                                     if (type != 0) {
                                                         if (isMonochromeMode) {
