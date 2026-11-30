@@ -15190,11 +15190,15 @@ class LocalHttpServer(
         window.puzzleSoundEnabled = (localStorage.getItem('singghara_puzzle_sound') !== 'false');
         window.puzzleBoosters = {
             rotate: 3,
-            clear: 2,
-            hammer: 2,
-            refresh: 3
+            clear: 3,
+            hammer: 2
         };
-        window.puzzleComboStreak = 0;
+        window.puzzleMusicEnabled = (localStorage.getItem("singghara_puzzle_music") !== "false");
+        window.puzzleIsPaused = false;
+        window.puzzleNewRecord = false;
+        // Mobile menyimpan papan & pilihan balok antar sesi, jadi web ikut memulihkan
+        // permainan yang belum selesai alih-alih selalu mulai dari papan kosong.
+        if (!loadPuzzleState()) generatePuzzleCandidates();
 
         // Vector 3D Beveled Jewel Generator matching Android drawBeveledCell
         function getJewelBlockSvg(color, isGhost = false) {
@@ -15316,30 +15320,108 @@ class LocalHttpServer(
                     templateId: t.id,
                     coords: JSON.parse(JSON.stringify(t.coords)),
                     colorIndex: t.colorIndex,
-                    used: false
+                    used: false,
+                    rotations: 0
                 });
             }
         }
 
+        function startPuzzleMusic() {
+            if (!window.puzzleMusicEnabled || window.puzzleMusicTimer) return;
+            const chordSets = [[261.63, 329.63, 392.00], [220.00, 277.18, 329.63], [196.00, 246.94, 293.66], [174.61, 220.00, 261.63]];
+            window.puzzleMusicStep = window.puzzleMusicStep || 0;
+            window.puzzleMusicTimer = setInterval(function () {
+                if (!window.puzzleMusicEnabled || currentTab !== "block") { stopPuzzleMusic(); return; }
+                const set = chordSets[window.puzzleMusicStep % chordSets.length];
+                set.forEach(function (f) { playPuzzleSine(f, 620, 0.03, "sine"); });
+                window.puzzleMusicStep++;
+            }, 2400);
+        }
+        function stopPuzzleMusic() {
+            if (window.puzzleMusicTimer) { clearInterval(window.puzzleMusicTimer); window.puzzleMusicTimer = null; }
+        }
+        function togglePuzzleMusic() {
+            window.puzzleMusicEnabled = !window.puzzleMusicEnabled;
+            localStorage.setItem("singghara_puzzle_music", window.puzzleMusicEnabled.toString());
+            if (window.puzzleMusicEnabled) startPuzzleMusic(); else stopPuzzleMusic();
+            loadBlock();
+        }
+
+        // Simpan keadaan papan, kandidat, rotasi, booster, dan skor (mobile menyimpan
+        // kunci puzzle_board / puzzle_candidate_ids / puzzle_candidate_rotations dst).
+        function savePuzzleState() {
+            try {
+                localStorage.setItem("singghara_puzzle_board", JSON.stringify(window.puzzleBoard));
+                localStorage.setItem("singghara_puzzle_candidate_ids", JSON.stringify(window.puzzleCandidates.map(c => c.templateId)));
+                localStorage.setItem("singghara_puzzle_candidate_used", JSON.stringify(window.puzzleCandidates.map(c => !!c.used)));
+                localStorage.setItem("singghara_puzzle_candidate_rotations", JSON.stringify(window.puzzleCandidates.map(c => c.rotations || 0)));
+                localStorage.setItem("singghara_puzzle_current_score", String(window.puzzleScore));
+                localStorage.setItem("singghara_puzzle_boosters", JSON.stringify(window.puzzleBoosters));
+            } catch (e) { }
+        }
+        function loadPuzzleState() {
+            try {
+                const b = localStorage.getItem("singghara_puzzle_board");
+                if (!b) return false;
+                const board = JSON.parse(b);
+                if (!Array.isArray(board) || board.length !== 8) return false;
+                window.puzzleBoard = board;
+                const ids = JSON.parse(localStorage.getItem("singghara_puzzle_candidate_ids") || "[]");
+                const used = JSON.parse(localStorage.getItem("singghara_puzzle_candidate_used") || "[]");
+                const rots = JSON.parse(localStorage.getItem("singghara_puzzle_candidate_rotations") || "[]");
+                const savedScore = parseInt(localStorage.getItem("singghara_puzzle_current_score") || "0", 10);
+                const boosters = JSON.parse(localStorage.getItem("singghara_puzzle_boosters") || "null");
+                if (!ids.length) return false;
+                window.puzzleCandidates = ids.map(function (id, i) {
+                    const tpl = window.PUZZLE_TEMPLATES.find(function (t) { return t.id === id; }) || window.PUZZLE_TEMPLATES[0];
+                    let coords = tpl.coords.map(function (c) { return [c[0], c[1]]; });
+                    for (let k = 0; k < (rots[i] || 0); k++) coords = rotatePuzzleCoords(coords);
+                    return { id: tpl.id, coords: coords, colorIndex: tpl.colorIndex, used: !!used[i], rotations: rots[i] || 0 };
+                });
+                if (savedScore > 0) window.puzzleScore = savedScore;
+                if (boosters) window.puzzleBoosters = { rotate: boosters.rotate || 0, clear: boosters.clear || 0, hammer: boosters.hammer || 0 };
+                return true;
+            } catch (e) { return false; }
+        }
+
+        function togglePuzzlePause() {
+            window.puzzleIsPaused = !window.puzzleIsPaused;
+            if (window.puzzleIsPaused) { savePuzzleState(); stopPuzzleMusic(); }
+            else if (window.puzzleMusicEnabled) startPuzzleMusic();
+            loadBlock();
+        }
+        function exitBlockPuzzle() {
+            savePuzzleState();
+            window.puzzleIsPaused = false;
+            stopPuzzleMusic();
+            if (window.bootstrap && window.bootstrap.Modal) {
+                const m = window.bootstrap.Modal.getInstance(document.getElementById("puzzleGameOverModal"));
+                if (m) m.hide();
+            }
+            switchTabByName("dashboard");
+        }
         function togglePuzzleSound() {
             window.puzzleSoundEnabled = !window.puzzleSoundEnabled;
             localStorage.setItem('singghara_puzzle_sound', window.puzzleSoundEnabled.toString());
             loadBlock();
         }
 
+        const PUZZLE_MILESTONES = [250, 720, 2000, 3500, 5000, 7000];
         function getPuzzleMilestoneData(score) {
-            let nextMilestone = 500;
+            let nextMilestone = PUZZLE_MILESTONES[0];
             let prevMilestone = 0;
-            if (score < 500) { nextMilestone = 500; prevMilestone = 0; }
-            else if (score < 1000) { nextMilestone = 1000; prevMilestone = 500; }
-            else if (score < 2500) { nextMilestone = 2500; prevMilestone = 1000; }
-            else if (score < 5000) { nextMilestone = 5000; prevMilestone = 2500; }
-            else if (score < 10000) { nextMilestone = 10000; prevMilestone = 5000; }
-            else {
-                nextMilestone = (Math.floor(score / 5000) + 1) * 5000;
-                prevMilestone = Math.floor(score / 5000) * 5000;
+            for (let i = 0; i < PUZZLE_MILESTONES.length; i++) {
+                if (score < PUZZLE_MILESTONES[i]) { nextMilestone = PUZZLE_MILESTONES[i]; break; }
+                prevMilestone = PUZZLE_MILESTONES[i];
             }
-            const percent = Math.min(100, Math.max(0, Math.round(((score - prevMilestone) / (nextMilestone - prevMilestone)) * 100)));
+            if (prevMilestone === PUZZLE_MILESTONES[PUZZLE_MILESTONES.length - 1]) {
+                nextMilestone = prevMilestone + 5000;
+            } else if (score >= PUZZLE_MILESTONES[PUZZLE_MILESTONES.length - 1]) {
+                prevMilestone = PUZZLE_MILESTONES[PUZZLE_MILESTONES.length - 1];
+                nextMilestone = prevMilestone + 5000;
+            }
+            const span = nextMilestone - prevMilestone;
+            const percent = span > 0 ? Math.min(100, Math.max(0, Math.round(((score - prevMilestone) / span) * 100))) : 0;
             return { nextMilestone, prevMilestone, percent };
         }
 
@@ -15434,11 +15516,6 @@ class LocalHttpServer(
                                             <span style="font-size: 8px; margin-top: 1px;">Palu 3x3</span>
                                             <span class="badge rounded-pill bg-danger text-white position-absolute top-0 end-0 m-0.5" id="puzzleBoosterHammerCount" style="font-size: 7px; padding: 1px 3px;">${dol}{window.puzzleBoosters.hammer}</span>
                                         </button>
-                                        <button class="btn puzzle-booster-btn w-100 p-1.5 d-flex flex-column align-items-center justify-content-center position-relative" onclick="usePuzzleRefresh()" title="Acak Ulang 3 Pilihan Balok">
-                                            <i class="bi bi-shuffle text-success" style="font-size: 13px;"></i>
-                                            <span style="font-size: 8px; margin-top: 1px;">Acak</span>
-                                            <span class="badge rounded-pill bg-success text-white position-absolute top-0 end-0 m-0.5" id="puzzleBoosterRefreshCount" style="font-size: 7px; padding: 1px 3px;">${dol}{window.puzzleBoosters.refresh}</span>
-                                        </button>
                                     </div>
                                 </div>
                             </div>
@@ -15461,6 +15538,12 @@ class LocalHttpServer(
                                         <button class="btn btn-sm ${dol}{window.puzzleSoundEnabled ? 'btn-outline-success' : 'btn-outline-secondary'} rounded-circle d-flex align-items-center justify-content-center" style="width: 32px; height: 32px; padding: 0;" onclick="togglePuzzleSound()" title="Efek Suara">
                                             <i class="bi ${dol}{window.puzzleSoundEnabled ? 'bi-volume-up-fill' : 'bi-volume-mute-fill'}" style="font-size: 14px;"></i>
                                         </button>
+                                        <button class="btn btn-sm ${dol}{window.puzzleMusicEnabled ? 'btn-outline-warning' : 'btn-outline-secondary'} rounded-circle d-flex align-items-center justify-content-center" style="width: 32px; height: 32px; padding: 0;" onclick="togglePuzzleMusic()" title="Musik Latar">
+                                            <i class="bi ${dol}{window.puzzleMusicEnabled ? 'bi-music-note-beamed' : 'bi-music-note-off'}" style="font-size: 14px;"></i>
+                                        </button>
+                                        <button class="btn btn-sm btn-outline-info rounded-circle d-flex align-items-center justify-content-center" style="width: 32px; height: 32px; padding: 0;" onclick="togglePuzzlePause()" title="Jeda Permainan">
+                                            <i class="bi ${dol}{window.puzzleIsPaused ? 'bi-play-circle' : 'bi-pause-circle'}" style="font-size: 14px;"></i>
+                                        </button>
                                         <button class="btn btn-sm btn-outline-danger rounded-circle d-flex align-items-center justify-content-center" style="width: 32px; height: 32px; padding: 0;" onclick="restartBlockPuzzle()" title="Mulai Ulang Game">
                                             <i class="bi bi-arrow-clockwise" style="font-size: 14px;"></i>
                                         </button>
@@ -15469,6 +15552,7 @@ class LocalHttpServer(
 
                                 <!-- COMBO TOAST OVERLAY -->
                                 <div id="puzzleComboToast" class="puzzle-combo-toast"></div>
+                                ${dol}{window.puzzleIsPaused ? `                                    <div class="position-absolute top-0 start-0 w-100 h-100 d-flex flex-column align-items-center justify-content-center text-center px-3" style="z-index: 60; background: rgba(19, 38, 47, 0.94); border-radius: 18px;">                                        <i class="bi bi-pause-circle-fill mb-2" style="font-size: 44px; color: #81D4FA;"></i>                                        <h5 class="fw-bold text-white mb-2">PERMAINAN JEDA</h5>                                        <p class="small text-white-50 mb-3" style="max-width: 300px;">Layar terkunci atau Anda beralih aplikasi. Progress permainan Anda telah disimpan dengan aman.</p>                                        <button class="btn btn-brand btn-sm w-100 mb-2 fw-bold" onclick="togglePuzzlePause()">Lanjutkan</button>                                        <button class="btn btn-outline-info btn-sm w-100 mb-2" onclick="restartBlockPuzzle(true)">Mulai Ulang</button>                                        <button class="btn btn-outline-light btn-sm w-100" onclick="exitBlockPuzzle()">Keluar Game</button>                                    </div>` : ''}
 
                                 <!-- FIREWORKS CANVAS -->
                                 <canvas id="puzzleFireworksCanvas" width="500" height="500" class="position-absolute top-0 start-0 w-100 h-100 pointer-events-none" style="z-index: 50; display: none;"></canvas>
@@ -15560,18 +15644,23 @@ class LocalHttpServer(
                             <div class="rounded-circle d-flex align-items-center justify-content-center mx-auto mb-3" style="width: 70px; height: 70px; background: rgba(233, 30, 99, 0.18); color: #E91E63; border: 2px solid #E91E63;">
                                 <i class="bi bi-emoji-frown fs-1"></i>
                             </div>
-                            <h4 class="fw-bold mb-1 text-white">Game Over!</h4>
-                            <p class="text-secondary small mb-3">Tidak ada lagi ruang yang cukup untuk balok berikutnya.</p>
-                            
+                            <h4 class="fw-bold mb-1 text-white">GAME OVER!</h4>
+                            <p class="text-secondary small mb-3">Tidak ada ruang tersisa untuk meletakkan balok di papan.</p>
                             <div class="p-3 rounded-3 mb-3" style="background: #183842; border: 1.5px solid #2C5E6A;">
-                                <small class="text-white-50 d-block">Skor Akhir</small>
+                                <small class="text-white-50 d-block">Skor Akhir:</small>
                                 <h3 class="fw-black text-warning mb-1" id="puzzleFinalScoreVal">${dol}{window.puzzleScore}</h3>
-                                <small style="color: #81D4FA;">High Score: ${dol}{window.puzzleHighScore}</small>
+                                ${dol}{window.puzzleNewRecord
+                                    ? '<small class="fw-bold d-block mt-1" style="color:#FDE68A;"><i class="bi bi-star-fill me-1"></i>REKOR BARU!</small><small style="color: #81D4FA;">Rekor Tertinggi: ' + window.puzzleHighScore + '</small>'
+                                    : '<small style="color: #81D4FA;">Rekor Tertinggi: ' + window.puzzleHighScore + '</small>'}
                             </div>
-
-                            <button class="btn btn-brand w-100 py-2 fw-bold" onclick="restartBlockPuzzle(true)">
-                                <i class="bi bi-play-circle me-1"></i> Main Lagi
-                            </button>
+                            <div class="d-flex gap-2">
+                                <button class="btn btn-outline-light flex-fill py-2" onclick="switchTabByName('profil')">
+                                    <i class="bi bi-person-circle me-1"></i> Profil
+                                </button>
+                                <button class="btn btn-brand flex-fill py-2 fw-bold" onclick="restartBlockPuzzle(true)">
+                                    <i class="bi bi-play-circle me-1"></i> Main Lagi
+                                </button>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -15848,7 +15937,7 @@ class LocalHttpServer(
 
         function handlePuzzleCellClick(r, c) {
             if (window.puzzleActiveMode === 'singleClear') {
-                if (window.puzzleBoard[r][c] === 0) return alert('Pilih kotak yang berisi balok untuk dihapus!');
+                if (window.puzzleBoard[r][c] === 0) { showPuzzleComboToast('Pilih kotak yang berisi balok!'); return; }
                 window.puzzleBoard[r][c] = 0;
                 playPuzzleClear();
                 window.puzzleActiveMode = null;
@@ -15874,8 +15963,7 @@ class LocalHttpServer(
                 playPuzzleBombSound();
                 window.puzzleActiveMode = null;
                 window.puzzleBoosters.hammer = Math.max(0, window.puzzleBoosters.hammer - 1);
-                window.puzzleScore += (cleared * 20);
-                showPuzzleComboToast(`Palu 3x3 menghancurkan ${dol}{cleared} balok! (+${dol}{cleared * 20})`);
+                showPuzzleComboToast('Palu menghancurkan balok!');
                 updatePuzzleScoreUI();
                 loadBlock();
                 return;
@@ -15909,7 +15997,7 @@ class LocalHttpServer(
             window.puzzleSelectedCandIdx = null;
 
             // Score for placing shape
-            const addedPoints = cand.coords.length * 10;
+            const addedPoints = cand.coords.length;
             window.puzzleScore += addedPoints;
             playPuzzleDrop();
 
@@ -15918,8 +16006,10 @@ class LocalHttpServer(
 
             if (window.puzzleScore > window.puzzleHighScore) {
                 window.puzzleHighScore = window.puzzleScore;
+                window.puzzleNewRecord = true;
                 localStorage.setItem('singghara_block_puzzle_highscore', window.puzzleHighScore.toString());
             }
+            savePuzzleState();
             localStorage.setItem('singghara_puzzle_score', window.puzzleScore.toString());
 
             if (window.puzzleCandidates.every(c => c.used)) {
@@ -15946,12 +16036,10 @@ class LocalHttpServer(
 
             const totalLines = fullRows.length + fullCols.length;
             if (totalLines > 0) {
-                window.puzzleComboStreak++;
-                let bonusMultiplier = window.puzzleComboStreak >= 2 ? (window.puzzleComboStreak * 50) : 0;
-                let lineScore = (totalLines * 100) + bonusMultiplier;
+                // Mobile: totalClears*100 + (totalClears-1)*50, tanpa pengali beruntun.
+                const lineScore = (totalLines * 100) + ((totalLines - 1) * 50);
                 window.puzzleScore += lineScore;
 
-                // Animate clearing cells
                 fullRows.forEach(r => {
                     for (let c = 0; c < 8; c++) {
                         const cell = document.getElementById(`puzzle-cell-${dol}{r}-${dol}{c}`);
@@ -15969,28 +16057,19 @@ class LocalHttpServer(
 
                 playPuzzleClear();
 
-                // Bonus chance to reward extra booster!
-                if (Math.random() < 0.45) {
-                    const boosterTypes = ['rotate', 'clear', 'hammer', 'refresh'];
+                // Peluang 40% mendapat booster tambahan, hanya dari 3 jenis yang ada.
+                if (Math.random() < 0.4) {
+                    const boosterTypes = ['rotate', 'clear', 'hammer'];
                     const rewarded = boosterTypes[Math.floor(Math.random() * boosterTypes.length)];
                     window.puzzleBoosters[rewarded]++;
+                    showPuzzleComboToast('Bonus Booster Didapat!');
                 }
 
-                // Feedback celebration
-                let comboMsg = '';
-                if (totalLines >= 4) comboMsg = 'LUAR BIASA! +' + lineScore;
-                else if (totalLines === 3) comboMsg = 'MENAKJUBKAN! +' + lineScore;
-                else if (totalLines === 2) comboMsg = 'KOMBO HEBAT! +' + lineScore;
-                else if (window.puzzleComboStreak >= 2) comboMsg = `LANJUT TERUS x${dol}{window.puzzleComboStreak}! +${dol}{lineScore}`;
-                else comboMsg = `+${dol}{lineScore} Pts!`;
-
-                showPuzzleComboToast(comboMsg);
+                showPuzzleComboToast('+' + lineScore + ' Pts!');
                 if (totalLines >= 2) {
                     playPuzzleComboSound();
                     triggerPuzzleFireworks();
                 }
-            } else {
-                window.puzzleComboStreak = 0;
             }
         }
 
@@ -16075,18 +16154,18 @@ class LocalHttpServer(
             if (bClear) bClear.innerText = window.puzzleBoosters.clear;
             const bHammer = document.getElementById('puzzleBoosterHammerCount');
             if (bHammer) bHammer.innerText = window.puzzleBoosters.hammer;
-            const bRefresh = document.getElementById('puzzleBoosterRefreshCount');
-            if (bRefresh) bRefresh.innerText = window.puzzleBoosters.refresh;
         }
 
         // Booster Powerup functions
         function usePuzzleRotate() {
             if (window.puzzleSelectedCandIdx === null) {
-                return alert('Pilih salah satu balok pada pilihan balok terlebih dahulu untuk diputar!');
+                showPuzzleComboToast('Pilih salah satu balok di wadah bawah dahulu untuk diputar!');
+                return;
             }
             const cand = window.puzzleCandidates[window.puzzleSelectedCandIdx];
             if (!cand || cand.used) return;
             cand.coords = rotatePuzzleCoords(cand.coords);
+            cand.rotations = (cand.rotations || 0) + 1;
             playPuzzlePowerUp();
             window.puzzleBoosters.rotate = Math.max(0, window.puzzleBoosters.rotate - 1);
             loadBlock();
@@ -16114,14 +16193,6 @@ class LocalHttpServer(
             loadBlock();
         }
 
-        function usePuzzleRefresh() {
-            playPuzzlePowerUp();
-            generatePuzzleCandidates();
-            window.puzzleSelectedCandIdx = null;
-            window.puzzleActiveMode = null;
-            window.puzzleBoosters.refresh = Math.max(0, window.puzzleBoosters.refresh - 1);
-            loadBlock();
-        }
 
         function cancelPuzzlePowerup() {
             window.puzzleActiveMode = null;
@@ -16177,8 +16248,13 @@ class LocalHttpServer(
             window.puzzleScore = 0;
             window.puzzleSelectedCandIdx = null;
             window.puzzleActiveMode = null;
-            window.puzzleComboStreak = 0;
+            window.puzzleIsPaused = false;
+            window.puzzleNewRecord = false;
+            window.puzzleBoosters = { rotate: 3, clear: 3, hammer: 2 };
             localStorage.setItem('singghara_puzzle_score', '0');
+            ['singghara_puzzle_board', 'singghara_puzzle_candidate_ids', 'singghara_puzzle_candidate_used',
+             'singghara_puzzle_candidate_rotations', 'singghara_puzzle_current_score', 'singghara_puzzle_boosters']
+                .forEach(function (k) { localStorage.removeItem(k); });
             generatePuzzleCandidates();
             loadBlock();
         }
