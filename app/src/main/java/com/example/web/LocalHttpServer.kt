@@ -8295,6 +8295,40 @@ class LocalHttpServer(
         .theme-dark .brick-speaker-line, [data-theme="dark"] .theme-auto .brick-speaker-line { background: #38BDF8; }
         .theme-classic .brick-speaker-line { background: #8F9390; }
         .theme-neon .brick-speaker-line { background: #FF007F; }
+        .brick-batt-led-col {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 3px;
+            padding: 4px 6px;
+            border-radius: 8px;
+            background: rgba(0,0,0,0.18);
+            border: 1px solid rgba(255,255,255,0.12);
+        }
+        .brick-batt-led-dot {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: #22C55E;
+            box-shadow: 0 0 5px rgba(34,197,94,0.8);
+        }
+        .brick-batt-led-dot:nth-child(3) { background: #F59E0B; box-shadow: 0 0 5px rgba(245,158,11,0.7); }
+        .brick-batt-led-label {
+            font-size: 7px;
+            letter-spacing: 1px;
+            font-weight: 700;
+            opacity: 0.75;
+        }
+        .theme-light .brick-batt-led-col, [data-theme="light"] .theme-auto .brick-batt-led-col {
+            background: rgba(15,23,42,0.06);
+            border-color: rgba(15,23,42,0.12);
+        }
+        .brick-control-hint-bar {
+            border-radius: 10px;
+            letter-spacing: 0.5px;
+            opacity: 0.72;
+            border: 1px dashed rgba(148,163,184,0.35);
+        }
 
         .brick-game-lobby-item {
             cursor: pointer;
@@ -16747,7 +16781,7 @@ class LocalHttpServer(
         window.brickSelectedLobbyId = 1;
         window.brickTheme = 'auto'; // 'auto' (Sync with Web Connect), 'dark', 'light', 'classic', 'neon'
         window.brickScore = 0;
-        window.brickHighScore = parseInt(localStorage.getItem('brick_game_highscore_all') || '0', 10);
+        window.brickHighScore = 0; // diisi per mode oleh loadBrickGame / startSelectedGame
         window.brickLevel = 1;
         window.brickSpeed = 1;
         window.brickLines = 0;
@@ -16792,13 +16826,23 @@ class LocalHttpServer(
         window.brickBallVy = -0.45;
         window.brickBreakoutBricks = []; // Array of {r, c}
 
+        // Satu sumber daftar mode, dipakai lobi maupun HUD. Judul baris, kunci skor, dan
+        // kepemilikan nyawa mengikuti TetrisGame.kt (mobile): 01 TETRIS KLASIK ... 06 TANK BATTLE.
         const BRICK_MODES_INFO = [
-            { id: 1, name: "GAME 1: TETRIS", desc: "Susun balok hingga baris penuh", icon: "bi-grid-fill" },
-            { id: 2, name: "GAME 2: SHOOTER", desc: "Tembak jatuh invasi balok musuh", icon: "bi-crosshair" },
-            { id: 3, name: "GAME 3: RACING", desc: "Hindari mobil musuh di jalan raya", icon: "bi-car-front-fill" },
-            { id: 4, name: "GAME 4: SNAKE", desc: "Makan umpan dan hindari menabrak diri", icon: "bi-bounding-box" },
-            { id: 5, name: "GAME 5: BREAKOUT", desc: "Pantulkan bola hancurkan semua bata", icon: "bi-circle-half" }
+            { id: 1, row: '01. TETRIS KLASIK', title: 'TETRIS', sub: 'SUSUN BALOK', desc: 'Susun balok hingga baris penuh', icon: 'bi-grid-fill', hiKey: 'tetris_high_score', hasLives: false, hasNext: true },
+            { id: 2, row: '02. TEMBAK BALOK (SHOOTER)', title: 'SHOOTER', sub: 'TEMBAK LASER', desc: 'Tembak jatuh invasi balok musuh', icon: 'bi-crosshair', hiKey: 'brick_shooter_high_score', hasLives: true, hasNext: false },
+            { id: 3, row: '03. BALAPAN MOBIL (RACING)', title: 'RACING', sub: 'BALAP MOBIL', desc: 'Hindari mobil musuh di jalan raya', icon: 'bi-car-front-fill', hiKey: 'brick_racing_high_score', hasLives: true, hasNext: false },
+            { id: 4, row: '04. GAME ULAR (SNAKE)', title: 'SNAKE', sub: 'ULAR KLASIK', desc: 'Makan umpan dan hindari menabrak diri', icon: 'bi-bounding-box', hiKey: 'brick_snake_high_score', hasLives: false, hasNext: false },
+            { id: 5, row: '05. BREAKOUT (BATU)', title: 'BREAKOUT', sub: 'PANTUL BATA', desc: 'Pantulkan bola hancurkan semua bata', icon: 'bi-circle-half', hiKey: 'brick_breakout_high_score', hasLives: true, hasNext: false },
+            { id: 6, row: '06. TANK BATTLE (PERANG TANK)', title: 'TANK BATTLE', sub: 'PERANG TANK', desc: 'Hancurkan tank musuh, hindari tembaknya', icon: 'bi-bullseye', hiKey: 'brick_tank_high_score', hasLives: true, hasNext: false }
         ];
+        function brickModeInfo(id) {
+            for (let i = 0; i < BRICK_MODES_INFO.length; i++) { if (BRICK_MODES_INFO[i].id === id) return BRICK_MODES_INFO[i]; }
+            return BRICK_MODES_INFO[0];
+        }
+        // Skor tertinggi disimpan PER MODE, sama seperti mobile (bukan satu nilai global).
+        function brickHiKeyFor(id) { return brickModeInfo(id).hiKey; }
+        function brickReadHi(id) { return parseInt(localStorage.getItem(brickHiKeyFor(id)) || '0', 10); }
 
         // 7 standard Tetris pieces with colors (1 to 7) - normalized with non-negative row coords
         const BRICK_PIECE_DEFS = [
@@ -17015,7 +17059,8 @@ class LocalHttpServer(
         }
 
         function loadBrickGame() {
-            window.brickHighScore = parseInt(localStorage.getItem('brick_game_highscore_all') || '0', 10);
+            // Skor tertinggi dibaca per mode aktif, meniru SharedPreferences mobile.
+            window.brickHighScore = brickReadHi(window.brickGameType === 0 ? window.brickSelectedLobbyId : window.brickGameType);
             const effTheme = getEffectiveBrickTheme();
             const themeClass = 'theme-' + window.brickTheme + ' theme-' + effTheme;
 
@@ -17026,16 +17071,33 @@ class LocalHttpServer(
                         <div id="brickConsoleCasing" class="brick-game-casing ${dol}{themeClass} p-3 p-sm-4 text-center">
                             
                             <!-- TOP HEADER WITH LOGO, SOUND & THEME CONTROLS -->
+                            <!-- TOP HEADER: BATT LED, LOGO + strip ala mobile, tema & grille -->
                             <div class="d-flex justify-content-between align-items-center mb-3 px-1">
-                                <div class="text-start">
-                                    <span id="brickLogoTitle" class="fw-bold d-block lh-1" style="font-size: 18px; font-style: italic; letter-spacing: 1.5px; color: ${dol}{effTheme === 'classic' ? '#282B2A' : (effTheme === 'light' ? '#0284C7' : (effTheme === 'dark' ? '#38BDF8' : '#00FFD2'))};">SINGGHARA</span>
+                                <div class="d-flex align-items-center gap-2 text-start">
+                                    <!-- Kolom LED baterai, meniru casing mobile -->
+                                    <div class="brick-batt-led-col" title="Indikator daya">
+                                        <span class="brick-batt-led-dot"></span>
+                                        <span class="brick-batt-led-dot"></span>
+                                        <span class="brick-batt-led-dot"></span>
+                                        <span class="brick-batt-led-label">BATT</span>
+                                    </div>
+                                    <div>
+                                        <span id="brickLogoTitle" class="fw-bold d-block lh-1" style="font-size: 18px; font-style: italic; letter-spacing: 1.5px; color: ${dol}{effTheme === 'classic' ? '#282B2A' : (effTheme === 'light' ? '#0284C7' : (effTheme === 'dark' ? '#38BDF8' : '#00FFD2'))};">SINGGHARA</span>
+                                        <span id="brickBrandStrip" class="d-block" style="font-size: 8.5px; letter-spacing: 1.6px; opacity: .8;">${dol}{effTheme === 'classic' ? 'Classic Retro Bot' : (effTheme === 'light' ? '\u2605 SMART BRICK LCD \u2605' : '\u2605 PREMIUM OLED BOT \u2605')}</span>
+                                    </div>
                                 </div>
 
                                 <div class="d-flex align-items-center gap-2">
-                                    <button class="btn btn-sm btn-dark py-0 px-2 rounded-pill border-0 shadow-sm" onclick="cycleBrickTheme()" title="Ganti Tema Warna (Auto / Gelap / Terang / Classic / Neon)" style="font-size: 11px;">
+                                    <!-- Badge status gamepad: dulu dirujuk updateBrickGamepadStatus()
+                                         tapi elemennya tidak pernah dibuat, jadi tidak pernah tampil. -->
+                                    <span id="brickGamepadStatusBadge" class="badge bg-success text-white px-2" style="font-size: 9.5px; display: none;" title="Gamepad tersambung">
+                                        <i class="bi bi-controller me-1"></i><span id="brickGamepadStatusText">GAMEPAD</span>
+                                    </span>
+                                    <button class="btn btn-sm btn-dark py-0 px-2 rounded-pill border-0 shadow-sm" onclick="cycleBrickTheme()" title="Ganti Model Warna (Auto / Gelap / Terang / Classic / Neon)" style="font-size: 11px;">
                                         <i class="bi bi-palette-fill text-warning me-1"></i> <span id="brickThemeLabel" class="text-capitalize">${dol}{window.brickTheme === 'auto' ? 'Auto (' + (effTheme === 'dark' ? 'Gelap' : 'Terang') + ')' : (window.brickTheme === 'dark' ? 'Gelap' : (window.brickTheme === 'light' ? 'Terang' : window.brickTheme))}</span>
                                     </button>
                                     <div class="brick-speaker-grille">
+                                        <div class="brick-speaker-line"></div>
                                         <div class="brick-speaker-line"></div>
                                         <div class="brick-speaker-line"></div>
                                         <div class="brick-speaker-line"></div>
@@ -17053,36 +17115,47 @@ class LocalHttpServer(
                                     </div>
 
                                     <!-- RIGHT LCD STATS & PREVIEW PANEL (FIT TO HI-SCORE CONTENT WIDTH) -->
+                                    <!-- Panel kanan: label mengikuti mobile (GAME A0n, HI-SC,
+                                         Skor, L/CH, LIVES, ENEMY + timer, NEXT). Kolom SPEED
+                                         mobile tidak punya, jadi dihilangkan. -->
                                     <div class="text-start ps-1 d-flex flex-column justify-content-between h-100 flex-shrink-0" style="min-height: 480px; width: max-content; font-size: 11px;">
                                         <div>
-                                            <!-- HIGH SCORE -->
+                                            <!-- ID MODE, ala tulisan GAME A01 di casing mobile -->
                                             <div class="mb-2">
-                                                <b class="d-block text-secondary" style="font-size: 9.5px; letter-spacing: 1px;">HI-SCORE</b>
+                                                <b class="d-block text-secondary" style="font-size: 9.5px; letter-spacing: 1px;">GAME</b>
+                                                <span class="fs-6 fw-bold" id="brickGameIdVal">A0${dol}{window.brickGameType === 0 ? window.brickSelectedLobbyId : window.brickGameType}</span>
+                                            </div>
+
+                                            <!-- HIGH SCORE PER MODE -->
+                                            <div class="mb-2">
+                                                <b class="d-block text-secondary" style="font-size: 9.5px; letter-spacing: 1px;">HI-SC</b>
                                                 <span class="fs-6 fw-bold" id="brickHighScoreVal">${dol}{window.brickHighScore}</span>
                                             </div>
 
                                             <!-- CURRENT SCORE -->
                                             <div class="mb-2">
-                                                <b class="d-block text-secondary" style="font-size: 9.5px; letter-spacing: 1px;">SCORE</b>
+                                                <b class="d-block text-secondary" style="font-size: 9.5px; letter-spacing: 1px;">Skor</b>
                                                 <span class="fs-5 fw-bold" id="brickScoreVal">${dol}{window.brickScore}</span>
                                             </div>
 
-                                            <!-- SPEED -->
+                                            <!-- LEVEL: L<n> biasa, CH<n> untuk Tank Battle -->
                                             <div class="mb-2">
-                                                <b class="d-block text-secondary" style="font-size: 9.5px; letter-spacing: 1px;">SPEED</b>
-                                                <span class="fw-bold fs-6" id="brickSpeedVal">${dol}{window.brickSpeed}</span>
+                                                <b class="d-block text-secondary" style="font-size: 9.5px; letter-spacing: 1px;" id="brickLevelLabel">${dol}{window.brickGameType === 6 ? 'CHANNEL' : 'LEVEL'}</b>
+                                                <span class="fw-bold fs-6" id="brickLevelVal">${dol}{window.brickGameType === 6 ? 'CH ' + window.brickLevel : 'L' + window.brickLevel}</span>
                                             </div>
 
-                                            <!-- LEVEL (DI BAWAH SPEED) -->
-                                            <div class="mb-2">
-                                                <b class="d-block text-secondary" style="font-size: 9.5px; letter-spacing: 1px;">LEVEL</b>
-                                                <span class="fw-bold fs-6" id="brickLevelVal">${dol}{window.brickLevel}</span>
-                                            </div>
-
-                                            <!-- LIVES (DI BAWAH LEVEL / SPEED) -->
-                                            <div id="brickLivesBox" class="mb-2" style="display: ${dol}{window.brickGameType === 2 || window.brickGameType === 5 ? 'block' : 'none'};">
+                                            <!-- LIVES: mode 2, 3, 5, 6 seperti mobile -->
+                                            <div id="brickLivesBox" class="mb-2" style="display: ${dol}{brickModeInfo(window.brickGameType).hasLives && window.brickGameType !== 0 ? 'block' : 'none'};">
                                                 <b class="d-block text-secondary" style="font-size: 9.5px; letter-spacing: 1px;">LIVES</b>
                                                 <span class="fw-bold fs-6 text-danger" id="brickLivesVal">${dol}{window.brickLives}</span>
+                                            </div>
+
+                                            <!-- ENEMY + timer stage, hanya Tank Battle -->
+                                            <div id="brickTankBox" class="mb-2" style="display: ${dol}{window.brickGameType === 6 ? 'block' : 'none'};">
+                                                <b class="d-block text-secondary" style="font-size: 9.5px; letter-spacing: 1px;">ENEMY</b>
+                                                <span class="fw-bold fs-6" id="brickTankEnemyVal">${dol}{window.brickTankEnemies ? window.brickTankEnemies.length : 0}</span>
+                                                <b class="d-block text-secondary mt-1" style="font-size: 9.5px; letter-spacing: 1px;">TIME</b>
+                                                <span class="fw-bold fs-6" id="brickTankTimeVal">00:00</span>
                                             </div>
 
                                             <!-- NEXT PIECE PREVIEW (TETRIS MODE) -->
@@ -17104,10 +17177,12 @@ class LocalHttpServer(
                             </div>
 
                             <!-- SLANTED PILL FUNCTION BUTTONS (TITLES INSIDE BUTTONS) -->
+                            <!-- SLANTED PILL FUNCTION BUTTONS: MENU / START-PAUS / DROP / SOUND
+                                 (label mengikuti tombol casing mobile) -->
                             <div class="d-flex justify-content-center align-items-center gap-3 gap-sm-4 mb-4 mt-2">
                                 <div class="brick-pill-btn-wrapper">
-                                    <button type="button" class="brick-pill-btn btn-reset" onclick="returnToBrickLobby()" title="Reset / Menu Utama">
-                                        <span>RESET</span>
+                                    <button type="button" class="brick-pill-btn btn-reset" onclick="returnToBrickLobby()" title="Menu Game / Kembali Lobby">
+                                        <span>MENU</span>
                                     </button>
                                 </div>
                                 <div class="brick-pill-btn-wrapper">
@@ -17117,7 +17192,7 @@ class LocalHttpServer(
                                 </div>
                                 <div class="brick-pill-btn-wrapper">
                                     <button type="button" class="brick-pill-btn btn-pause" onclick="toggleBrickPause()" title="Start / Pause Game">
-                                        <span>PAUSE</span>
+                                        <span>START / PAUS</span>
                                     </button>
                                 </div>
                             </div>
@@ -17162,6 +17237,11 @@ class LocalHttpServer(
                                     <span class="text-muted fw-bold mt-2" style="font-size: 9px; letter-spacing: 1px;">ACTION (A & B)</span>
                                 </div>
                             </div>
+
+                            <!-- Bar petunjuk kontrol, meniru hint gamepad di mobile -->
+                            <div class="brick-control-hint-bar text-center px-2 py-2 mt-1" style="font-size: 9.5px; letter-spacing: .6px;">
+                                PETUNJUK: D-PAD = ARAH | A = PUTAR / TEMBAK | B = DROP | START / PAUS = JEDA | MENU = LOBBY
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -17170,6 +17250,23 @@ class LocalHttpServer(
             document.getElementById('tab-content').innerHTML = html;
             setupBrickKeyboardListeners();
             setupBrickGamepadListeners();
+            // Klik baris lobi memilih mode (selectLobbyGame sebelumnya tidak pernah terpanggil).
+            const brickCanvas = document.getElementById('brickGameCanvas');
+            if (brickCanvas) {
+                brickCanvas.addEventListener('click', function (ev) {
+                    if (window.brickGameType !== 0) return;
+                    const rect = brickCanvas.getBoundingClientRect();
+                    if (!rect.width || !rect.height) return;
+                    const y = (ev.clientY - rect.top) * (brickCanvas.height / rect.height);
+                    const rowTop = 92, rowH = 46;
+                    const idx = Math.floor((y - rowTop) / rowH);
+                    if (idx >= 0 && idx < BRICK_MODES_INFO.length) {
+                        const id = BRICK_MODES_INFO[idx].id;
+                        window.brickSelectedLobbyId = id;
+                        selectLobbyGame(id);
+                    }
+                });
+            }
             resetAndDrawBrickGame();
         }
 
@@ -17221,6 +17318,8 @@ class LocalHttpServer(
             window.brickGameOver = false;
             window.brickIsPaused = false;
             window.brickGlobalTicks = 0;
+            // rekor dibaca ulang supaya HUD menampilkan nilai mode ini, bukan mode sebelumnya.
+            window.brickHighScore = brickReadHi(type);
 
             if (type === 1) { // Tetris
                 window.brickTetrisGrid = Array(20).fill(null).map(() => Array(10).fill(0));
@@ -17261,6 +17360,17 @@ class LocalHttpServer(
                         window.brickBreakoutBricks.push({ r, c });
                     }
                 }
+            } else if (type === 6) { // Tank Battle - mode keenam yang sebelumnya absen di web
+                window.brickTankRow = 18;
+                window.brickTankCol = 4;
+                window.brickTankDir = 0;            // 0 atas, 1 kanan, 2 bawah, 3 kiri
+                window.brickTankBullets = [];
+                window.brickTankEnemyBullets = [];
+                window.brickTankEnemies = [];
+                window.brickTankTicks = 0;
+                window.brickTankStage = 1;
+                window.brickTankEnemyDir = 1;
+                spawnTankWave(1);
             }
 
             playBrickBeep('rotate');
@@ -17275,6 +17385,8 @@ class LocalHttpServer(
             window.brickGameOver = false;
             window.brickIsPaused = false;
             window.brickCurrentPiece = null;
+            // Panel kanan kembali menampilkan rekor dari mode yang sedang disorot.
+            window.brickHighScore = brickReadHi(window.brickSelectedLobbyId);
             playBrickBeep('move');
             updateBrickHUD();
             drawBrickGame();
@@ -17496,30 +17608,51 @@ class LocalHttpServer(
         function updateBrickHUD() {
             const scoreEl = document.getElementById('brickScoreVal');
             const levelEl = document.getElementById('brickLevelVal');
-            const speedEl = document.getElementById('brickSpeedVal');
+            const levelLabel = document.getElementById('brickLevelLabel');
             const hiEl = document.getElementById('brickHighScoreVal');
             const livesEl = document.getElementById('brickLivesVal');
             const livesBox = document.getElementById('brickLivesBox');
             const pauseBadge = document.getElementById('brickPauseStatusBadge');
             const nextContainer = document.getElementById('brickNextContainer');
+            const gameIdEl = document.getElementById('brickGameIdVal');
+            const tankBox = document.getElementById('brickTankBox');
+            const tankEnemyEl = document.getElementById('brickTankEnemyVal');
+            const tankTimeEl = document.getElementById('brickTankTimeVal');
+            const info = brickModeInfo(window.brickGameType);
 
             if (scoreEl) scoreEl.textContent = window.brickScore;
-            if (levelEl) levelEl.textContent = window.brickLevel;
-            if (speedEl) speedEl.textContent = window.brickSpeed;
+            if (levelEl) levelEl.textContent = window.brickGameType === 6 ? 'CH ' + window.brickLevel : 'L' + window.brickLevel;
+            if (levelLabel) levelLabel.textContent = window.brickGameType === 6 ? 'CHANNEL' : 'LEVEL';
             if (hiEl) hiEl.textContent = window.brickHighScore;
             if (livesEl) livesEl.textContent = window.brickLives;
-            if (livesBox) livesBox.style.display = (window.brickGameType === 2 || window.brickGameType === 5) ? 'block' : 'none';
+            // Nyawa tampil untuk mode 2, 3, 5, 6 sama seperti mobile.
+            if (livesBox) livesBox.style.display = (info.hasLives && window.brickGameType !== 0) ? 'block' : 'none';
             if (pauseBadge) pauseBadge.style.display = window.brickIsPaused ? 'inline-block' : 'none';
             if (nextContainer) nextContainer.style.display = window.brickGameType === 1 ? 'block' : 'none';
+            if (gameIdEl) gameIdEl.textContent = 'A0' + (window.brickGameType === 0 ? window.brickSelectedLobbyId : window.brickGameType);
+            if (tankBox) tankBox.style.display = window.brickGameType === 6 ? 'block' : 'none';
+            if (window.brickGameType === 6) {
+                if (tankEnemyEl) tankEnemyEl.textContent = (window.brickTankEnemies || []).length;
+                if (tankTimeEl) {
+                    const secs = Math.floor((window.brickGlobalTicks || 0) * 50 / 1000);
+                    const mm = Math.floor(secs / 60), ss = secs % 60;
+                    tankTimeEl.textContent = (mm < 10 ? '0' : '') + mm + ':' + (ss < 10 ? '0' : '') + ss;
+                }
+            }
         }
 
         function checkAndUpdateHighScore() {
-            if (window.brickScore > window.brickHighScore) {
+            // Disimpan per mode, jadi rekor Tetris tidak tertimpa rekor Snake.
+            const key = brickHiKeyFor(window.brickGameType);
+            const best = parseInt(localStorage.getItem(key) || '0', 10);
+            if (window.brickScore > best) {
+                localStorage.setItem(key, window.brickScore.toString());
                 window.brickHighScore = window.brickScore;
-                localStorage.setItem('brick_game_highscore_all', window.brickHighScore.toString());
-                const hiEl = document.getElementById('brickHighScoreVal');
-                if (hiEl) hiEl.textContent = window.brickHighScore;
+            } else {
+                window.brickHighScore = best;
             }
+            const hiEl = document.getElementById('brickHighScoreVal');
+            if (hiEl) hiEl.textContent = window.brickHighScore;
         }
 
         function startBrickGameLoop() {
@@ -17545,6 +17678,8 @@ class LocalHttpServer(
                     updateSnake();
                 } else if (window.brickGameType === 5) { // Breakout
                     updateBreakout();
+                } else if (window.brickGameType === 6) { // Tank Battle
+                    updateTank();
                 }
 
                 drawBrickGame();
@@ -17750,6 +17885,29 @@ class LocalHttpServer(
                 const bCol = Math.max(0, Math.min(9, Math.floor(window.brickBallX)));
                 const bRow = Math.max(0, Math.min(19, Math.floor(window.brickBallY)));
                 grid[bRow][bCol] = 3;
+            } else if (window.brickGameType === 6) { // Tank Battle
+                // Rintangan beton
+                for (let cv of (window.brickTankCovers || [])) {
+                    if (cv.r >= 0 && cv.r < 20 && cv.c >= 0 && cv.c < 10) grid[cv.r][cv.c] = 4;
+                }
+                // Tank musuh
+                for (let en of (window.brickTankEnemies || [])) {
+                    if (en.r >= 0 && en.r < 20 && en.c >= 0 && en.c < 10) grid[en.r][en.c] = 5;
+                }
+                // Tank pemain: badan plus dua sisi rantai agar terbaca sebagai kendaraan
+                const tr = window.brickTankRow, tc = window.brickTankCol;
+                for (let rr = tr; rr <= tr; rr++) {
+                    if (tc - 1 >= 0) grid[rr][tc - 1] = 2;
+                    if (tc <= 9) grid[rr][tc] = 2;
+                    if (tc + 1 < 10) grid[rr][tc + 1] = 2;
+                }
+                // Peluru pemain & musuh
+                for (let b of (window.brickTankBullets || [])) {
+                    if (b.r >= 0 && b.r < 20 && b.c >= 0 && b.c < 10) grid[b.r][b.c] = 3;
+                }
+                for (let b of (window.brickTankEnemyBullets || [])) {
+                    if (b.r >= 0 && b.r < 20 && b.c >= 0 && b.c < 10) grid[b.r][b.c] = 1;
+                }
             }
 
             return grid;
@@ -17783,108 +17941,66 @@ class LocalHttpServer(
                 }
             }
 
-            // LOBBY GAME SELECTOR MENU (GAME TYPE 0) - SINGLE SELECTED GAME VIEW
+            // LOBBY (GAME TYPE 0): daftar 6 baris dengan kursor, sama seperti lobi
+            // di dalam LCD mobile, bukan carousel satu-satu.
             if (window.brickGameType === 0) {
-                const gamesList = [
-                    { id: 1, title: 'TETRIS', sub: 'SUSUN BALOK', icon: 'bi-grid-3x3', hint: 'Atur & susun balok jatuh' },
-                    { id: 2, title: 'SHOOTER', sub: 'TEMBAK LASER', icon: 'bi-crosshair', hint: 'Tembak jatuh invasi musuh' },
-                    { id: 3, title: 'RACING', sub: 'BALAP MOBIL', icon: 'bi-car-front-fill', hint: 'Hindari tabrakan di jalan' },
-                    { id: 4, title: 'SNAKE', sub: 'ULAR KLASIK', icon: 'bi-bounding-box', hint: 'Makan umpan & terus tumbuh' },
-                    { id: 5, title: 'BREAKOUT', sub: 'PANTUL BATA', icon: 'bi-circle-half', hint: 'Pantulkan bola hancurkan bata' }
-                ];
-
-                const currentSelected = gamesList.find(g => g.id === window.brickSelectedLobbyId) || gamesList[0];
-
-                // LCD Top Brand Header
                 ctx.fillStyle = palette.colors[1] || '#00FFD2';
-                ctx.font = 'bold 16px monospace';
+                ctx.font = 'bold 15px monospace';
                 ctx.textAlign = 'center';
-                ctx.fillText('SINGGHARA', 120, 42);
+                ctx.fillText('\u2605 9999 IN 1 \u2605', 120, 40);
 
                 ctx.fillStyle = palette.colors[2] || '#FF007F';
-                ctx.font = 'bold 11px monospace';
-                ctx.fillText('RETRO BRICK GAME', 120, 64);
+                ctx.font = 'bold 10px monospace';
+                ctx.fillText('BRICK GAME CONSOLE', 120, 58);
 
                 ctx.strokeStyle = palette.grid || 'rgba(255,255,255,0.2)';
                 ctx.lineWidth = 1;
                 ctx.beginPath();
-                ctx.moveTo(25, 78);
-                ctx.lineTo(215, 78);
+                ctx.moveTo(16, 70);
+                ctx.lineTo(224, 70);
                 ctx.stroke();
 
-                // Game Number / Selector Carousel Indicator (e.g. < GAME 1/5 >)
-                ctx.fillStyle = palette.colors[3] || '#FBBF24';
-                ctx.font = 'bold 13px monospace';
-                ctx.textAlign = 'center';
-                ctx.fillText('<  GAME ' + currentSelected.id + ' / 5  >', 120, 115);
-
-                // Highlighted Card for the Selected Game
-                ctx.fillStyle = palette.colors[1] || '#00FFD2';
-                ctx.globalAlpha = 0.12;
-                ctx.fillRect(16, 135, 208, 140);
-                ctx.globalAlpha = 1.0;
-
-                ctx.strokeStyle = palette.colors[1] || '#00FFD2';
-                ctx.lineWidth = 2;
-                ctx.strokeRect(16, 135, 208, 140);
-
-                // Game Title
-                ctx.fillStyle = palette.colors[1] || '#00FFD2';
-                ctx.font = 'bold 22px monospace';
-                ctx.textAlign = 'center';
-                ctx.fillText(currentSelected.title, 120, 185);
-
-                // Subtitle
-                ctx.fillStyle = palette.colors[2] || '#FF007F';
-                ctx.font = 'bold 12px monospace';
-                ctx.fillText(currentSelected.sub, 120, 215);
-
-                // Short Hint / Description
-                ctx.fillStyle = palette.textColor || '#FFFFFF';
-                ctx.font = '10.5px monospace';
-                ctx.fillText(currentSelected.hint, 120, 248);
-
-                // Animated Mini Game Graphic Preview in Lobby Box (Row 13..15)
-                const animTicks = Math.floor(Date.now() / 250) % 4;
-                if (currentSelected.id === 1) { // Tetris preview piece
-                    drawPyramidBlock(ctx, 4 * blockSize, 12 * blockSize, blockSize, palette.colors[1], false);
-                    drawPyramidBlock(ctx, 5 * blockSize, 12 * blockSize, blockSize, palette.colors[1], false);
-                    drawPyramidBlock(ctx, 4 * blockSize, 13 * blockSize, blockSize, palette.colors[1], false);
-                    drawPyramidBlock(ctx, 5 * blockSize, 13 * blockSize, blockSize, palette.colors[1], false);
-                } else if (currentSelected.id === 2) { // Shooter preview
-                    drawPyramidBlock(ctx, 4 * blockSize, 12 * blockSize, blockSize, palette.colors[5], false);
-                    drawPyramidBlock(ctx, 5 * blockSize, 12 * blockSize, blockSize, palette.colors[5], false);
-                    drawPyramidBlock(ctx, (4.5 + ((animTicks % 2 === 0) ? -0.5 : 0.5)) * blockSize, 14 * blockSize, blockSize, palette.colors[2], false);
-                } else if (currentSelected.id === 3) { // Racing car preview
-                    drawPyramidBlock(ctx, 4 * blockSize, 12 * blockSize, blockSize, palette.colors[4], false);
-                    drawPyramidBlock(ctx, 5 * blockSize, 12 * blockSize, blockSize, palette.colors[4], false);
-                    drawPyramidBlock(ctx, 4.5 * blockSize, 13 * blockSize, blockSize, palette.colors[4], false);
-                } else if (currentSelected.id === 4) { // Snake preview
-                    drawPyramidBlock(ctx, (3 + animTicks) * blockSize, 12.5 * blockSize, blockSize, palette.colors[4], false);
-                    drawPyramidBlock(ctx, 7 * blockSize, 12.5 * blockSize, blockSize, palette.colors[5], false);
-                } else if (currentSelected.id === 5) { // Breakout preview
-                    drawPyramidBlock(ctx, 4 * blockSize, 13.5 * blockSize, blockSize, palette.colors[2], false);
-                    drawPyramidBlock(ctx, 5 * blockSize, 13.5 * blockSize, blockSize, palette.colors[2], false);
-                    drawPyramidBlock(ctx, 4.5 * blockSize, 12 * blockSize, blockSize, palette.colors[3], false);
+                const rowTop = 92, rowH = 46;
+                for (let i = 0; i < BRICK_MODES_INFO.length; i++) {
+                    const m = BRICK_MODES_INFO[i];
+                    const y = rowTop + i * rowH;
+                    const selected = m.id === window.brickSelectedLobbyId;
+                    if (selected) {
+                        ctx.fillStyle = palette.colors[1] || '#00FFD2';
+                        ctx.globalAlpha = 0.16;
+                        ctx.fillRect(14, y, 212, rowH - 6);
+                        ctx.globalAlpha = 1.0;
+                        ctx.strokeStyle = palette.colors[1] || '#00FFD2';
+                        ctx.lineWidth = 1.5;
+                        ctx.strokeRect(14, y, 212, rowH - 6);
+                    }
+                    ctx.textAlign = 'left';
+                    ctx.fillStyle = selected ? (palette.colors[1] || '#00FFD2') : (palette.textColor || '#FFFFFF');
+                    ctx.font = 'bold 11.5px monospace';
+                    if (selected) ctx.fillText('\u25B6', 20, y + 25);
+                    ctx.fillText(m.row, 40, y + 25);
                 }
 
-                // Bottom Controls Hint on LCD
+                // Footer rekor mode terpilih, meniru tulisan HI-SKOR pada lobi mobile.
+                const selInfo = brickModeInfo(window.brickSelectedLobbyId);
+                ctx.textAlign = 'center';
+                ctx.fillStyle = palette.colors[4] || '#FBBF24';
+                ctx.font = 'bold 11px monospace';
+                ctx.fillText('HI-SKOR: ' + brickReadHi(selInfo.id), 120, 388);
+
                 ctx.strokeStyle = palette.grid || 'rgba(255,255,255,0.2)';
                 ctx.lineWidth = 1;
                 ctx.beginPath();
-                ctx.moveTo(25, 385);
-                ctx.lineTo(215, 385);
+                ctx.moveTo(25, 402);
+                ctx.lineTo(215, 402);
                 ctx.stroke();
 
                 ctx.fillStyle = palette.colors[4] || '#39FF14';
-                ctx.font = 'bold 11.5px monospace';
-                ctx.textAlign = 'center';
-                ctx.fillText('KIRI / KANAN  ATAU  ATAS / BAWAH', 120, 412);
-                ctx.fillText('PILIH GAME (1 - 5)', 120, 430);
-
+                ctx.font = 'bold 10.5px monospace';
+                ctx.fillText('D-PAD = PILIH GAME', 120, 424);
                 ctx.fillStyle = palette.colors[1] || '#00FFD2';
-                ctx.font = 'bold 13px monospace';
-                ctx.fillText('TEKAN START / A / X', 120, 458);
+                ctx.font = 'bold 12px monospace';
+                ctx.fillText('TEKAN START / A', 120, 452);
                 return;
             }
 
@@ -17901,26 +18017,55 @@ class LocalHttpServer(
                 }
             }
 
-            // GAME OVER OVERLAY
+            // PAUSED OVERLAY (tulisan PAUSED di dalam layar, seperti mobile)
+            if (window.brickIsPaused && !window.brickGameOver) {
+                ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
+                ctx.fillRect(24, 200, 192, 80);
+                ctx.strokeStyle = palette.colors[4] || '#FBBF24';
+                ctx.lineWidth = 2;
+                ctx.strokeRect(24, 200, 192, 80);
+                ctx.fillStyle = palette.colors[4] || '#FBBF24';
+                ctx.font = 'bold 24px monospace';
+                ctx.textAlign = 'center';
+                ctx.fillText('PAUSED', 120, 236);
+                ctx.fillStyle = '#FFFFFF';
+                ctx.font = 'bold 10.5px monospace';
+                ctx.fillText('TEKAN START / PAUS', 120, 262);
+            }
+
+            // GAME OVER OVERLAY (judul, Skor, tombol MAINKAN, petunjuk gamepad)
             if (window.brickGameOver) {
                 ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
-                ctx.fillRect(20, 160, 200, 150);
+                ctx.fillRect(20, 160, 200, 170);
                 ctx.strokeStyle = palette.colors[2] || '#EF4444';
                 ctx.lineWidth = 2;
-                ctx.strokeRect(20, 160, 200, 150);
+                ctx.strokeRect(20, 160, 200, 170);
 
                 ctx.fillStyle = palette.colors[2] || '#EF4444';
                 ctx.font = 'bold 20px monospace';
                 ctx.textAlign = 'center';
-                ctx.fillText('GAME OVER', 120, 205);
+                ctx.fillText('GAME OVER', 120, 202);
 
                 ctx.fillStyle = '#FFFFFF';
                 ctx.font = 'bold 15px monospace';
-                ctx.fillText('SCORE: ' + window.brickScore, 120, 240);
+                ctx.fillText('Skor: ' + window.brickScore, 120, 234);
 
+                // Tombol MAINKAN, persis seperti tombol restart pada lobi mobile
                 ctx.fillStyle = palette.colors[1] || '#38BDF8';
-                ctx.font = 'bold 12px monospace';
-                ctx.fillText('TEKAN START / A', 120, 275);
+                ctx.globalAlpha = 0.18;
+                ctx.fillRect(60, 252, 120, 30);
+                ctx.globalAlpha = 1.0;
+                ctx.strokeStyle = palette.colors[1] || '#38BDF8';
+                ctx.lineWidth = 1.5;
+                ctx.strokeRect(60, 252, 120, 30);
+                ctx.fillStyle = palette.colors[1] || '#38BDF8';
+                ctx.font = 'bold 13px monospace';
+                ctx.fillText('MAINKAN', 120, 272);
+
+                ctx.fillStyle = palette.textColor || '#E2E8F0';
+                ctx.font = 'bold 9.5px monospace';
+                ctx.fillText('TEKAN SEGITIGA', 120, 302);
+                ctx.fillText('UNTUK RESTART', 120, 316);
             }
         }
 
@@ -17960,7 +18105,7 @@ class LocalHttpServer(
         function brickInputLeft() {
             if (window.brickGameOver || window.brickIsPaused) return;
             if (window.brickGameType === 0) {
-                window.brickSelectedLobbyId = window.brickSelectedLobbyId <= 1 ? 5 : window.brickSelectedLobbyId - 1;
+                window.brickSelectedLobbyId = window.brickSelectedLobbyId <= 1 ? BRICK_MODES_INFO.length : window.brickSelectedLobbyId - 1;
                 updateBrickHUD();
                 playBrickBeep('move');
                 drawBrickGame();
@@ -17970,6 +18115,7 @@ class LocalHttpServer(
                 else if (window.brickGameType === 3) window.brickRacingLane = Math.max(0, window.brickRacingLane - 1);
                 else if (window.brickGameType === 4) queueSnakeDir(0, -1);
                 else if (window.brickGameType === 5) window.brickBreakoutPaddleCol = Math.max(1, window.brickBreakoutPaddleCol - 1);
+                else if (window.brickGameType === 6) moveTank(0, -1, 3);
                 playBrickBeep('move');
                 drawBrickGame();
             }
@@ -17978,7 +18124,7 @@ class LocalHttpServer(
         function brickInputRight() {
             if (window.brickGameOver || window.brickIsPaused) return;
             if (window.brickGameType === 0) {
-                window.brickSelectedLobbyId = window.brickSelectedLobbyId >= 5 ? 1 : window.brickSelectedLobbyId + 1;
+                window.brickSelectedLobbyId = window.brickSelectedLobbyId >= BRICK_MODES_INFO.length ? 1 : window.brickSelectedLobbyId + 1;
                 updateBrickHUD();
                 playBrickBeep('move');
                 drawBrickGame();
@@ -17988,6 +18134,7 @@ class LocalHttpServer(
                 else if (window.brickGameType === 3) window.brickRacingLane = Math.min(2, window.brickRacingLane + 1);
                 else if (window.brickGameType === 4) queueSnakeDir(0, 1);
                 else if (window.brickGameType === 5) window.brickBreakoutPaddleCol = Math.min(8, window.brickBreakoutPaddleCol + 1);
+                else if (window.brickGameType === 6) moveTank(0, 1, 1);
                 playBrickBeep('move');
                 drawBrickGame();
             }
@@ -17996,7 +18143,7 @@ class LocalHttpServer(
         function brickInputUp() {
             if (window.brickGameOver || window.brickIsPaused) return;
             if (window.brickGameType === 0) {
-                window.brickSelectedLobbyId = window.brickSelectedLobbyId <= 1 ? 5 : window.brickSelectedLobbyId - 1;
+                window.brickSelectedLobbyId = window.brickSelectedLobbyId <= 1 ? BRICK_MODES_INFO.length : window.brickSelectedLobbyId - 1;
                 updateBrickHUD();
                 playBrickBeep('move');
                 drawBrickGame();
@@ -18004,13 +18151,15 @@ class LocalHttpServer(
                 rotateTetrisPiece(true);
             } else if (window.brickGameType === 4) {
                 queueSnakeDir(-1, 0);
+            } else if (window.brickGameType === 6) {
+                moveTank(-1, 0, 0);
             }
         }
 
         function brickInputDown() {
             if (window.brickGameOver || window.brickIsPaused) return;
             if (window.brickGameType === 0) {
-                window.brickSelectedLobbyId = window.brickSelectedLobbyId >= 5 ? 1 : window.brickSelectedLobbyId + 1;
+                window.brickSelectedLobbyId = window.brickSelectedLobbyId >= BRICK_MODES_INFO.length ? 1 : window.brickSelectedLobbyId + 1;
                 updateBrickHUD();
                 playBrickBeep('move');
                 drawBrickGame();
@@ -18018,6 +18167,8 @@ class LocalHttpServer(
                 moveTetrisDown();
             } else if (window.brickGameType === 4) {
                 queueSnakeDir(1, 0);
+            } else if (window.brickGameType === 6) {
+                moveTank(1, 0, 2);
             }
         }
 
@@ -18044,6 +18195,8 @@ class LocalHttpServer(
                 updateRacing();
                 drawBrickGame();
                 playBrickBeep('move');
+            } else if (window.brickGameType === 6) {
+                fireTank();
             }
         }
 
@@ -18293,13 +18446,24 @@ class LocalHttpServer(
 
             // Check collision with player car (player is at row 16..19). Badan
             // mobil selebar 3 sel, jadi tabrakan terjadi saat jarak kolom < 3.
+            // Mobile menampilkan LIVES untuk mode ini, jadi tabrakan mengurangi nyawa
+            // dan hanya berakhir habis nyawa (sebelumnya langsung game over).
             const playerCol = getLaneCol(window.brickRacingLane);
+            if ((window.brickRacingInvul || 0) > 0) window.brickRacingInvul--;
             for (let obs of window.brickRacingObstacles) {
                 const obsCol = getLaneCol(obs.lane);
                 const overlapCol = Math.abs(playerCol - obsCol) < 3;
-                if (overlapCol && obs.r + 3 >= 16 && obs.r <= 19) {
-                    playBrickBeep('crash');
-                    handleBrickGameOver();
+                if (overlapCol && obs.r + 3 >= 16 && obs.r <= 19 && !window.brickRacingInvul) {
+                    window.brickLives = Math.max(0, window.brickLives - 1);
+                    updateBrickHUD();
+                    obs.r = -6;
+                    if (window.brickLives <= 0) {
+                        playBrickBeep('crash');
+                        handleBrickGameOver();
+                    } else {
+                        playBrickBeep('hit');
+                        window.brickRacingInvul = 12;
+                    }
                     return;
                 }
             }
@@ -18497,6 +18661,176 @@ class LocalHttpServer(
             }
         }
 
+        // ==========================================
+        // --- MODE 6: TANK BATTLE (PERANG TANK) ---
+        // Mode keenam yang ada di mobile (TetrisGame.kt) tapi belum ada di web.
+        // Peta 10x20 sama seperti mode lain: tank pemain di bawah, formasi tank musuh
+        // turun perlahan dan membalas tembakan.
+        // ==========================================
+
+        const TANK_DIR_DR = [-1, 0, 1, 0];
+        const TANK_DIR_DC = [0, 1, 0, -1];
+
+        function spawnTankWave(stage) {
+            window.brickTankEnemies = [];
+            const rows = Math.min(2 + Math.floor(stage / 2), 4);
+            const cols = [1, 3, 5, 7, 8];
+            for (let r = 0; r < rows; r++) {
+                for (let i = 0; i < cols.length; i++) {
+                    if ((r + i + stage) % 4 === 3) continue;
+                    window.brickTankEnemies.push({ r: 1 + r, c: cols[i], hp: 1 });
+                }
+            }
+            // Rintangan beton tetap, supaya lapangan tidak sekadar adu tembak.
+            window.brickTankCovers = [];
+            for (let c = 0; c <= 9; c += 1) {
+                if (c % 3 !== 1) window.brickTankCovers.push({ r: 9, c: c });
+                if (c % 3 !== 2) window.brickTankCovers.push({ r: 12, c: c });
+            }
+            window.brickTankBullets = [];
+            window.brickTankEnemyBullets = [];
+            window.brickTankDir = 0;
+            window.brickTankCol = 4;
+            window.brickTankRow = 17;
+            window.brickTankFireCooldown = 0;
+        }
+
+        function tankBlockedCell(r, c) {
+            if (r < 0 || r > 19 || c < 0 || c > 9) return true;
+            for (let i = 0; i < window.brickTankCovers.length; i++) {
+                if (window.brickTankCovers[i].r === r && window.brickTankCovers[i].c === c) return true;
+            }
+            for (let i = 0; i < window.brickTankEnemies.length; i++) {
+                if (window.brickTankEnemies[i].r === r && window.brickTankEnemies[i].c === c) return true;
+            }
+            return false;
+        }
+        function tankIsEnemy(r, c) {
+            for (let i = 0; i < window.brickTankEnemies.length; i++) {
+                if (window.brickTankEnemies[i].r === r && window.brickTankEnemies[i].c === c) return i;
+            }
+            return -1;
+        }
+
+        function moveTank(dr, dc, facing) {
+            if (!window.brickTankEnemies) return;
+            window.brickTankDir = facing;
+            const nr = window.brickTankRow + dr, nc = window.brickTankCol + dc;
+            if (nr < 14 || nr > 18 || nc < 0 || nc > 9) return;
+            if (tankBlockedCell(nr, nc)) return;
+            if (nr === window.brickTankRow && nc === window.brickTankCol) return;
+            window.brickTankRow = nr;
+            window.brickTankCol = nc;
+        }
+
+        function fireTank() {
+            if (!window.brickTankEnemies) return;
+            if ((window.brickTankFireCooldown || 0) > 0) return;
+            window.brickTankBullets.push({
+                r: window.brickTankRow, c: window.brickTankCol,
+                dr: TANK_DIR_DR[window.brickTankDir], dc: TANK_DIR_DC[window.brickTankDir]
+            });
+            window.brickTankFireCooldown = 4;
+            playBrickBeep('shoot');
+        }
+
+        function tankLoseLife(reason) {
+            window.brickLives = Math.max(0, window.brickLives - 1);
+            playBrickBeep(reason === 'reached' ? 'gameover' : 'crash');
+            window.brickTankBullets = [];
+            window.brickTankEnemyBullets = [];
+            if (window.brickLives <= 0) { handleBrickGameOver(); return; }
+            window.brickTankRow = 17;
+            window.brickTankCol = 4;
+            window.brickTankDir = 0;
+        }
+
+        function updateTank() {
+            if (!window.brickTankEnemies) { spawnTankWave(window.brickTankStage || 1); }
+            window.brickTankTicks++;
+            if (window.brickTankFireCooldown > 0) window.brickTankFireCooldown--;
+            const speed = Math.max(6, 16 - (window.brickLevel - 1) * 2);
+
+            // Musuh bergeser menyamping, turun saat menyentuh tepi.
+            if (window.brickTankTicks % Math.max(4, speed) === 0) {
+                const dir = window.brickTankEnemyDir || 1;
+                let hitEdge = false;
+                for (let i = 0; i < window.brickTankEnemies.length; i++) {
+                    const nc = window.brickTankEnemies[i].c + dir;
+                    if (nc < 0 || nc > 9) { hitEdge = true; break; }
+                }
+                if (hitEdge) {
+                    window.brickTankEnemyDir = -dir;
+                    for (let i = 0; i < window.brickTankEnemies.length; i++) window.brickTankEnemies[i].r++;
+                } else {
+                    for (let i = 0; i < window.brickTankEnemies.length; i++) window.brickTankEnemies[i].c += dir;
+                }
+                window.brickTankEnemyDir = window.brickTankEnemyDir || dir;
+            }
+
+            // Musuh menembak ke bawah.
+            if (window.brickTankEnemies.length && window.brickTankTicks % Math.max(10, 26 - window.brickLevel * 2) === 0) {
+                const shooter = window.brickTankEnemies[Math.floor(Math.random() * window.brickTankEnemies.length)];
+                window.brickTankEnemyBullets.push({ r: shooter.r + 1, c: shooter.c });
+            }
+
+            // Peluru pemain.
+            const keepP = [];
+            for (let i = 0; i < window.brickTankBullets.length; i++) {
+                const b = window.brickTankBullets[i];
+                b.r += b.dr; b.c += b.dc;
+                if (b.r < 0 || b.r > 19 || b.c < 0 || b.c > 9) continue;
+                let hitCover = false;
+                for (let k = 0; k < window.brickTankCovers.length; k++) {
+                    if (window.brickTankCovers[k].r === b.r && window.brickTankCovers[k].c === b.c) { hitCover = true; break; }
+                }
+                if (hitCover) continue;
+                const ei = tankIsEnemy(b.r, b.c);
+                if (ei !== -1) {
+                    window.brickTankEnemies.splice(ei, 1);
+                    window.brickScore += 20;
+                    playBrickBeep('hit');
+                    continue;
+                }
+                keepP.push(b);
+            }
+            window.brickTankBullets = keepP;
+
+            // Peluru musuh.
+            const keepE = [];
+            for (let i = 0; i < window.brickTankEnemyBullets.length; i++) {
+                const b = window.brickTankEnemyBullets[i];
+                b.r += 1;
+                if (b.r > 19) continue;
+                let hitCover = false;
+                for (let k = 0; k < window.brickTankCovers.length; k++) {
+                    if (window.brickTankCovers[k].r === b.r && window.brickTankCovers[k].c === b.c) { hitCover = true; break; }
+                }
+                if (hitCover) continue;
+                if (b.r === window.brickTankRow && Math.abs(b.c - window.brickTankCol) <= 1) {
+                    tankLoseLife('shot');
+                    if (window.brickGameOver) return;
+                    continue;
+                }
+                keepE.push(b);
+            }
+            window.brickTankEnemyBullets = keepE;
+
+            // Musuh menembus zona pemain atau gelombang habis.
+            let deepest = 0;
+            for (let i = 0; i < window.brickTankEnemies.length; i++) deepest = Math.max(deepest, window.brickTankEnemies[i].r);
+            if (deepest >= 16) { tankLoseLife('reached'); if (window.brickGameOver) return; }
+
+            if (window.brickTankEnemies.length === 0) {
+                window.brickTankStage = (window.brickTankStage || 1) + 1;
+                window.brickLevel++;
+                window.brickScore += 100;
+                window.brickTankEnemyDir = 1;
+                spawnTankWave(window.brickTankStage);
+                playBrickBeep('clear');
+            }
+            checkAndUpdateHighScore();
+        }
         // ==========================================
         // --- AGENDA KEGIATAN ---
         // ==========================================
