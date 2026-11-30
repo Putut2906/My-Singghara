@@ -12087,14 +12087,6 @@ class LocalHttpServer(
                             <i class="bi bi-grid-3x3-gap-fill fs-5 text-warning"></i>
                             <span class="nav-text">Semua Aplikasi</span>
                         </div>
-                        <div class="nav-link-item" onclick="switchTab('block', this)" data-title="Block Puzzle">
-                            <i class="bi bi-grid-fill fs-5" style="color: #2C5E6A;"></i>
-                            <span class="nav-text">Block Puzzle</span>
-                        </div>
-                        <div class="nav-link-item" onclick="switchTab('brick_game', this)" data-title="Brick Game">
-                            <i class="bi bi-controller fs-5" style="color: #306230;"></i>
-                            <span class="nav-text">Brick Game</span>
-                        </div>
                         <div class="nav-link-item" onclick="switchTab('quran', this)" data-title="Al-Qur'an">
                             <i class="bi bi-journal-bookmark-fill fs-5" style="color: #00796B;"></i>
                             <span class="nav-text">Al-Qur\'an</span>
@@ -12145,9 +12137,39 @@ class LocalHttpServer(
                             <i class="bi bi-stopwatch fs-5" style="color: #7C3AED;"></i>
                             <span class="nav-text">Stopwatch</span>
                         </div>
+                    </div>
+                </div>
+
+                <hr class="my-2 border-secondary opacity-25 sidebar-divider">
+
+                <!-- MENU GAME & EMULATOR (sama seperti drawer mobile: MY APLIKASI -> MEDIA -> GAME & EMULATOR -> PEOPLE) -->
+                <div class="sidebar-group">
+                    <div class="sidebar-group-header d-flex align-items-center justify-content-between text-uppercase fw-bold mb-1" onclick="toggleSidebarGroup('grp-game-emulator')" title="Game &amp; Emulator">
+                        <span class="d-flex align-items-center gap-2">
+                            <i class="bi bi-gamepad-fill fs-5 sidebar-group-icon" style="color: #306230;"></i>
+                            <span class="nav-text">Game &amp; Emulator</span>
+                        </span>
+                        <i class="bi bi-chevron-right nav-text group-chevron" id="chevron-grp-game-emulator"></i>
+                    </div>
+                    <div class="sidebar-sub-items ps-2" id="grp-game-emulator" style="display: none;">
+                        <div class="sidebar-popover-title d-none fw-bold text-uppercase px-2 py-1 mb-2 border-bottom border-secondary border-opacity-25 small" style="color: #306230;">
+                            <i class="bi bi-gamepad-fill me-1"></i> Game &amp; Emulator
+                        </div>
                         <div class="nav-link-item" onclick="switchTab('j2me', this)" data-title="J2ME Loader">
                             <i class="bi bi-controller fs-5" style="color: #306230;"></i>
                             <span class="nav-text">J2ME Loader</span>
+                        </div>
+                        <div class="nav-link-item" onclick="switchTab('puzzle', this)" data-title="Puzzle Geser">
+                            <i class="bi bi-puzzle-fill fs-5" style="color: #E65100;"></i>
+                            <span class="nav-text">Puzzle Geser</span>
+                        </div>
+                        <div class="nav-link-item" onclick="switchTab('block', this)" data-title="Block Puzzle">
+                            <i class="bi bi-grid-fill fs-5" style="color: #2C5E6A;"></i>
+                            <span class="nav-text">Block Puzzle</span>
+                        </div>
+                        <div class="nav-link-item" onclick="switchTab('brick_game', this)" data-title="Brick Game">
+                            <i class="bi bi-controller fs-5" style="color: #306230;"></i>
+                            <span class="nav-text">Brick Game</span>
                         </div>
                     </div>
                 </div>
@@ -13996,6 +14018,7 @@ class LocalHttpServer(
                 { id: 'rekap_belanja', title: "Rekap Belanja Pasar", desc: "Daftar belanja pasar harian/mingguan dalam satuan kg, pcs, ikat, liter, dll. dengan checklist, estimasi harga, dan rekap per satuan.", icon: "bi-basket3-fill", color: "#10B981", badge: "Belanja Pasar" },
                 { id: 'belanja_online', title: "Belanja Online", desc: "Catat transaksi belanja online (Tokopedia, Shopee, dll.) per marketplace dengan harga, ongkir, biaya layanan, potongan, metode bayar, dan rekap total pengeluaran.", icon: "bi-bag-check-fill", color: "#7C3AED", badge: "E-Commerce" },
                 { id: 'kalkulator', title: "Kalkulator", desc: "Kalkulator ilmiah sama persis dengan aplikasi My Singghara: mode biasa/ilmiah, SHIFT, memori, statistik, trigonometri, pangkat, akar, faktorial, dan bentuk pecahan.", icon: "bi-calculator", color: "#0EA5E9", badge: "Kalkulator Ilmiah" },
+                { id: 'puzzle', title: "Puzzle Geser", desc: "Game geser ubin asah otak: susun potongan gambar atau angka hingga kembali utuh dalam langkah paling sedikit.", icon: "bi-puzzle-fill", color: "#E65100", badge: "Game Asah Otak" },
                 { id: 'block', title: "Block Puzzle", desc: "Game susun balok 8x8 asah otak seru dengan combo eliminasi, power-up palu/bom/refresh, dan high score.", icon: "bi-grid-fill", color: "#2C5E6A", badge: "Game Hiburan" },
                 { id: 'brick_game', title: "Brick Game", desc: "Game retro arcade klasik LCD 9999-in-1 dengan 4 mode seru (Tetris, Mobil Balap, Ular Snake, Tembak Tank) dan kontrol gimbot.", icon: "bi-controller", color: "#306230", badge: "Game Retro" },
                 { id: 'quran', title: "Al-Qur'an", desc: "Kitab suci 114 Surah lengkap dengan teks Arab indah, terjemahan Indonesia, dan audio murattal.", icon: "bi-journal-bookmark-fill", color: "#00796B", badge: "Ibadah & Spiritual" },
@@ -14022,7 +14045,7 @@ class LocalHttpServer(
                         <h4 class="fw-bold mb-0 text-success d-flex align-items-center gap-2">
                             <i class="bi bi-grid-3x3-gap-fill"></i> Semua Aplikasi
                         </h4>
-                        <small class="text-secondary">Koleksi fitur terpadu, utilitas harian, dan game Block Puzzle & Brick Game Singghara Suite</small>
+                        <small class="text-secondary">Koleksi fitur terpadu, utilitas harian, dan game Puzzle Geser, Block Puzzle &amp; Brick Game Singghara Suite</small>
                     </div>
                     <button class="btn btn-outline-secondary btn-sm" onclick="switchTabByName('dashboard')">
                         <i class="bi bi-arrow-left me-1"></i> Kembali ke Dashboard
@@ -15328,7 +15351,7 @@ class LocalHttpServer(
                                         <span class="badge bg-dark bg-opacity-50 text-white-50" style="font-size: 7px;">Item</span>
                                     </div>
                                     <div class="puzzle-booster-grid">
-                                        <button class="btn puzzle-booster-btn w-100 p-1.5 d-flex flex-column align-items-center justify-content-center position-relative" onclick="usePuzzleRotate()" title="Putar 90Ã‚Â° Balok yang Dipilih">
+                                        <button class="btn puzzle-booster-btn w-100 p-1.5 d-flex flex-column align-items-center justify-content-center position-relative" onclick="usePuzzleRotate()" title="Putar 90 Derajat Balok yang Dipilih">
                                             <i class="bi bi-arrow-repeat text-warning" style="font-size: 13px;"></i>
                                             <span style="font-size: 8px; margin-top: 1px;">Putar</span>
                                             <span class="badge rounded-pill bg-warning text-dark position-absolute top-0 end-0 m-0.5" id="puzzleBoosterRotateCount" style="font-size: 7px; padding: 1px 3px;">${dol}{window.puzzleBoosters.rotate}</span>
@@ -15762,7 +15785,7 @@ class LocalHttpServer(
                 playPuzzleClear();
                 window.puzzleActiveMode = null;
                 window.puzzleBoosters.clear = Math.max(0, window.puzzleBoosters.clear - 1);
-                showPuzzleComboToast('Ã°Å¸Âªâ€ž Balok Dihapus!');
+                showPuzzleComboToast('Balok Dihapus!');
                 loadBlock();
                 return;
             }
@@ -15784,7 +15807,7 @@ class LocalHttpServer(
                 window.puzzleActiveMode = null;
                 window.puzzleBoosters.hammer = Math.max(0, window.puzzleBoosters.hammer - 1);
                 window.puzzleScore += (cleared * 20);
-                showPuzzleComboToast(`Ã°Å¸â€Â¨ Palu 3x3! (+${dol}{cleared * 20})`);
+                showPuzzleComboToast(`Palu 3x3 menghancurkan ${dol}{cleared} balok! (+${dol}{cleared * 20})`);
                 updatePuzzleScoreUI();
                 loadBlock();
                 return;
@@ -15887,10 +15910,10 @@ class LocalHttpServer(
 
                 // Feedback celebration
                 let comboMsg = '';
-                if (totalLines >= 4) comboMsg = 'Ã°Å¸â€Â¥ UNBELIEVABLE! +' + lineScore;
-                else if (totalLines === 3) comboMsg = 'Ã¢Å“Â¨ AMAZING! +' + lineScore;
-                else if (totalLines === 2) comboMsg = 'Ã¢Å¡Â¡ GREAT COMBO! +' + lineScore;
-                else if (window.puzzleComboStreak >= 2) comboMsg = `Ã°Å¸Å½â€° STREAK x${dol}{window.puzzleComboStreak}! +${dol}{lineScore}`;
+                if (totalLines >= 4) comboMsg = 'LUAR BIASA! +' + lineScore;
+                else if (totalLines === 3) comboMsg = 'MENAKJUBKAN! +' + lineScore;
+                else if (totalLines === 2) comboMsg = 'KOMBO HEBAT! +' + lineScore;
+                else if (window.puzzleComboStreak >= 2) comboMsg = `LANJUT TERUS x${dol}{window.puzzleComboStreak}! +${dol}{lineScore}`;
                 else comboMsg = `+${dol}{lineScore} Pts!`;
 
                 showPuzzleComboToast(comboMsg);
@@ -16174,7 +16197,7 @@ class LocalHttpServer(
                 // Check win
                 const isWon = window.slidePuzzleBoard.every((val, i) => i === 15 ? val === 0 : val === i + 1);
                 if (isWon) {
-                    setTimeout(() => alert('Ã°Å¸Å½â€° Selamat! Anda berhasil menyelesaikan teka-teki geser dalam ' + window.slidePuzzleMoves + ' langkah!'), 100);
+                    setTimeout(() => alert('Selamat! Anda berhasil menyelesaikan Puzzle Geser dalam ' + window.slidePuzzleMoves + ' langkah!'), 100);
                 }
             }
         }
@@ -17257,7 +17280,7 @@ class LocalHttpServer(
                 ctx.fillStyle = palette.colors[3] || '#FBBF24';
                 ctx.font = 'bold 13px monospace';
                 ctx.textAlign = 'center';
-                ctx.fillText('Ã¢â€”â€ž  GAME ' + currentSelected.id + ' / 5  Ã¢â€“Âº', 120, 115);
+                ctx.fillText('<  GAME ' + currentSelected.id + ' / 5  >', 120, 115);
 
                 // Highlighted Card for the Selected Game
                 ctx.fillStyle = palette.colors[1] || '#00FFD2';
@@ -17320,7 +17343,7 @@ class LocalHttpServer(
                 ctx.fillStyle = palette.colors[4] || '#39FF14';
                 ctx.font = 'bold 11.5px monospace';
                 ctx.textAlign = 'center';
-                ctx.fillText('Ã¢â€ â€˜ / Ã¢â€ â€œ  ATAU  Ã¢â€”â€ž / Ã¢â€“Âº', 120, 412);
+                ctx.fillText('KIRI / KANAN  ATAU  ATAS / BAWAH', 120, 412);
                 ctx.fillText('PILIH GAME (1 - 5)', 120, 430);
 
                 ctx.fillStyle = palette.colors[1] || '#00FFD2';
