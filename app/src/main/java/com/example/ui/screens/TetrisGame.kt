@@ -618,16 +618,16 @@ fun TetrisGame(
     var racingTicks by remember { mutableStateOf(0) }
     var roadStripesOffset by remember { mutableStateOf(false) }
 
-    // Kolom tengah mobil 3 sel. Jalan diperlebar satu blok: lajur kanan memakai 8
-    // sehingga tiga lajur menempati 1-3, 4-5-6, dan 7-8-9 tanpa berbagi kolom.
-    // Sebelumnya memakai 7 supaya tidak menimpa sel tembok di kolom 9, akibatnya
-    // lajur dua dan tiga berbagi kolom 6 dan uji tabrakan (< 3) menganggap keduanya
-    // lajur yang sama sehingga sulit menggeser ke kanan. Konsekuensinya mobil lajur
-    // kanan menutupi garis tepi kolom 9, yang memang tidak punya ruang lagi.
+    // Kolom tengah mobil 3 sel. Jalan digeser satu blok ke kiri supaya pembatas kanan
+    // punya kolomnya sendiri: tiga lajur menempati 0-2, 3-5, dan 6-8, sementara garis
+    // tepi kanan tetap di kolom 9 sehingga mobil yang mentok kanan tidak lagi menyatu
+    // dengan pembatas. Medan hanya punya sepuluh kolom, jadi 2 pembatas + 9 sel lajur
+    // (11) tidak akan pernah muat; konsekuensi paket ini berpindah ke lajur kiri, yang
+    // kini berbagi kolom 0 dengan garis tepi kiri.
     fun getLaneCol(lane: Int): Int = when (lane) {
-        0 -> 2
-        1 -> 5
-        else -> 8
+        0 -> 1
+        1 -> 4
+        else -> 7
     }
 
     // ----------------------------------------

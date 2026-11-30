@@ -814,6 +814,9 @@ class LocalHttpServer(
                     path.startsWith("/api/brick") -> {
                         handleBrickRoute(path, method, queryParams, output)
                     }
+                    path.startsWith("/api/j2me") -> {
+                        handleJ2meRoute(path, method, queryParams, body, output)
+                    }
                     else -> {
                         sendResponse(output, 404, "Not Found", "text/plain", "404 Not Found")
                     }
@@ -2271,6 +2274,95 @@ class LocalHttpServer(
             sendJsonResponse(output, JSONObject().put("success", false).put("message", "Rute brick tidak dikenal").toString(), 404)
         } catch (e: Exception) {
             sendResponse(output, 500, "Error", "text/plain", e.message ?: "Gagal memuat efek suara")
+        }
+    }
+
+    /**
+     * Pustaka game J2ME Loader untuk halaman web. Sengaja memakai berkas preferensi dan
+     * kunci yang sama dengan layar mobile (mysingghara_prefs / j2me_loader_games, lihat
+     * J2meLoaderScreen.kt L54 dan L294), sehingga daftar yang tampil di PC adalah daftar
+     * yang sama dengan di HP: tambah atau hapus dari sisi mana pun terlihat di sisi lain.
+     * Nama berkas dihitung dengan aturan yang sama seperti displayName() di mobile, yaitu
+     * segmen path terakhir tanpa ekstensi.
+     */
+    private fun handleJ2meRoute(path: String, method: String, queryParams: Map<String, String>, body: String, output: OutputStream) {
+        try {
+            val prefs = context.getSharedPreferences("mysingghara_prefs", Context.MODE_PRIVATE)
+            fun currentList(): List<String> =
+                prefs.getStringSet("j2me_loader_games", emptySet())?.toList().orEmpty()
+
+            fun prettyName(uriStr: String): String {
+                val seg = try {
+                    android.net.Uri.parse(uriStr).lastPathSegment
+                } catch (e: Exception) {
+                    null
+                } ?: uriStr.substringAfterLast('/')
+                return seg.substringBeforeLast('.', seg)
+            }
+
+            when {
+                path == "/api/j2me/games" && method == "GET" -> {
+                    val arr = JSONArray()
+                    currentList().sorted().forEach { u ->
+                        arr.put(JSONObject().put("uri", u).put("name", prettyName(u)))
+                    }
+                    sendJsonResponse(output, JSONObject().put("success", true).put("games", arr).toString())
+                }
+
+                path == "/api/j2me/add" && method == "POST" -> {
+                    val o = JSONObject(body)
+                    val rawName = o.optString("name", "game.jar")
+                    val b64 = o.optString("data", "")
+                    if (b64.isBlank()) {
+                        sendJsonResponse(output, JSONObject().put("success", false).put("message", "Berkas kosong").toString(), 400)
+                        return
+                    }
+                    val bytes = android.util.Base64.decode(b64.substringAfter("base64,", b64), android.util.Base64.DEFAULT)
+                    if (bytes.isEmpty()) {
+                        sendJsonResponse(output, JSONObject().put("success", false).put("message", "Berkas kosong").toString(), 400)
+                        return
+                    }
+                    // Hanya menerima arsip Java ME supaya folder tidak terisi sembarang berkas.
+                    val ext = rawName.substringAfterLast('.', "").lowercase(Locale.getDefault())
+                    if (ext != "jar" && ext != "jad") {
+                        sendJsonResponse(output, JSONObject().put("success", false).put("message", "Hanya berkas .jar atau .jad yang diterima").toString(), 400)
+                        return
+                    }
+                    val dir = java.io.File(context.filesDir, "j2me_games").apply { if (!exists()) mkdirs() }
+                    val stem = rawName.substringBeforeLast('.', "game").replace(Regex("[^A-Za-z0-9._ -]"), "_").take(60)
+                    val target = java.io.File(dir, stem + "-" + java.util.UUID.randomUUID().toString().take(8) + "." + ext)
+                    java.io.FileOutputStream(target).use { it.write(bytes) }
+                    val uriStr = "file://" + target.absolutePath
+                    val list = currentList().toMutableList()
+                    if (!list.contains(uriStr)) list.add(uriStr)
+                    prefs.edit().putStringSet("j2me_loader_games", list.toSet()).apply()
+                    sendJsonResponse(output, JSONObject().put("success", true).put("uri", uriStr).put("name", prettyName(uriStr)).put("size", bytes.size).toString())
+                }
+
+                path == "/api/j2me/remove" && method == "POST" -> {
+                    val o = JSONObject(body)
+                    val uriStr = o.optString("uri", "")
+                    if (uriStr.isBlank()) {
+                        sendJsonResponse(output, JSONObject().put("success", false).put("message", "Uri kosong").toString(), 400)
+                        return
+                    }
+                    val list = currentList().toMutableList()
+                    val removed = list.remove(uriStr)
+                    prefs.edit().putStringSet("j2me_loader_games", list.toSet()).apply()
+                    // Berkas hasil unggahan dari PC ikut dihapus; URI konten milik HP dibiarkan.
+                    if (uriStr.startsWith("file://")) {
+                        try {
+                            val f = java.io.File(uriStr.removePrefix("file://"))
+                            if (f.exists() && f.absolutePath.startsWith(java.io.File(context.filesDir, "j2me_games").absolutePath)) f.delete()
+                        } catch (e: Exception) { }
+                    }
+                    sendJsonResponse(output, JSONObject().put("success", true).put("removed", removed).toString())
+                }
+
+                else -> sendJsonResponse(output, JSONObject().put("success", false).put("message", "Rute J2ME tidak dikenal").toString(), 404)
+            }
+        } catch (e: Exception) {
+            sendJsonResponse(output, JSONObject().put("success", false).put("message", e.message ?: "error").toString(), 500)
         }
     }
 
@@ -18127,12 +18219,13 @@ class LocalHttpServer(
             return grid;
         }
 
-        // Sama seperti mobile: badan mobil 3 sel dan lajur kanan memakai pusat 8,
-        // sehingga tiga lajur menempati 1-3, 4-6, dan 7-9 tanpa berbagi kolom.
+        // Sama seperti mobile: badan mobil 3 sel dan jalan digeser satu blok ke kiri
+        // (lajur 1, 4, 7) sehingga pembatas kanan di kolom 9 punya jarak sendiri dan
+        // mobil tidak menyatu dengannya. Medan hanya sepuluh kolom.
         function getLaneCol(lane) {
-            if (lane === 0) return 2;
-            if (lane === 1) return 5;
-            return 8;
+            if (lane === 0) return 1;
+            if (lane === 1) return 4;
+            return 7;
         }
 
         function drawBrickGame() {
