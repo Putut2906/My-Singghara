@@ -17345,7 +17345,7 @@ class LocalHttpServer(
                                             <!-- ENEMY + timer stage, hanya Tank Battle -->
                                             <div id="brickTankBox" class="mb-2" style="display: ${dol}{window.brickGameType === 6 ? 'block' : 'none'};">
                                                 <b class="d-block text-secondary" style="font-size: 9.5px; letter-spacing: 1px;">ENEMY</b>
-                                                <span class="fw-bold fs-6" id="brickTankEnemyVal">${dol}{window.brickTankEnemies ? window.brickTankEnemies.length : 0}</span>
+                                                <span class="fw-bold fs-6" id="brickTankEnemyVal">${dol}{(window.brickTankEnemies ? window.brickTankEnemies.length : 0) + (window.brickTankRemaining || 0)}</span>
                                                 <b class="d-block text-secondary mt-1" style="font-size: 9.5px; letter-spacing: 1px;">TIME</b>
                                                 <span class="fw-bold fs-6" id="brickTankTimeVal">00:00</span>
                                             </div>
@@ -17553,17 +17553,8 @@ class LocalHttpServer(
                         window.brickBreakoutBricks.push({ r, c });
                     }
                 }
-            } else if (type === 6) { // Tank Battle - mode keenam yang sebelumnya absen di web
-                window.brickTankRow = 18;
-                window.brickTankCol = 4;
-                window.brickTankDir = 0;            // 0 atas, 1 kanan, 2 bawah, 3 kiri
-                window.brickTankBullets = [];
-                window.brickTankEnemyBullets = [];
-                window.brickTankEnemies = [];
-                window.brickTankTicks = 0;
-                window.brickTankStage = 1;
-                window.brickTankEnemyDir = 1;
-                spawnTankWave(1);
+            } else if (type === 6) { // Tank Battle
+                tankStartStage();
             }
 
             // Mobile senyap saat memulai permainan (resetAndStartGame tidak
@@ -17826,10 +17817,12 @@ class LocalHttpServer(
             if (gameIdEl) gameIdEl.textContent = 'A0' + (window.brickGameType === 0 ? window.brickSelectedLobbyId : window.brickGameType);
             if (tankBox) tankBox.style.display = window.brickGameType === 6 ? 'block' : 'none';
             if (window.brickGameType === 6) {
-                if (tankEnemyEl) tankEnemyEl.textContent = (window.brickTankEnemies || []).length;
+                // Mobile: sisaMusuh = tankEnemies.size + tankRemainingEnemies (L2600),
+                // jadi angkanya mulai dari 20 dan mencakup yang masih mengantre.
+                if (tankEnemyEl) tankEnemyEl.textContent = (window.brickTankEnemies || []).length + (window.brickTankRemaining || 0);
                 if (tankTimeEl) {
-                    const secs = Math.floor((window.brickGlobalTicks || 0) * 50 / 1000);
-                    const mm = Math.floor(secs / 60), ss = secs % 60;
+                    const t = window.brickTankTicks || 0;
+                    const mm = Math.floor(t / 1200), ss = Math.floor(t / 20) % 60;
                     tankTimeEl.textContent = (mm < 10 ? '0' : '') + mm + ':' + (ss < 10 ? '0' : '') + ss;
                 }
             }
@@ -18050,10 +18043,10 @@ class LocalHttpServer(
                 // Player F1 car
                 const col = getLaneCol(window.brickRacingLane);
                 const F1Car = [
-                    [19, col - 1], [19, col + 1],
-                    [18, col],
-                    [17, col - 1], [17, col], [17, col + 1],
-                    [16, col]
+                    [19, col], [19, col + 1],
+                    [18, col], [18, col + 1],
+                    [17, col], [17, col + 1],
+                    [16, col], [16, col + 1]
                 ];
                 for (let cell of F1Car) {
                     if (cell[0] >= 0 && cell[0] < 20 && cell[1] >= 0 && cell[1] < 10) {
@@ -18066,10 +18059,10 @@ class LocalHttpServer(
                     const r = obs.r;
                     const enemyCol = getLaneCol(obs.lane);
                     const ecList = [
-                        [r, enemyCol - 1], [r, enemyCol + 1],
-                        [r + 1, enemyCol],
-                        [r + 2, enemyCol - 1], [r + 2, enemyCol], [r + 2, enemyCol + 1],
-                        [r + 3, enemyCol]
+                        [r, enemyCol], [r, enemyCol + 1],
+                        [r + 1, enemyCol], [r + 1, enemyCol + 1],
+                        [r + 2, enemyCol], [r + 2, enemyCol + 1],
+                        [r + 3, enemyCol], [r + 3, enemyCol + 1]
                     ];
                     for (let cell of ecList) {
                         if (cell[0] >= 0 && cell[0] < 20 && cell[1] >= 0 && cell[1] < 10) {
@@ -18107,37 +18100,39 @@ class LocalHttpServer(
                 const bRow = Math.max(0, Math.min(19, Math.floor(window.brickBallY)));
                 grid[bRow][bCol] = 3;
             } else if (window.brickGameType === 6) { // Tank Battle
-                // Rintangan beton
-                for (let cv of (window.brickTankCovers || [])) {
-                    if (cv.r >= 0 && cv.r < 20 && cv.c >= 0 && cv.c < 10) grid[cv.r][cv.c] = 4;
-                }
-                // Tank musuh
+                // Lapangan terbuka: tidak ada rintangan, sama seperti mobile.
+                // Urutan pengecatan mengikuti TetrisGame.kt L1740-1771: musuh lebih
+                // dulu, lalu pemain, lalu peluru. Jenis 5/6/7 memakai indeks yang
+                // sama sehingga sisa nyawa tank berat memang tidak terlihat.
                 for (let en of (window.brickTankEnemies || [])) {
-                    if (en.r >= 0 && en.r < 20 && en.c >= 0 && en.c < 10) grid[en.r][en.c] = 5;
+                    const tipe = en.jenis === 3 ? 3 : (en.jenis === 4 ? 4 : 5);
+                    for (const cell of tankEnemyCellsAt(en.row, en.col, en.dir)) {
+                        if (cell[0] >= 0 && cell[0] < 20 && cell[1] >= 0 && cell[1] < 10) grid[cell[0]][cell[1]] = tipe;
+                    }
                 }
-                // Tank pemain: badan plus dua sisi rantai agar terbaca sebagai kendaraan
-                const tr = window.brickTankRow, tc = window.brickTankCol;
-                for (let rr = tr; rr <= tr; rr++) {
-                    if (tc - 1 >= 0) grid[rr][tc - 1] = 2;
-                    if (tc <= 9) grid[rr][tc] = 2;
-                    if (tc + 1 < 10) grid[rr][tc + 1] = 2;
+                const tp = window.brickTankPos || [9, 4];
+                for (const cell of tankCellsAt(tp[0], tp[1], window.brickTankDir || 0)) {
+                    if (cell[0] >= 0 && cell[0] < 20 && cell[1] >= 0 && cell[1] < 10) grid[cell[0]][cell[1]] = 2;
                 }
-                // Peluru pemain & musuh
+                // Kedua pihak memakai indeks 7, persis seperti aslinya: peluru sendiri
+                // dan peluru musuh tidak bisa dibedakan dari warnanya.
                 for (let b of (window.brickTankBullets || [])) {
-                    if (b.r >= 0 && b.r < 20 && b.c >= 0 && b.c < 10) grid[b.r][b.c] = 3;
+                    if (b[0] >= 0 && b[0] < 20 && b[1] >= 0 && b[1] < 10) grid[b[0]][b[1]] = 7;
                 }
                 for (let b of (window.brickTankEnemyBullets || [])) {
-                    if (b.r >= 0 && b.r < 20 && b.c >= 0 && b.c < 10) grid[b.r][b.c] = 1;
+                    if (b[0] >= 0 && b[0] < 20 && b[1] >= 0 && b[1] < 10) grid[b[0]][b[1]] = 7;
                 }
             }
 
             return grid;
         }
 
+        // Sama seperti mobile: badan mobil 2 sel (col dan col+1) dan pusat lajur
+        // 2, 4, 6 sehingga tiga lajur menempati 2-3, 4-5, 6-7 tanpa tumpang tindih.
         function getLaneCol(lane) {
             if (lane === 0) return 2;
-            if (lane === 1) return 5;
-            return 7;
+            if (lane === 1) return 4;
+            return 6;
         }
 
         function drawBrickGame() {
@@ -18360,7 +18355,7 @@ class LocalHttpServer(
                 case 4: return window.brickSnakePendingDir
                     ? window.brickSnakePendingDir.r + ':' + window.brickSnakePendingDir.c : '0:0';
                 case 5: return String(window.brickBreakoutPaddleCol);
-                case 6: return (window.brickTankRow || 0) + ':' + (window.brickTankCol || 0) + ':' + (window.brickTankDir || 0);
+                case 6: { const q = window.brickTankPos || [9, 4]; return q[0] + ':' + q[1] + ':' + (window.brickTankDir || 0); }
                 default: return '';
             }
         }
@@ -18379,7 +18374,7 @@ class LocalHttpServer(
                 else if (window.brickGameType === 3) window.brickRacingLane = Math.max(0, window.brickRacingLane - 1);
                 else if (window.brickGameType === 4) queueSnakeDir(0, -1);
                 else if (window.brickGameType === 5) window.brickBreakoutPaddleCol = Math.max(1, window.brickBreakoutPaddleCol - 1);
-                else if (window.brickGameType === 6) moveTank(0, -1, 3);
+                else if (window.brickGameType === 6) tankMovePlayer(0, -1);
                 if (brickSnapshotPos() !== before) playBrickBeep('move');
                 drawBrickGame();
             }
@@ -18399,7 +18394,7 @@ class LocalHttpServer(
                 else if (window.brickGameType === 3) window.brickRacingLane = Math.min(2, window.brickRacingLane + 1);
                 else if (window.brickGameType === 4) queueSnakeDir(0, 1);
                 else if (window.brickGameType === 5) window.brickBreakoutPaddleCol = Math.min(8, window.brickBreakoutPaddleCol + 1);
-                else if (window.brickGameType === 6) moveTank(0, 1, 1);
+                else if (window.brickGameType === 6) tankMovePlayer(0, 1);
                 if (brickSnapshotPos() !== before) playBrickBeep('move');
                 drawBrickGame();
             }
@@ -18417,7 +18412,7 @@ class LocalHttpServer(
             } else if (window.brickGameType === 4) {
                 queueSnakeDir(-1, 0);
             } else if (window.brickGameType === 6) {
-                moveTank(-1, 0, 0);
+                tankMovePlayer(-1, 0);
             }
         }
 
@@ -18433,7 +18428,7 @@ class LocalHttpServer(
             } else if (window.brickGameType === 4) {
                 queueSnakeDir(1, 0);
             } else if (window.brickGameType === 6) {
-                moveTank(1, 0, 2);
+                tankMovePlayer(1, 0);
             }
         }
 
@@ -18718,14 +18713,14 @@ class LocalHttpServer(
             }
 
             // Check collision with player car (player is at row 16..19). Badan
-            // mobil selebar 3 sel, jadi tabrakan terjadi saat jarak kolom < 3.
+            // mobil selebar 2 sel dan pusat lajur berjarak 2 kolom, jadi tabrakan
             // Mobile menampilkan LIVES untuk mode ini, jadi tabrakan mengurangi nyawa
             // dan hanya berakhir habis nyawa (sebelumnya langsung game over).
             const playerCol = getLaneCol(window.brickRacingLane);
             if ((window.brickRacingInvul || 0) > 0) window.brickRacingInvul--;
             for (let obs of window.brickRacingObstacles) {
                 const obsCol = getLaneCol(obs.lane);
-                const overlapCol = Math.abs(playerCol - obsCol) < 3;
+                const overlapCol = Math.abs(playerCol - obsCol) < 2;
                 if (overlapCol && obs.r + 3 >= 16 && obs.r <= 19 && !window.brickRacingInvul) {
                     window.brickLives = Math.max(0, window.brickLives - 1);
                     updateBrickHUD();
@@ -18760,7 +18755,7 @@ class LocalHttpServer(
             if (window.brickRacingObstacles.length === 0 || (window.brickRacingObstacles[window.brickRacingObstacles.length - 1].r >= 8)) {
                 const busyCols = window.brickRacingObstacles.filter(o => o.r < 10).map(o => getLaneCol(o.lane));
                 const freeLanes = [0, 1, 2].filter(l =>
-                    busyCols.every(bc => Math.abs(getLaneCol(l) - bc) >= 3));
+                    busyCols.every(bc => Math.abs(getLaneCol(l) - bc) >= 2));
                 if (freeLanes.length > 0 && Math.random() < 0.6) {
                     const newLane = freeLanes[Math.floor(Math.random() * freeLanes.length)];
                     window.brickRacingObstacles.push({ r: -4, lane: newLane });
@@ -18940,179 +18935,368 @@ class LocalHttpServer(
         }
 
         // ==========================================
-        // --- MODE 6: TANK BATTLE (PERANG TANK) ---
-        // Mode keenam yang ada di mobile (TetrisGame.kt) tapi belum ada di web.
-        // Peta 10x20 sama seperti mode lain: tank pemain di bawah, formasi tank musuh
-        // turun perlahan dan membalas tembakan.
+        // --- MODE 6: TANK BATTLE (BATTLE CITY STYLE) ---
+        // Port 1:1 dari TetrisGame.kt L671-1613. Medan terbuka tanpa rintangan
+        // (komentar aslinya L684: area terbuka tanpa balok), musuh keluar dari
+        // empat pojok, tiap tipe punya laju sendiri, dan arah 0=atas 1=bawah
+        // 2=kiri 3=kanan sama seperti aslinya.
         // ==========================================
 
-        const TANK_DIR_DR = [-1, 0, 1, 0];
-        const TANK_DIR_DC = [0, 1, 0, -1];
+        const TANK_ROWS = 20, TANK_COLS = 10;
+        const TANK_SPAWN_POS = [9, 4];
+        const TANK_ENEMY_SPAWNS = [[0, 0], [0, 7], [17, 0], [17, 7]];
+        const TANK_STAGE_QUOTA = 20;
+        const TANK_SPAWN_GUARD_TICKS = 40;
 
-        function spawnTankWave(stage) {
-            window.brickTankEnemies = [];
-            const rows = Math.min(2 + Math.floor(stage / 2), 4);
-            const cols = [1, 3, 5, 7, 8];
-            for (let r = 0; r < rows; r++) {
-                for (let i = 0; i < cols.length; i++) {
-                    if ((r + i + stage) % 4 === 3) continue;
-                    window.brickTankEnemies.push({ r: 1 + r, c: cols[i], hp: 1 });
+        window.brickTankPos = [9, 4];
+        window.brickTankDir = 0;
+        window.brickTankBullets = [];
+        window.brickTankEnemyBullets = [];
+        window.brickTankEnemies = [];
+        window.brickTankTicks = 0;
+        window.brickTankRemaining = 0;
+        window.brickTankSpawnGuard = 0;
+
+        // Badan pemain = 3x3 dikurangi dua sudut di sisi depan (7 sel).
+        function tankCellsAt(row, col, dir) {
+            const cells = [];
+            for (let dr = 0; dr < 3; dr++) {
+                for (let dc = 0; dc < 3; dc++) {
+                    if (dir === 0 && dr === 0 && (dc === 0 || dc === 2)) continue;
+                    if (dir === 1 && dr === 2 && (dc === 0 || dc === 2)) continue;
+                    if (dir === 2 && dc === 0 && (dr === 0 || dr === 2)) continue;
+                    if (dir === 3 && dc === 2 && (dr === 0 || dr === 2)) continue;
+                    cells.push([row + dr, col + dc]);
                 }
             }
-            // Rintangan beton tetap, supaya lapangan tidak sekadar adu tembak.
-            window.brickTankCovers = [];
-            for (let c = 0; c <= 9; c += 1) {
-                if (c % 3 !== 1) window.brickTankCovers.push({ r: 9, c: c });
-                if (c % 3 !== 2) window.brickTankCovers.push({ r: 12, c: c });
-            }
-            window.brickTankBullets = [];
-            window.brickTankEnemyBullets = [];
-            window.brickTankDir = 0;
-            window.brickTankCol = 4;
-            window.brickTankRow = 17;
-            window.brickTankFireCooldown = 0;
+            return cells;
         }
 
-        function tankBlockedCell(r, c) {
-            if (r < 0 || r > 19 || c < 0 || c > 9) return true;
-            for (let i = 0; i < window.brickTankCovers.length; i++) {
-                if (window.brickTankCovers[i].r === r && window.brickTankCovers[i].c === c) return true;
+        // Badan musuh = 3x3 dikurangi dua sudut depan DAN satu sel tengah belakang,
+        // sehingga ada "mulut" terbuka di belakang (6 sel).
+        function tankEnemyCellsAt(row, col, dir) {
+            const cells = [];
+            for (let dr = 0; dr < 3; dr++) {
+                for (let dc = 0; dc < 3; dc++) {
+                    if (dir === 0 && dr === 0 && (dc === 0 || dc === 2)) continue;
+                    if (dir === 1 && dr === 2 && (dc === 0 || dc === 2)) continue;
+                    if (dir === 2 && dc === 0 && (dr === 0 || dr === 2)) continue;
+                    if (dir === 3 && dc === 2 && (dr === 0 || dr === 2)) continue;
+                    if (dir === 0 && dr === 2 && dc === 1) continue;
+                    if (dir === 1 && dr === 0 && dc === 1) continue;
+                    if (dir === 2 && dc === 2 && dr === 1) continue;
+                    if (dir === 3 && dc === 0 && dr === 1) continue;
+                    cells.push([row + dr, col + dc]);
+                }
             }
-            for (let i = 0; i < window.brickTankEnemies.length; i++) {
-                if (window.brickTankEnemies[i].r === r && window.brickTankEnemies[i].c === c) return true;
+            return cells;
+        }
+
+        function tankOverlaps(aCells, bCells) {
+            for (let i = 0; i < aCells.length; i++) {
+                for (let j = 0; j < bCells.length; j++) {
+                    if (aCells[i][0] === bCells[j][0] && aCells[i][1] === bCells[j][1]) return true;
+                }
             }
             return false;
         }
-        function tankIsEnemy(r, c) {
-            for (let i = 0; i < window.brickTankEnemies.length; i++) {
-                if (window.brickTankEnemies[i].r === r && window.brickTankEnemies[i].c === c) return i;
+
+        // Terhalang bila keluar medan, menimpa pemain (kecuali diabaikan), atau
+        // menimpa musuh lain. Peluru tidak pernah menghalangi gerakan.
+        function tankBodyBlocked(cells, ignorePlayer, skipEnemy) {
+            for (let i = 0; i < cells.length; i++) {
+                if (cells[i][0] < 0 || cells[i][0] >= TANK_ROWS || cells[i][1] < 0 || cells[i][1] >= TANK_COLS) return true;
             }
-            return -1;
+            if (!ignorePlayer) {
+                const pc = tankCellsAt(window.brickTankPos[0], window.brickTankPos[1], window.brickTankDir);
+                if (tankOverlaps(cells, pc)) return true;
+            }
+            for (let e = 0; e < window.brickTankEnemies.length; e++) {
+                if (e === skipEnemy) continue;
+                const en = window.brickTankEnemies[e];
+                if (tankOverlaps(cells, tankEnemyCellsAt(en.row, en.col, en.dir))) return true;
+            }
+            return false;
         }
 
-        function moveTank(dr, dc, facing) {
-            if (!window.brickTankEnemies) return;
-            window.brickTankDir = facing;
-            const nr = window.brickTankRow + dr, nc = window.brickTankCol + dc;
-            if (nr < 14 || nr > 18 || nc < 0 || nc > 9) return;
-            if (tankBlockedCell(nr, nc)) return;
-            if (nr === window.brickTankRow && nc === window.brickTankCol) return;
-            window.brickTankRow = nr;
-            window.brickTankCol = nc;
+        // Titik moncong: satu sel di depan tengah badan.
+        function tankMuzzleCell(row, col, dir) {
+            if (dir === 0) return [row - 1, col + 1];
+            if (dir === 1) return [row + 3, col + 1];
+            if (dir === 2) return [row + 1, col - 1];
+            return [row + 1, col + 3];
+        }
+
+        // Cari sel jangkar terdekat dari (9,4) yang lapang, dipakai saat mulai & hidup lagi.
+        function tankSafeSpawn() {
+            const maxD = Math.max(TANK_ROWS, TANK_COLS);
+            for (let d = 0; d <= maxD; d++) {
+                for (let dr = -d; dr <= d; dr++) {
+                    for (let dc = -d; dc <= d; dc++) {
+                        if (Math.max(Math.abs(dr), Math.abs(dc)) !== d) continue;
+                        const r = TANK_SPAWN_POS[0] + dr, c = TANK_SPAWN_POS[1] + dc;
+                        if (r < 0 || r > 17 || c < 0 || c > 7) continue;
+                        if (!tankBodyBlocked(tankCellsAt(r, c, 0), true, -1)) return [r, c];
+                    }
+                }
+            }
+            return [TANK_SPAWN_POS[0], TANK_SPAWN_POS[1]];
+        }
+
+        // Satu langkah per masukan. Bila badan tidak bisa bergeser, tank tetap berputar
+        // di tempat, sama seperti mobile. ignorePlayer HARUS true: badan lama masih ada di
+        // posisi sekarang, dan footprint 3x3 yang bergeser satu sel selalu bersinggungan
+        // dengannya (TetrisGame.kt L780 dan L784 memakai ignorePlayer = true).
+        function tankMovePlayer(dr, dc) {
+            if (window.brickGameOver || window.brickIsPaused) return;
+            let dirBaru = window.brickTankDir;
+            if (dr < 0) dirBaru = 0;
+            else if (dr > 0) dirBaru = 1;
+            else if (dc < 0) dirBaru = 2;
+            else dirBaru = 3;
+
+            const pos = window.brickTankPos;
+            const tryPos = [pos[0] + dr, pos[1] + dc];
+            if (!tankBodyBlocked(tankCellsAt(tryPos[0], tryPos[1], dirBaru), true, -1)) {
+                window.brickTankDir = dirBaru;
+                window.brickTankPos = tryPos;
+                return;
+            }
+            if (dirBaru !== window.brickTankDir && !tankBodyBlocked(tankCellsAt(pos[0], pos[1], dirBaru), true, -1)) {
+                window.brickTankDir = dirBaru;
+            }
         }
 
         function fireTank() {
-            if (!window.brickTankEnemies) return;
-            if ((window.brickTankFireCooldown || 0) > 0) return;
-            window.brickTankBullets.push({
-                r: window.brickTankRow, c: window.brickTankCol,
-                dr: TANK_DIR_DR[window.brickTankDir], dc: TANK_DIR_DC[window.brickTankDir]
-            });
-            window.brickTankFireCooldown = 4;
+            if (window.brickGameOver || window.brickIsPaused) return;
+            if (window.brickTankBullets.length >= 2) return;
+            const mz = tankMuzzleCell(window.brickTankPos[0], window.brickTankPos[1], window.brickTankDir);
+            if (mz[0] < 0 || mz[0] >= TANK_ROWS || mz[1] < 0 || mz[1] >= TANK_COLS) return;
             playBrickBeep('shoot');
+            window.brickTankBullets.push([mz[0], mz[1], window.brickTankDir]);
         }
 
-        function tankLoseLife(reason) {
-            window.brickLives = Math.max(0, window.brickLives - 1);
-            playBrickBeep(reason === 'reached' ? 'gameover' : 'crash');
+        // Musuh selalu terbit di salah satu dari empat pojok, urutan acak tiap percobaan.
+        // Pojok atas menghadap bawah, pojok bawah menghadap atas.
+        function tankSpawnEnemy() {
+            if (window.brickTankRemaining <= 0) return;
+            const order = TANK_ENEMY_SPAWNS.slice().sort(function () { return Math.random() - 0.5; });
+            for (let i = 0; i < order.length; i++) {
+                const corner = order[i];
+                const hadap = corner[0] === 0 ? 1 : 0;
+                if (tankBodyBlocked(tankEnemyCellsAt(corner[0], corner[1], hadap), false, -1)) continue;
+                const roll = Math.floor(Math.random() * 100);
+                const lvl = window.brickLevel || 1;
+                let jenis = 3;
+                if (lvl >= 3 && roll < 18) jenis = 5;
+                else if (lvl >= 2 && roll < 45) jenis = 4;
+                window.brickTankEnemies.push({ row: corner[0], col: corner[1], jenis: jenis, dir: hadap });
+                window.brickTankRemaining--;
+                playBrickBeep('spawn');
+                return;
+            }
+        }
+
+        // Tank berat tidak langsung hancur: jenis 5 -> 6 -> 7 -> hilang.
+        // Setiap kena tetap memberi 25 poin, sama seperti mobile.
+        function tankDamageEnemy(index) {
+            const e = window.brickTankEnemies[index];
+            if (!e) return;
+            if (e.jenis === 5) window.brickTankEnemies[index] = { row: e.row, col: e.col, jenis: 6, dir: e.dir };
+            else if (e.jenis === 6) window.brickTankEnemies[index] = { row: e.row, col: e.col, jenis: 7, dir: e.dir };
+            else window.brickTankEnemies.splice(index, 1);
+            window.brickScore += 25;
+            checkAndUpdateHighScore();
+            playBrickBeep('hit');
+        }
+
+        function tankHitPlayer() {
+            window.brickLives--;
+            window.brickTankEnemyBullets = [];
+            window.brickTankBullets = [];
+            playBrickBeep('crash');
+            if (window.brickLives <= 0) {
+                // Mobile tidak punya nada game over khusus untuk tank, dan
+                // handleBrickGameOver hanya berbunyi untuk mode 1 dan 5.
+                handleBrickGameOver();
+                return;
+            }
+            window.brickTankPos = tankSafeSpawn();
+            window.brickTankDir = 0;
+            window.brickTankSpawnGuard = TANK_SPAWN_GUARD_TICKS;
+        }
+
+        // Perisai lahir HANYA membekukan tembakan musuh, bukan membuat tank kebal,
+        // dan tidak digambar apa pun pada layar (sama seperti mobile).
+        function tankEnemyFire(index) {
+            if (window.brickGameOver || window.brickTankSpawnGuard > 0) return;
+            if (window.brickTankEnemyBullets.length >= 8) return;
+            const e = window.brickTankEnemies[index];
+            if (!e) return;
+            const dr = window.brickTankPos[0] - e.row, dc = window.brickTankPos[1] - e.col;
+            let arah;
+            if (Math.abs(dr) >= Math.abs(dc)) arah = dr < 0 ? 0 : 1;
+            else arah = dc < 0 ? 2 : 3;
+            if (arah !== e.dir && !tankBodyBlocked(tankEnemyCellsAt(e.row, e.col, arah), false, index)) {
+                window.brickTankEnemies[index] = { row: e.row, col: e.col, jenis: e.jenis, dir: arah };
+            }
+            const cur = window.brickTankEnemies[index];
+            const mz = tankMuzzleCell(cur.row, cur.col, cur.dir);
+            const playerCells = tankCellsAt(window.brickTankPos[0], window.brickTankPos[1], window.brickTankDir);
+            // Jarak tempel: moncong sudah berada di badan pemain, langsung kena tanpa peluru.
+            for (let i = 0; i < playerCells.length; i++) {
+                if (playerCells[i][0] === mz[0] && playerCells[i][1] === mz[1]) { tankHitPlayer(); return; }
+            }
+            if (mz[0] < 0 || mz[0] >= TANK_ROWS || mz[1] < 0 || mz[1] >= TANK_COLS) return;
+            window.brickTankEnemyBullets.push([mz[0], mz[1], cur.dir]);
+            playBrickBeep('enemyshot');
+        }
+
+        function tankStartStage() {
+            window.brickTankEnemies = [];
             window.brickTankBullets = [];
             window.brickTankEnemyBullets = [];
-            if (window.brickLives <= 0) { handleBrickGameOver(); return; }
-            window.brickTankRow = 17;
-            window.brickTankCol = 4;
+            window.brickTankRemaining = TANK_STAGE_QUOTA;
+            window.brickTankTicks = 0;
+            window.brickTankPos = tankSafeSpawn();
             window.brickTankDir = 0;
+            window.brickTankSpawnGuard = TANK_SPAWN_GUARD_TICKS;
+            tankSpawnEnemy();
+        }
+
+        // Satu langkah musuh: berputar dulu pada tick ini, baru bergerak pada tick
+        // berikutnya. Inilah sebabnya musuh terasa canggung seperti di mobile.
+        function tankStepEnemy(index, potonganLevel) {
+            const e = window.brickTankEnemies[index];
+            if (!e) return;
+            let jeda;
+            if (e.jenis === 3) jeda = Math.max(24 - potonganLevel, 8);
+            else if (e.jenis === 4) jeda = Math.max(16 - potonganLevel, 5);
+            else jeda = Math.max(32 - potonganLevel, 12);
+            if (window.brickTankTicks % jeda !== 0) return;
+
+            const dr = Math.max(-1, Math.min(1, window.brickTankPos[0] - e.row));
+            const dc = Math.max(-1, Math.min(1, window.brickTankPos[1] - e.col));
+            const candidates = [];
+            if (Math.abs(dr) >= Math.abs(dc)) {
+                if (dr !== 0) candidates.push([dr, 0]);
+                if (dc !== 0) candidates.push([0, dc]);
+            } else {
+                if (dc !== 0) candidates.push([0, dc]);
+                if (dr !== 0) candidates.push([dr, 0]);
+            }
+            for (let i = 0; i < candidates.length; i++) {
+                const vr = candidates[i][0], vc = candidates[i][1];
+                if (vr === 0 && vc === 0) continue;
+                let dirBaru = e.dir;
+                if (vr < 0) dirBaru = 0; else if (vr > 0) dirBaru = 1;
+                else if (vc < 0) dirBaru = 2; else dirBaru = 3;
+                if (dirBaru !== e.dir) {
+                    if (!tankBodyBlocked(tankEnemyCellsAt(e.row, e.col, dirBaru), false, index)) {
+                        window.brickTankEnemies[index] = { row: e.row, col: e.col, jenis: e.jenis, dir: dirBaru };
+                    }
+                    return;
+                }
+                if (!tankBodyBlocked(tankEnemyCellsAt(e.row + vr, e.col + vc, dirBaru), false, index)) {
+                    window.brickTankEnemies[index] = { row: e.row + vr, col: e.col + vc, jenis: e.jenis, dir: dirBaru };
+                    return;
+                }
+            }
         }
 
         function updateTank() {
-            if (!window.brickTankEnemies) { spawnTankWave(window.brickTankStage || 1); }
+            if (window.brickGameOver) return;
             window.brickTankTicks++;
-            if (window.brickTankFireCooldown > 0) window.brickTankFireCooldown--;
-            const speed = Math.max(6, 16 - (window.brickLevel - 1) * 2);
+            if (window.brickTankSpawnGuard > 0) window.brickTankSpawnGuard--;
+            const lvl = window.brickLevel || 1;
 
-            // Musuh bergeser menyamping, turun saat menyentuh tepi.
-            if (window.brickTankTicks % Math.max(4, speed) === 0) {
-                const dir = window.brickTankEnemyDir || 1;
-                let hitEdge = false;
+            // Peluru pemain melaju tiap 2 tick.
+            if (window.brickTankTicks % 2 === 0) {
+                const sisa = [];
+                for (let i = 0; i < window.brickTankBullets.length; i++) {
+                    const b = window.brickTankBullets[i];
+                    let r = b[0], c = b[1];
+                    if (b[2] === 0) r--; else if (b[2] === 1) r++; else if (b[2] === 2) c--; else c++;
+                    if (r < 0 || r >= TANK_ROWS || c < 0 || c >= TANK_COLS) continue;
+                    const vs = window.brickTankEnemyBullets.findIndex(function (eb) { return eb[0] === r && eb[1] === c; });
+                    if (vs !== -1) {
+                        window.brickTankEnemyBullets.splice(vs, 1);
+                        playBrickBeep('nack');
+                        // Di level 1-2 kedua peluru saling menghapus; mulai level 3
+                        // peluru pemain menembus dan tetap berjalan.
+                        if (lvl < 3) continue;
+                    }
+                    const ei = window.brickTankEnemies.findIndex(function (en) {
+                        return tankEnemyCellsAt(en.row, en.col, en.dir).some(function (cell) { return cell[0] === r && cell[1] === c; });
+                    });
+                    if (ei !== -1) { tankDamageEnemy(ei); continue; }
+                    sisa.push([r, c, b[2]]);
+                }
+                window.brickTankBullets = sisa;
+            }
+
+            // Peluru musuh: 3 tick per sel, 2 tick mulai level 4.
+            const jedaLuruMusuh = lvl >= 4 ? 2 : 3;
+            if (window.brickTankTicks % jedaLuruMusuh === 0) {
+                const sisaE = [];
+                let pemainKena = false;
+                const playerCells = tankCellsAt(window.brickTankPos[0], window.brickTankPos[1], window.brickTankDir);
+                for (let i = 0; i < window.brickTankEnemyBullets.length; i++) {
+                    const b = window.brickTankEnemyBullets[i];
+                    const r = b[0] + 1, c = b[1];
+                    if (r >= TANK_ROWS) continue;
+                    const vs = window.brickTankBullets.findIndex(function (pb) { return pb[0] === r && pb[1] === c; });
+                    if (vs !== -1) {
+                        window.brickTankBullets.splice(vs, 1);
+                        playBrickBeep('nack');
+                        continue;
+                    }
+                    if (playerCells.some(function (pc) { return pc[0] === r && pc[1] === c; })) { pemainKena = true; break; }
+                    sisaE.push([r, c, b[2]]);
+                }
+                if (pemainKena) { tankHitPlayer(); return; }
+                window.brickTankEnemyBullets = sisaE;
+            }
+
+            if (window.brickGameOver) return;
+
+            // Gerakan musuh, laju per tipe.
+            const potonganLevel = (lvl - 1) * 2;
+            for (let i = 0; i < window.brickTankEnemies.length; i++) tankStepEnemy(i, potonganLevel);
+
+            // Salvo utama tiap 40 tick oleh musuh terdekat (jarak Manhattan antar jangkar),
+            // ditambah tembakan ekstra tiap 20 tick dari salah satu tank cepat.
+            if (window.brickTankTicks % 40 === 0 && window.brickTankEnemies.length > 0) {
+                let best = 0, bestDist = Infinity;
                 for (let i = 0; i < window.brickTankEnemies.length; i++) {
-                    const nc = window.brickTankEnemies[i].c + dir;
-                    if (nc < 0 || nc > 9) { hitEdge = true; break; }
+                    const d = Math.abs(window.brickTankEnemies[i].row - window.brickTankPos[0]) + Math.abs(window.brickTankEnemies[i].col - window.brickTankPos[1]);
+                    if (d < bestDist) { bestDist = d; best = i; }
                 }
-                if (hitEdge) {
-                    window.brickTankEnemyDir = -dir;
-                    for (let i = 0; i < window.brickTankEnemies.length; i++) window.brickTankEnemies[i].r++;
-                } else {
-                    for (let i = 0; i < window.brickTankEnemies.length; i++) window.brickTankEnemies[i].c += dir;
+                tankEnemyFire(best);
+            }
+            if (window.brickTankTicks % 20 === 0 && window.brickTankTicks % 40 !== 0) {
+                const cepat = [];
+                for (let i = 0; i < window.brickTankEnemies.length; i++) {
+                    if (window.brickTankEnemies[i].jenis === 4) cepat.push(i);
                 }
-                window.brickTankEnemyDir = window.brickTankEnemyDir || dir;
+                if (cepat.length) tankEnemyFire(cepat[Math.floor(Math.random() * cepat.length)]);
             }
 
-            // Musuh menembak ke bawah.
-            if (window.brickTankEnemies.length && window.brickTankTicks % Math.max(10, 26 - window.brickLevel * 2) === 0) {
-                const shooter = window.brickTankEnemies[Math.floor(Math.random() * window.brickTankEnemies.length)];
-                window.brickTankEnemyBullets.push({ r: shooter.r + 1, c: shooter.c });
-                playBrickBeep('enemyshot');
+            // Maksimal empat musuh di lapangan; jeda terbit memendek tiap level.
+            const jedaSpawn = Math.max(160 - (lvl - 1) * 8, 40);
+            if (window.brickTankTicks % jedaSpawn === 0 && window.brickTankEnemies.length < 4 && window.brickTankRemaining > 0) {
+                tankSpawnEnemy();
             }
 
-            // Peluru pemain.
-            const keepP = [];
-            for (let i = 0; i < window.brickTankBullets.length; i++) {
-                const b = window.brickTankBullets[i];
-                b.r += b.dr; b.c += b.dc;
-                if (b.r < 0 || b.r > 19 || b.c < 0 || b.c > 9) continue;
-                let hitCover = false;
-                for (let k = 0; k < window.brickTankCovers.length; k++) {
-                    if (window.brickTankCovers[k].r === b.r && window.brickTankCovers[k].c === b.c) { hitCover = true; break; }
-                }
-                if (hitCover) continue;
-                const ei = tankIsEnemy(b.r, b.c);
-                if (ei !== -1) {
-                    window.brickTankEnemies.splice(ei, 1);
-                    window.brickScore += 20;
-                    playBrickBeep('hit');
-                    continue;
-                }
-                keepP.push(b);
-            }
-            window.brickTankBullets = keepP;
-
-            // Peluru musuh.
-            const keepE = [];
-            for (let i = 0; i < window.brickTankEnemyBullets.length; i++) {
-                const b = window.brickTankEnemyBullets[i];
-                b.r += 1;
-                if (b.r > 19) continue;
-                let hitCover = false;
-                for (let k = 0; k < window.brickTankCovers.length; k++) {
-                    if (window.brickTankCovers[k].r === b.r && window.brickTankCovers[k].c === b.c) { hitCover = true; break; }
-                }
-                if (hitCover) continue;
-                // Dua peluru yang bertemu saling membatalkan, seperti mobile (TONE_PROP_NACK).
-                const clash = window.brickTankBullets.findIndex(pb => pb.r === b.r && pb.c === b.c);
-                if (clash !== -1) {
-                    window.brickTankBullets.splice(clash, 1);
-                    playBrickBeep('nack');
-                    continue;
-                }
-                if (b.r === window.brickTankRow && Math.abs(b.c - window.brickTankCol) <= 1) {
-                    tankLoseLife('shot');
-                    if (window.brickGameOver) return;
-                    continue;
-                }
-                keepE.push(b);
-            }
-            window.brickTankEnemyBullets = keepE;
-
-            // Musuh menembus zona pemain atau gelombang habis.
-            let deepest = 0;
-            for (let i = 0; i < window.brickTankEnemies.length; i++) deepest = Math.max(deepest, window.brickTankEnemies[i].r);
-            if (deepest >= 16) { tankLoseLife('reached'); if (window.brickGameOver) return; }
-
-            if (window.brickTankEnemies.length === 0) {
-                window.brickTankStage = (window.brickTankStage || 1) + 1;
+            // Stage selesai bila lapangan kosong DAN kuota 20 musuh habis. Tidak ada
+            // bonus poin, nyawa tidak dipulihkan, dan posisi pemain tidak direset.
+            if (!window.brickGameOver && window.brickTankEnemies.length === 0 && window.brickTankRemaining <= 0) {
                 window.brickLevel++;
-                window.brickScore += 100;
-                window.brickTankEnemyDir = 1;
-                spawnTankWave(window.brickTankStage);
+                window.brickTankRemaining = TANK_STAGE_QUOTA;
+                window.brickTankTicks = 0;
+                window.brickTankBullets = [];
+                window.brickTankEnemyBullets = [];
+                tankSpawnEnemy();
                 playBrickBeep('move');
             }
             checkAndUpdateHighScore();
