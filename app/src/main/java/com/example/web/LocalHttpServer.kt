@@ -71,6 +71,10 @@ class LocalHttpServer(
     // Hasil ekstraksi lirik tertanam per URI (string kosong = sudah dicari, tidak ada).
     private val webLyricsCache = android.util.LruCache<String, String>(40)
 
+    // Registry berkas PDF Tools web: id -> file cache. Browser PC mengunggah PDF ke HP,
+    // lalu HP (mesin pdfbox yang sama dengan mobile) memproses & mengembalikan hasilnya.
+    private val pdfStore = java.util.concurrent.ConcurrentHashMap<String, java.io.File>()
+
     private val httpClient = OkHttpClient.Builder()
         .followRedirects(true)
         .followSslRedirects(true)
@@ -816,6 +820,9 @@ class LocalHttpServer(
                     }
                     path.startsWith("/api/j2me") -> {
                         handleJ2meRoute(path, method, queryParams, body, output)
+                    }
+                    path.startsWith("/api/pdf") -> {
+                        handlePdfRoute(path, method, queryParams, body, output)
                     }
                     else -> {
                         sendResponse(output, 404, "Not Found", "text/plain", "404 Not Found")
@@ -2206,6 +2213,142 @@ class LocalHttpServer(
             }
         } catch (e: Exception) {
             sendJsonResponse(output, JSONObject().put("success", false).put("message", e.message ?: "error").toString(), 500)
+        }
+    }
+
+    /**
+     * PDF Tools untuk Web Connect. Browser PC mengunggah PDF ke HP (base64), lalu HP
+     * memproses memakai PdfToolsEngine (pdfbox-android) yang SAMA dengan mobile, dan
+     * mengembalikan thumbnail PNG + berkas hasil. Jadi paritas penuh tanpa pustaka PDF di
+     * browser. Berkas hidup di cacheDir/pdf_tools dan dipetakan id -> File lewat pdfStore.
+     */
+    private fun handlePdfRoute(path: String, method: String, queryParams: Map<String, String>, body: String, output: OutputStream) {
+        try {
+            when {
+                path == "/api/pdf/open" && method == "POST" -> {
+                    val o = JSONObject(body)
+                    val b64 = o.optString("b64")
+                    if (b64.isBlank()) {
+                        sendJsonResponse(output, JSONObject().put("success", false).put("message", "Berkas kosong").toString(), 400); return
+                    }
+                    val bytes = android.util.Base64.decode(b64, android.util.Base64.DEFAULT)
+                    val dir = java.io.File(context.cacheDir, "pdf_tools"); if (!dir.exists()) dir.mkdirs()
+                    val id = java.util.UUID.randomUUID().toString()
+                    val f = java.io.File(dir, "web_" + id + ".pdf")
+                    f.writeBytes(bytes)
+                    val pages = try { com.example.pdf.PdfToolsEngine.pageCount(f) } catch (e: Exception) { 0 }
+                    if (pages <= 0) {
+                        f.delete()
+                        sendJsonResponse(output, JSONObject().put("success", false).put("message", "Bukan berkas PDF valid").toString(), 400); return
+                    }
+                    pdfStore[id] = f
+                    sendJsonResponse(output, JSONObject().put("success", true).put("id", id).put("pageCount", pages).toString())
+                }
+                path == "/api/pdf/thumb" && method == "GET" -> {
+                    val id = queryParams["id"] ?: ""
+                    val page = (queryParams["page"] ?: "0").toIntOrNull() ?: 0
+                    val f = pdfStore[id]
+                    if (f == null || !f.exists()) { sendResponse(output, 404, "Not Found", "text/plain", "no file"); return }
+                    val png = renderPdfThumb(f, page)
+                    if (png == null) { sendResponse(output, 404, "Not Found", "text/plain", "render fail"); return }
+                    sendBinaryResponse(output, 200, "OK", "image/png", png, cacheable = false)
+                }
+                path == "/api/pdf/op" && method == "POST" -> {
+                    val o = JSONObject(body)
+                    val tool = o.optString("tool")
+                    if (tool == "merge") {
+                        val ids = o.getJSONArray("ids")
+                        val files = (0 until ids.length()).mapNotNull { pdfStore[ids.getString(it)] }
+                        if (files.size < 2) { sendJsonResponse(output, JSONObject().put("success", false).put("message", "Pilih minimal 2 PDF").toString(), 400); return }
+                        val out = com.example.pdf.PdfToolsEngine.merge(context, files)
+                        sendJsonResponse(output, JSONObject().put("success", true).put("outIds", JSONArray().put(pdfRegister(out))).toString())
+                    } else {
+                        val id = o.optString("id")
+                        val src = pdfStore[id]
+                        if (src == null || !src.exists()) { sendJsonResponse(output, JSONObject().put("success", false).put("message", "Sesi berakhir, unggah ulang").toString(), 400); return }
+                        val outIds = JSONArray()
+                        when (tool) {
+                            "reorder" -> {
+                                val arr = o.getJSONArray("order")
+                                val order = (0 until arr.length()).map { arr.getInt(it) }
+                                outIds.put(pdfRegister(com.example.pdf.PdfToolsEngine.reorder(context, src, order)))
+                            }
+                            "delete" -> {
+                                val arr = o.getJSONArray("pages")
+                                val set = (0 until arr.length()).map { arr.getInt(it) }.toSet()
+                                outIds.put(pdfRegister(com.example.pdf.PdfToolsEngine.deletePages(context, src, set)))
+                            }
+                            "extract" -> {
+                                val arr = o.getJSONArray("pages")
+                                val keep = (0 until arr.length()).map { arr.getInt(it) }
+                                outIds.put(pdfRegister(com.example.pdf.PdfToolsEngine.extractPages(context, src, keep)))
+                            }
+                            "rotate" -> {
+                                val ro = o.getJSONObject("rotations")
+                                val map = HashMap<Int, Int>()
+                                val it = ro.keys()
+                                while (it.hasNext()) { val k = it.next(); map[k.toInt()] = ro.getInt(k) }
+                                outIds.put(pdfRegister(com.example.pdf.PdfToolsEngine.rotate(context, src, map)))
+                            }
+                            "split" -> {
+                                val outs = if (o.optBoolean("perPage", false)) {
+                                    com.example.pdf.PdfToolsEngine.splitEveryPage(context, src)
+                                } else {
+                                    val rr = o.getJSONArray("ranges")
+                                    val ranges = (0 until rr.length()).map {
+                                        val a = rr.getJSONArray(it); a.getInt(0)..a.getInt(1)
+                                    }
+                                    com.example.pdf.PdfToolsEngine.splitByRanges(context, src, ranges)
+                                }
+                                outs.forEach { outIds.put(pdfRegister(it)) }
+                            }
+                            else -> { sendJsonResponse(output, JSONObject().put("success", false).put("message", "Alat tidak dikenal").toString(), 400); return }
+                        }
+                        sendJsonResponse(output, JSONObject().put("success", true).put("outIds", outIds).toString())
+                    }
+                }
+                path == "/api/pdf/download" && method == "GET" -> {
+                    val id = queryParams["id"] ?: ""
+                    val f = pdfStore[id]
+                    if (f == null || !f.exists()) { sendResponse(output, 404, "Not Found", "text/plain", "no file"); return }
+                    sendBinaryResponse(output, 200, "OK", "application/pdf", f.readBytes(), cacheable = false)
+                }
+                else -> sendResponse(output, 404, "Not Found", "text/plain", "404 Not Found")
+            }
+        } catch (e: Exception) {
+            sendJsonResponse(output, JSONObject().put("success", false).put("message", e.message ?: "error").toString(), 500)
+        }
+    }
+
+    /** Simpan file hasil ke registry, kembalikan id-nya. */
+    private fun pdfRegister(f: java.io.File): String {
+        val id = java.util.UUID.randomUUID().toString()
+        pdfStore[id] = f
+        return id
+    }
+
+    /** Render satu halaman PDF jadi PNG (thumbnail) memakai PdfRenderer bawaan. */
+    private fun renderPdfThumb(f: java.io.File, page: Int): ByteArray? {
+        return try {
+            android.os.ParcelFileDescriptor.open(f, android.os.ParcelFileDescriptor.MODE_READ_ONLY).use { pfd ->
+                android.graphics.pdf.PdfRenderer(pfd).use { r ->
+                    if (page < 0 || page >= r.pageCount) return null
+                    val pg = r.openPage(page)
+                    val maxW = 260
+                    val w = maxW
+                    val h = (pg.height.toFloat() * (maxW.toFloat() / pg.width.toFloat())).toInt().coerceAtLeast(1)
+                    val bmp = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)
+                    bmp.eraseColor(android.graphics.Color.WHITE)
+                    pg.render(bmp, null, null, android.graphics.pdf.PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                    pg.close()
+                    val baos = java.io.ByteArrayOutputStream()
+                    bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, baos)
+                    bmp.recycle()
+                    baos.toByteArray()
+                }
+            }
+        } catch (e: Exception) {
+            null
         }
     }
 
@@ -12374,6 +12517,46 @@ class LocalHttpServer(
                     </div>
                 </div>
 
+                <!-- MENU PDF TOOLS (di bawah Game & Emulator, bukan bagian darinya) -->
+                <div class="sidebar-group">
+                    <div class="sidebar-group-header d-flex align-items-center justify-content-between text-uppercase fw-bold mb-1" onclick="toggleSidebarGroup('grp-pdf-tools')" title="PDF Tools">
+                        <span class="d-flex align-items-center gap-2">
+                            <i class="bi bi-file-earmark-pdf fs-5 sidebar-group-icon" style="color: #D32F2F;"></i>
+                            <span class="nav-text">PDF Tools</span>
+                        </span>
+                        <i class="bi bi-chevron-right nav-text group-chevron" id="chevron-grp-pdf-tools"></i>
+                    </div>
+                    <div class="sidebar-sub-items ps-2" id="grp-pdf-tools" style="display: none;">
+                        <div class="sidebar-popover-title d-none fw-bold text-uppercase px-2 py-1 mb-2 border-bottom border-secondary border-opacity-25 small" style="color: #D32F2F;">
+                            <i class="bi bi-file-earmark-pdf me-1"></i> PDF Tools
+                        </div>
+                        <div class="nav-link-item" onclick="switchTab('pdf_merge', this)" data-title="Gabungkan PDF">
+                            <i class="bi bi-union fs-5" style="color: #D32F2F;"></i>
+                            <span class="nav-text">Gabungkan PDF</span>
+                        </div>
+                        <div class="nav-link-item" onclick="switchTab('pdf_split', this)" data-title="Pisahkan PDF">
+                            <i class="bi bi-scissors fs-5" style="color: #D32F2F;"></i>
+                            <span class="nav-text">Pisahkan PDF</span>
+                        </div>
+                        <div class="nav-link-item" onclick="switchTab('pdf_reorder', this)" data-title="Atur Ulang Halaman">
+                            <i class="bi bi-arrow-left-right fs-5" style="color: #D32F2F;"></i>
+                            <span class="nav-text">Atur Ulang Halaman</span>
+                        </div>
+                        <div class="nav-link-item" onclick="switchTab('pdf_delete', this)" data-title="Hapus Halaman">
+                            <i class="bi bi-trash fs-5" style="color: #D32F2F;"></i>
+                            <span class="nav-text">Hapus Halaman</span>
+                        </div>
+                        <div class="nav-link-item" onclick="switchTab('pdf_extract', this)" data-title="Ekstrak Halaman">
+                            <i class="bi bi-download fs-5" style="color: #D32F2F;"></i>
+                            <span class="nav-text">Ekstrak Halaman</span>
+                        </div>
+                        <div class="nav-link-item" onclick="switchTab('pdf_rotate', this)" data-title="Putar Halaman">
+                            <i class="bi bi-arrow-clockwise fs-5" style="color: #D32F2F;"></i>
+                            <span class="nav-text">Putar Halaman</span>
+                        </div>
+                    </div>
+                </div>
+
                 <hr class="my-2 border-secondary opacity-25 sidebar-divider">
 
                 <!-- MENU PEOPLE -->
@@ -13984,6 +14167,12 @@ class LocalHttpServer(
                 else if (currentTab === 'cat_hasil') { if (window.loadCat) window.loadCat(2); }
                 else if (currentTab === 'cat_grafik_progres') { if (window.loadCat) window.loadCat(3); }
                 else if (currentTab === 'cat_tips') { if (window.loadCat) window.loadCat(4); }
+            else if (currentTab === 'pdf_merge') { if (window.loadPdf) window.loadPdf('merge'); }
+            else if (currentTab === 'pdf_split') { if (window.loadPdf) window.loadPdf('split'); }
+            else if (currentTab === 'pdf_reorder') { if (window.loadPdf) window.loadPdf('reorder'); }
+            else if (currentTab === 'pdf_delete') { if (window.loadPdf) window.loadPdf('delete'); }
+            else if (currentTab === 'pdf_extract') { if (window.loadPdf) window.loadPdf('extract'); }
+            else if (currentTab === 'pdf_rotate') { if (window.loadPdf) window.loadPdf('rotate'); }
             else if (currentTab === 'my_apps') loadMyApps();
             else if (currentTab === 'quran') loadQuran();
             else if (currentTab === 'pembukuan') loadPembukuan();
@@ -15281,6 +15470,7 @@ class LocalHttpServer(
                         ${CatWebScript.getScript(dol)}
                         ${StopwatchWebScript.getScript(dol)}
                         ${J2meWebScript.getScript(dol)}
+${PdfToolsWebScript.getScript(dol)}
 
         // ==========================================
         // --- 4. BLOCK PUZZLE CLASSIC (8x8) ---

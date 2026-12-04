@@ -15,6 +15,14 @@ class SinggharaApplication : ru.playsoftware.j2meloader.EmulatorApplication() {
         super.onCreate()
         com.example.firebase.AdminUidStore.init(this)
         installCrashLogger()
+        // Inisialisasi resource PDFBox (font bawaan) SEKALI di proses utama, dipakai
+        // PDF Tools (com.example.pdf.PdfToolsEngine). Dibungkus try/catch supaya kegagalan
+        // resource tidak menjatuhkan seluruh aplikasi saat start-up.
+        try {
+            com.tom_roush.pdfbox.android.PDFBoxResourceLoader.init(this)
+        } catch (e: Throwable) {
+            Log.e("SinggharaApplication", "PDFBoxResourceLoader init dilewati: ${e.message}")
+        }
         initFirebase()
         // WorkManager.getInstance() melempar IllegalStateException bila initializer-nya
         // absen/gagal; tanpa penjagaan ini setiap peluncuran aplikasi mati sebelum UI muncul.

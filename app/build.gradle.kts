@@ -98,6 +98,8 @@ dependencies {
     implementation("androidx.biometric:biometric:1.1.0")
     implementation("androidx.documentfile:documentfile:1.0.1")
     implementation("androidx.print:print:1.0.0")
+    // PDF Tools (gabungkan/pisah/atur ulang/hapus/ekstrak/putar) 100% offline.
+    implementation("com.tom-roush:pdfbox-android:2.8.7.0")
     implementation(libs.androidx.room.runtime)
     implementation(libs.androidx.room.ktx)
     ksp(libs.androidx.room.compiler)
