@@ -2163,7 +2163,96 @@ fun MainAppContent(viewModel: MainViewModel, desktopMode: Boolean = false) {
                         }
                     }
 
-                    // Group: PDF TOOLS (perangkat kelola berkas PDF, 100% offline).,                    DrawerMenuCard {,                        Row(,                            modifier = Modifier,                                .fillMaxWidth(),                                .clickable {,                                    val next = !isPdfToolsExpanded,                                    if (next) {,                                        isCompanyExpanded = false,                                        isManajemenExpanded = false,                                        isPeopleExpanded = false,                                        isMediaExpanded = false,                                        isMyAplikasiExpanded = false,                                        isKeuanganExpanded = false,                                        isKasirExpanded = false,                                        isKoneksiBerbagiExpanded = false,                                        isCatExpanded = false,                                        isGameEmulatorExpanded = false,                                    },                                    isPdfToolsExpanded = next,                                },                                .padding(horizontal = 14.dp, vertical = 6.dp),,                            horizontalArrangement = Arrangement.SpaceBetween,,                            verticalAlignment = Alignment.CenterVertically,                        ) {,                            Row(,                                verticalAlignment = Alignment.CenterVertically,,                                horizontalArrangement = Arrangement.spacedBy(8.dp),                            ) {,                                Icon(,                                    imageVector = if (isPdfToolsExpanded) Icons.Default.PictureAsPdf else Icons.Outlined.PictureAsPdf,,                                    contentDescription = "PDF Tools",,                                    tint = MaterialTheme.colorScheme.primary,,                                    modifier = Modifier.size(18.dp),                                ),                                Text(,                                    text = "PDF TOOLS",,                                    fontSize = 11.sp,,                                    fontWeight = FontWeight.Bold,,                                    color = MaterialTheme.colorScheme.onSurface,,                                    letterSpacing = 1.sp,                                ),                            },                            Icon(,                                imageVector = if (isPdfToolsExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,,                                contentDescription = if (isPdfToolsExpanded) "Sembunyikan" else "Tampilkan",,                                tint = MaterialTheme.colorScheme.primary,,                                modifier = Modifier.size(16.dp),                            ),                        },,                        AnimatedVisibility(,                            visible = isPdfToolsExpanded,,                            enter = expandVertically() + fadeIn(),,                            exit = shrinkVertically() + fadeOut(),                        ) {,                            Column(modifier = Modifier.fillMaxWidth()) {,                                listOf(,                                    Triple("pdf_merge", "Gabungkan PDF", Icons.Default.CallMerge),,                                    Triple("pdf_split", "Pisahkan PDF", Icons.Default.CallSplit),,                                    Triple("pdf_reorder", "Atur Ulang Halaman", Icons.Default.SwapVert),,                                    Triple("pdf_delete", "Hapus Halaman", Icons.Default.Delete),,                                    Triple("pdf_extract", "Ekstrak Halaman", Icons.Default.FileDownload),,                                    Triple("pdf_rotate", "Putar Halaman", Icons.Default.RotateRight),                                ).forEach { (route, title, iconVec) ->,                                    val isSelected = viewModel.currentRoute == route,                                    NavigationDrawerItem(,                                        icon = { Icon(imageVector = iconVec, contentDescription = title) },,                                        label = { Text(text = title, fontWeight = FontWeight.Medium, fontSize = 13.sp) },,                                        selected = isSelected,,                                        onClick = {,                                            viewModel.currentRoute = route,                                            scope.launch { drawerState.close() },                                        },,                                        shape = RoundedCornerShape(8.dp),,                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp),,                                        colors = NavigationDrawerItemDefaults.colors(,                                            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,,                                            selectedTextColor = MaterialTheme.colorScheme.onPrimaryContainer,,                                            selectedIconColor = MaterialTheme.colorScheme.primary,,                                            unselectedContainerColor = Color.Transparent,,                                            unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,,                                            unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),                                        ),                                    ),                                },                            },                        },                    },
+                    // Group: PDF TOOLS (perangkat kelola berkas PDF, 100% offline).
+                    DrawerMenuCard {
+                        // Header Clickable to Expand/Collapse (gaya sama seperti GAME & EMULATOR)
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    val next = !isPdfToolsExpanded
+                                    if (next) {
+                                        isCompanyExpanded = false
+                                        isManajemenExpanded = false
+                                        isPeopleExpanded = false
+                                        isMediaExpanded = false
+                                        isMyAplikasiExpanded = false
+                                        isKeuanganExpanded = false
+                                        isKasirExpanded = false
+                                        isKoneksiBerbagiExpanded = false
+                                        isCatExpanded = false
+                                        isGameEmulatorExpanded = false
+                                    }
+                                    isPdfToolsExpanded = next
+                                }
+                                .padding(horizontal = 14.dp, vertical = 6.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Icon(
+                                    imageVector = if (isPdfToolsExpanded) Icons.Default.PictureAsPdf else Icons.Outlined.PictureAsPdf,
+                                    contentDescription = "PDF Tools",
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Text(
+                                    text = "PDF TOOLS",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    letterSpacing = 1.sp
+                                )
+                            }
+                            Icon(
+                                imageVector = if (isPdfToolsExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                                contentDescription = if (isPdfToolsExpanded) "Sembunyikan" else "Tampilkan",
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
+
+                        AnimatedVisibility(
+                            visible = isPdfToolsExpanded,
+                            enter = expandVertically() + fadeIn(),
+                            exit = shrinkVertically() + fadeOut()
+                        ) {
+                            Column(modifier = Modifier.fillMaxWidth()) {
+                                listOf(
+                                    Triple("pdf_merge", "Gabungkan PDF", Icons.Default.CallMerge),
+                                    Triple("pdf_split", "Pisahkan PDF", Icons.Default.CallSplit),
+                                    Triple("pdf_reorder", "Atur Ulang Halaman", Icons.Default.SwapVert),
+                                    Triple("pdf_delete", "Hapus Halaman", Icons.Default.Delete),
+                                    Triple("pdf_extract", "Ekstrak Halaman", Icons.Default.FileDownload),
+                                    Triple("pdf_rotate", "Putar Halaman", Icons.Default.RotateRight)
+                                ).forEach { (route, title, iconVec) ->
+                                    val isSelected = viewModel.currentRoute == route
+                                    NavigationDrawerItem(
+                                        icon = { Icon(imageVector = iconVec, contentDescription = title) },
+                                        label = { Text(text = title, fontWeight = FontWeight.Medium, fontSize = 13.sp) },
+                                        selected = isSelected,
+                                        onClick = {
+                                            viewModel.currentRoute = route
+                                            scope.launch { drawerState.close() }
+                                        },
+                                        shape = RoundedCornerShape(8.dp),
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp),
+                                        colors = NavigationDrawerItemDefaults.colors(
+                                            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                            selectedTextColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                            selectedIconColor = MaterialTheme.colorScheme.primary,
+                                            unselectedContainerColor = Color.Transparent,
+                                            unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                                        )
+                                    )
+                                }
+                            }
+                        }
+                    }
                     // Group: PEOPLE (Boxed Group Card, desain kartu sama seperti LAPORAN KEUANGAN)
                     DrawerMenuCard {
                         // Header Clickable to Expand/Collapse
