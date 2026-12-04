@@ -3,6 +3,7 @@ package com.example.ui.screens
 import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
+import android.util.Log
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -42,6 +43,7 @@ import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
@@ -409,7 +411,7 @@ private fun SplitPanel(
     if (doc == null) { EmptyHint("Pilih satu berkas PDF untuk memulai."); return }
     Spacer(Modifier.height(12.dp))
     Row(verticalAlignment = Alignment.CenterVertically) {
-        CheckDot(checked = splitPerPage, onClick = { onSplitPerPageChange(!splitPerPage) })
+        Checkbox(checked = splitPerPage, onCheckedChange = { onSplitPerPageChange(it) })
         Spacer(Modifier.width(8.dp))
         Text("Pisah tiap halaman jadi file sendiri", fontSize = 14.sp)
     }
