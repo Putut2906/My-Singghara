@@ -1024,7 +1024,7 @@ private fun labelKind(it: AnnotItem): String = when (it.kind) {
 }
 
 @Composable
-private fun SmallBtn(text: String, onClick: () -> Unit, enabled: Boolean = true) {
+private fun SmallBtn(text: String, enabled: Boolean = true, onClick: () -> Unit) {
     OutlinedButton(
         onClick = onClick, enabled = enabled,
         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp)

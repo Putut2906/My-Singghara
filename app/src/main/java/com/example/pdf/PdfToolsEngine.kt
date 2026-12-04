@@ -364,7 +364,7 @@ object PdfToolsEngine {
                         m.rotate(Math.toRadians(a.rotate.toDouble()))
                         cs.setTextMatrix(m)
                     } else {
-                        cs.setTextMatrix(1.0, 0.0, 0.0, 1.0, x, y)
+                        cs.setTextMatrix(1.0, 0.0, 0.0, 1.0, x.toDouble(), y.toDouble())
                     }
                     cs.drawString(a.text)
                     cs.endText()
@@ -539,7 +539,7 @@ object PdfToolsEngine {
                     cs.beginText()
                     cs.setFont(font, fontSize)
                     cs.setNonStrokingColor(0, 0, 0)
-                    cs.setTextMatrix(1.0, 0.0, 0.0, 1.0, x, y)
+                    cs.setTextMatrix(1.0, 0.0, 0.0, 1.0, x.toDouble(), y.toDouble())
                     cs.drawString(label)
                     cs.endText()
                 } finally {
