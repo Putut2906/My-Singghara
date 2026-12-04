@@ -62,6 +62,9 @@ android {
         }
     }
     compileOptions {
+        // pdfbox-android (PDF Tools) memakai API Java 8 (java.time, java.util.stream)
+        // yang butuh core library desugaring pada minSdk 24.
+        isCoreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_21
         targetCompatibility = JavaVersion.VERSION_21
     }
@@ -100,6 +103,7 @@ dependencies {
     implementation("androidx.print:print:1.0.0")
     // PDF Tools (gabungkan/pisah/atur ulang/hapus/ekstrak/putar) 100% offline.
     implementation("com.tom-roush:pdfbox-android:2.8.7.0")
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
     implementation(libs.androidx.room.runtime)
     implementation(libs.androidx.room.ktx)
     ksp(libs.androidx.room.compiler)
