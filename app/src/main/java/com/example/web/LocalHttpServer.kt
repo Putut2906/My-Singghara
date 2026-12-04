@@ -2396,6 +2396,34 @@ class LocalHttpServer(
                                     else -> outIds.put(pdfRegister(com.example.pdf.PdfToolsEngine.pdfToDocx(context, src)))
                                 }
                             }
+                            "compress" -> {
+                                outIds.put(pdfRegister(com.example.pdf.PdfToolsEngine.compressPdf(context, src, o.optInt("quality", 60))))
+                            }
+                            "optimize" -> {
+                                outIds.put(pdfRegister(com.example.pdf.PdfToolsEngine.optimizeForWeb(context, src)))
+                            }
+                            "protect" -> {
+                                outIds.put(pdfRegister(com.example.pdf.PdfToolsEngine.protectPdf(context, src, o.optString("userPw"), o.optString("ownerPw"), o.optBoolean("allowPrint", true), o.optBoolean("allowCopy", false), o.optBoolean("allowModify", false))))
+                            }
+                            "unlock" -> {
+                                outIds.put(pdfRegister(com.example.pdf.PdfToolsEngine.unlockPdf(context, src, o.optString("password"))))
+                            }
+                            "ocr" -> {
+                                outIds.put(pdfRegister(com.example.pdf.PdfToolsEngine.ocrPdfBlocking(context, src, o.optInt("dpi", 200))))
+                            }
+                            "compare" -> {
+                                val bf = pdfStore[o.optString("bId")]
+                                if (bf == null || !bf.exists()) { sendJsonResponse(output, JSONObject().put("success", false).put("message", "PDF B tidak ada, unggah ulang").toString(), 400); return }
+                                val d = com.example.pdf.PdfToolsEngine.comparePdf(context, src, bf)
+                                val pagesArr = JSONArray()
+                                for (pg in d.pages) {
+                                    val linesArr = JSONArray()
+                                    for (ln in pg.lines) linesArr.put(JSONObject().put("type", ln.type).put("text", ln.text))
+                                    pagesArr.put(JSONObject().put("page", pg.page).put("changed", pg.changed).put("lines", linesArr))
+                                }
+                                sendJsonResponse(output, JSONObject().put("success", true).put("changedCount", d.changedCount).put("pagesA", d.pagesA).put("pagesB", d.pagesB).put("pages", pagesArr).toString())
+                                return
+                            }
                             else -> { sendJsonResponse(output, JSONObject().put("success", false).put("message", "Alat tidak dikenal").toString(), 400); return }
                         }
                         sendJsonResponse(output, JSONObject().put("success", true).put("outIds", outIds).toString())
@@ -12703,6 +12731,30 @@ class LocalHttpServer(
                             <i class="bi bi-file-earmark-plus fs-5" style="color: #D32F2F;"></i>
                             <span class="nav-text">Buat PDF</span>
                         </div>
+                        <div class="nav-link-item" onclick="switchTab('pdf_compress', this)" data-title="Kompres PDF">
+                            <i class="bi bi-file-zip fs-5" style="color: #2C5E6A;"></i>
+                            <span class="nav-text">Kompres PDF</span>
+                        </div>
+                        <div class="nav-link-item" onclick="switchTab('pdf_optimize', this)" data-title="Optimasi PDF untuk Web">
+                            <i class="bi bi-speedometer2 fs-5" style="color: #7B1FA2;"></i>
+                            <span class="nav-text">Optimasi Web</span>
+                        </div>
+                        <div class="nav-link-item" onclick="switchTab('pdf_protect', this)" data-title="Lindungi PDF">
+                            <i class="bi bi-shield-lock fs-5" style="color: #C62828;"></i>
+                            <span class="nav-text">Lindungi PDF</span>
+                        </div>
+                        <div class="nav-link-item" onclick="switchTab('pdf_unlock', this)" data-title="Buka Kunci PDF">
+                            <i class="bi bi-unlock fs-5" style="color: #2E7D32;"></i>
+                            <span class="nav-text">Buka Kunci PDF</span>
+                        </div>
+                        <div class="nav-link-item" onclick="switchTab('pdf_ocr', this)" data-title="PDF OCR">
+                            <i class="bi bi-upc-scan fs-5" style="color: #1565C0;"></i>
+                            <span class="nav-text">PDF OCR</span>
+                        </div>
+                        <div class="nav-link-item" onclick="switchTab('pdf_compare', this)" data-title="Bandingkan File PDF">
+                            <i class="bi bi-arrow-left-right fs-5" style="color: #EF6C00;"></i>
+                            <span class="nav-text">Bandingkan PDF</span>
+                        </div>
                     </div>
                 </div>
 
@@ -14334,6 +14386,12 @@ class LocalHttpServer(
                 else if (currentTab === 'pdf_office') { if (window.loadPdf) window.loadPdf('office'); }
                 else if (currentTab === 'pdf_web2pdf') { if (window.loadPdf) window.loadPdf('web2pdf'); }
                 else if (currentTab === 'pdf_create') { if (window.loadPdf) window.loadPdf('create'); }
+            else if (currentTab === 'pdf_compress') { if (window.loadPdf) window.loadPdf('compress'); }
+            else if (currentTab === 'pdf_optimize') { if (window.loadPdf) window.loadPdf('optimize'); }
+            else if (currentTab === 'pdf_protect') { if (window.loadPdf) window.loadPdf('protect'); }
+            else if (currentTab === 'pdf_unlock') { if (window.loadPdf) window.loadPdf('unlock'); }
+            else if (currentTab === 'pdf_ocr') { if (window.loadPdf) window.loadPdf('ocr'); }
+            else if (currentTab === 'pdf_compare') { if (window.loadPdf) window.loadPdf('compare'); }
             else if (currentTab === 'my_apps') loadMyApps();
             else if (currentTab === 'quran') loadQuran();
             else if (currentTab === 'pembukuan') loadPembukuan();

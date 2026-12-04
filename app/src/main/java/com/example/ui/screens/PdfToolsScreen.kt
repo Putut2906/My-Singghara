@@ -55,6 +55,13 @@ import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.SyncAlt
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.NoteAdd
+import androidx.compose.material.icons.filled.Compress
+import androidx.compose.material.icons.filled.Speed
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.LockOpen
+import androidx.compose.material.icons.filled.DocumentScanner
+import androidx.compose.material.icons.filled.CompareArrows
+import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -300,6 +307,37 @@ fun PdfToolsScreen(tool: String) {
         }
     }
 
+    // State untuk Bandingkan (dua berkas) + hasil diff.
+    var cmpA by remember(tool) { mutableStateOf<Pair<File, String>?>(null) }
+    var cmpB by remember(tool) { mutableStateOf<Pair<File, String>?>(null) }
+    var resultDiff by remember { mutableStateOf<PdfDiff?>(null) }
+    val pickCmpA = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) { busy = true; statusMsg = "Memuat PDF A…"; scope.launch {
+            val f = runCatching { withContext(Dispatchers.IO) { PdfToolsEngine.importUriToCache(context, uri) } }.getOrNull()
+            busy = false
+            if (f != null) { cmpA = f to PdfToolsEngine.displayName(context, uri); statusMsg = "PDF A dimuat." } else statusMsg = "Gagal membuka PDF A."
+        } }
+    }
+    val pickCmpB = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) { busy = true; statusMsg = "Memuat PDF B…"; scope.launch {
+            val f = runCatching { withContext(Dispatchers.IO) { PdfToolsEngine.importUriToCache(context, uri) } }.getOrNull()
+            busy = false
+            if (f != null) { cmpB = f to PdfToolsEngine.displayName(context, uri); statusMsg = "PDF B dimuat." } else statusMsg = "Gagal membuka PDF B."
+        } }
+    }
+    val runCompare: () -> Unit = {
+        val a = cmpA; val b = cmpB
+        if (a == null || b == null) { statusMsg = "Pilih kedua PDF."; } else {
+            busy = true; statusMsg = "Membandingkan…"
+            scope.launch {
+                val d = runCatching { withContext(Dispatchers.IO) { PdfToolsEngine.comparePdf(context, a.first, b.first) } }.getOrNull()
+                busy = false
+                if (d == null) statusMsg = "Gagal membandingkan."
+                else { resultDiff = d; statusMsg = "${d.changedCount} dari ${d.pages.size} halaman berbeda." }
+            }
+        }
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -501,6 +539,37 @@ fun PdfToolsScreen(tool: String) {
                 busy = busy,
                 runTask = runTask
             )
+            "pdf_compress" -> CompressPanel(
+                doc = doc, busy = busy,
+                onPick = { pickSingle.launch(arrayOf("application/pdf")) },
+                runTask = runTask
+            )
+            "pdf_optimize" -> OptimizeWebPanel(
+                doc = doc, busy = busy,
+                onPick = { pickSingle.launch(arrayOf("application/pdf")) },
+                runTask = runTask
+            )
+            "pdf_protect" -> ProtectPanel(
+                doc = doc, busy = busy,
+                onPick = { pickSingle.launch(arrayOf("application/pdf")) },
+                runTask = runTask
+            )
+            "pdf_unlock" -> UnlockPanel(
+                doc = doc, busy = busy,
+                onPick = { pickSingle.launch(arrayOf("application/pdf", "*/*")) },
+                runTask = runTask
+            )
+            "pdf_ocr" -> OcrPanel(
+                doc = doc, busy = busy,
+                onPick = { pickSingle.launch(arrayOf("application/pdf")) },
+                runTask = runTask
+            )
+            "pdf_compare" -> ComparePanel(
+                a = cmpA, b = cmpB, busy = busy,
+                onPickA = { pickCmpA.launch(arrayOf("application/pdf")) },
+                onPickB = { pickCmpB.launch(arrayOf("application/pdf")) },
+                onCompare = runCompare
+            )
         }
 
         // Status / busy.
@@ -524,6 +593,48 @@ fun PdfToolsScreen(tool: String) {
                 onShare = { shareFile(context, rf) },
                 onDismiss = { resultFile = null }
             )
+        }
+
+        // Hasil bandingkan (diff teks per halaman).
+        resultDiff?.let { d ->
+            Spacer(Modifier.height(16.dp))
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Hasil perbandingan", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                Text("${d.changedCount} halaman berbeda", fontSize = 12.sp, color = MaterialTheme.colorScheme.error)
+                Spacer(Modifier.weight(1f))
+                TextButton(onClick = { resultDiff = null }) { Text("Tutup") }
+            }
+            Spacer(Modifier.height(4.dp))
+            Text("A: ${cmpA?.second ?: "?"}   •   B: ${cmpB?.second ?: "?"}", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.height(8.dp))
+            d.pages.forEach { pg ->
+                Card(
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                    colors = CardDefaults.cardColors(
+                        containerColor = if (pg.changed) MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.35f)
+                        else MaterialTheme.colorScheme.surfaceVariant
+                    )
+                ) {
+                    Column(Modifier.padding(10.dp)) {
+                        Text("Halaman ${pg.page + 1}", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        if (pg.lines.isEmpty()) {
+                            Text("(kosong)", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        } else pg.lines.forEach { ln ->
+                            val (label, colr) = when (ln.type) {
+                                1 -> "− " to MaterialTheme.colorScheme.error
+                                2 -> "+ " to MaterialTheme.colorScheme.primary
+                                else -> "  " to MaterialTheme.colorScheme.onSurface
+                            }
+                            Text(label + ln.text, fontSize = 12.sp, color = colr,
+                                modifier = Modifier.fillMaxWidth().background(
+                                    if (ln.type == 1) MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.3f)
+                                    else if (ln.type == 2) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f)
+                                    else androidx.compose.ui.graphics.Color.Transparent
+                                ))
+                        }
+                    }
+                }
+            }
         }
 
         // Hasil banyak (Pisahkan).
@@ -1021,6 +1132,11 @@ private fun suggestName(tool: String, file: File): String {
         "pdf_delete" -> "dihapus.pdf"
         "pdf_extract" -> "ekstrak.pdf"
         "pdf_rotate" -> "diputar.pdf"
+        "pdf_compress" -> "dipadatkan.pdf"
+        "pdf_optimize" -> "dioptimasi.pdf"
+        "pdf_protect" -> "terkunci.pdf"
+        "pdf_unlock" -> "terbuka.pdf"
+        "pdf_ocr" -> "beriteks.pdf"
         else -> file.name
     }
     return base
@@ -1045,6 +1161,12 @@ private fun pdfToolTitle(tool: String): String = when (tool) {
     "pdf_office" -> "Konverter PDF"
     "pdf_web2pdf" -> "Halaman Web ke PDF"
     "pdf_create" -> "Buat PDF"
+    "pdf_compress" -> "Kompres PDF"
+    "pdf_optimize" -> "Optimasi PDF untuk Web"
+    "pdf_protect" -> "Lindungi PDF"
+    "pdf_unlock" -> "Buka Kunci PDF"
+    "pdf_ocr" -> "PDF OCR"
+    "pdf_compare" -> "Bandingkan File PDF"
     else -> "PDF Tools"
 }
 
@@ -1067,6 +1189,12 @@ private fun pdfToolDesc(tool: String): String = when (tool) {
     "pdf_office" -> "Konversi Word/Excel/PowerPoint bolak-balik dengan PDF."
     "pdf_web2pdf" -> "Simpan tampilan halaman web (URL) menjadi PDF (butuh internet)."
     "pdf_create" -> "Buat dokumen PDF baru dari teks/templat sederhana."
+    "pdf_compress" -> "Perkecil ukuran berkas PDF agar ringan dikirim, jaga kualitas visual."
+    "pdf_optimize" -> "Optimalkan struktur & gambar agar lebih ringan dimuat di peramban."
+    "pdf_protect" -> "Kunci PDF dengan kata sandi dan batasi cetak/salin/ubah."
+    "pdf_unlock" -> "Hapus kata sandi & batasan dari PDF (harus tahu sandi aslinya)."
+    "pdf_ocr" -> "Kenali huruf hasil scan/foto agar teks bisa diseleksi, disalin, dicari."
+    "pdf_compare" -> "Deteksi & sorot perbedaan teks antar dua versi PDF."
     else -> "Kelola berkas PDF sepenuhnya offline."
 }
 
@@ -1089,6 +1217,12 @@ private fun pdfToolIcon(tool: String): ImageVector = when (tool) {
     "pdf_office" -> Icons.Default.SyncAlt
     "pdf_web2pdf" -> Icons.Default.Language
     "pdf_create" -> Icons.Default.NoteAdd
+    "pdf_compress" -> Icons.Default.Compress
+    "pdf_optimize" -> Icons.Default.Speed
+    "pdf_protect" -> Icons.Default.Lock
+    "pdf_unlock" -> Icons.Default.LockOpen
+    "pdf_ocr" -> Icons.Default.DocumentScanner
+    "pdf_compare" -> Icons.Default.CompareArrows
     else -> Icons.Default.PictureAsPdf
 }
 
@@ -1729,5 +1863,139 @@ private fun CreatePdfPanel(
     Button(onClick = { runTask("Membuat PDF…") { PdfToolsEngine.createPdf(context, title, body, template) } },
         enabled = !busy && (title.isNotBlank() || body.isNotBlank()), modifier = Modifier.fillMaxWidth()) {
         Icon(Icons.Default.NoteAdd, null, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text("Buat PDF")
+    }
+}
+
+// ---------------------------------------------------------------------------
+// BATCH KONVERSI-2: Kompres, Optimasi-web, Lindungi, Buka kunci, OCR, Bandingkan
+// ---------------------------------------------------------------------------
+
+@Composable
+private fun CompressPanel(
+    doc: PdfDocState?, busy: Boolean, onPick: () -> Unit,
+    runTask: (String, suspend () -> File) -> Unit
+) {
+    val context = LocalContext.current
+    PickRow("Pilih PDF yang mau dikompres", doc?.name, busy, onPick)
+    if (doc == null) { EmptyHint("Pilih satu berkas PDF untuk memulai."); return }
+    var quality by remember { mutableStateOf(60f) }
+    val kb = doc.file.length() / 1024
+    Spacer(Modifier.height(8.dp))
+    Text(if (kb > 1024) "Ukuran awal: ${"%.1f".format(kb / 1024.0)} MB" else "Ukuran awal: $kb KB", fontSize = 13.sp, fontWeight = FontWeight.Medium)
+    Spacer(Modifier.height(6.dp))
+    Text("Kualitas gambar: ${quality.toInt()}%", fontSize = 12.sp)
+    Slider(value = quality, onValueChange = { quality = it }, valueRange = 30f..90f)
+    Text("Semakin rendah kualitas, semakin kecil ukuran. Teks tetap tajam — hanya gambar yang dipadatkan.", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Spacer(Modifier.height(12.dp))
+    Button(onClick = { runTask("Mengompres…") { PdfToolsEngine.compressPdf(context, doc.file, quality.toInt()) } },
+        enabled = !busy, modifier = Modifier.fillMaxWidth()) {
+        Icon(Icons.Default.Compress, null, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text("Kompres PDF")
+    }
+}
+
+@Composable
+private fun OptimizeWebPanel(
+    doc: PdfDocState?, busy: Boolean, onPick: () -> Unit,
+    runTask: (String, suspend () -> File) -> Unit
+) {
+    val context = LocalContext.current
+    PickRow("Pilih PDF untuk dioptimasi", doc?.name, busy, onPick)
+    if (doc == null) { EmptyHint("Pilih satu berkas PDF untuk memulai."); return }
+    Spacer(Modifier.height(8.dp))
+    Text("Menyusun ulang berkas & memadatkan gambar agar lebih ringan dimuat lewat peramban.", fontSize = 12.sp)
+    Spacer(Modifier.height(4.dp))
+    Text("Catatan: engine offline tidak membuat berkas \"linearized\" (Fast Web View) sungguhan — ini optimasi ukuran & struktur.", fontSize = 11.sp, color = MaterialTheme.colorScheme.error)
+    Spacer(Modifier.height(12.dp))
+    Button(onClick = { runTask("Mengoptimasi…") { PdfToolsEngine.optimizeForWeb(context, doc.file) } },
+        enabled = !busy, modifier = Modifier.fillMaxWidth()) {
+        Icon(Icons.Default.Speed, null, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text("Optimasi untuk Web")
+    }
+}
+
+@Composable
+private fun ProtectPanel(
+    doc: PdfDocState?, busy: Boolean, onPick: () -> Unit,
+    runTask: (String, suspend () -> File) -> Unit
+) {
+    val context = LocalContext.current
+    PickRow("Pilih PDF yang mau dikunci", doc?.name, busy, onPick)
+    if (doc == null) { EmptyHint("Pilih satu berkas PDF untuk memulai."); return }
+    var userPw by remember { mutableStateOf("") }
+    var ownerPw by remember { mutableStateOf("") }
+    var allowPrint by remember { mutableStateOf(true) }
+    var allowCopy by remember { mutableStateOf(false) }
+    var allowModify by remember { mutableStateOf(false) }
+    Spacer(Modifier.height(8.dp))
+    OutlinedTextField(value = userPw, onValueChange = { userPw = it }, label = { Text("Kata sandi pembuka") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password), modifier = Modifier.fillMaxWidth())
+    Spacer(Modifier.height(6.dp))
+    OutlinedTextField(value = ownerPw, onValueChange = { ownerPw = it }, label = { Text("Kata sandi pemilik (opsional)") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password), modifier = Modifier.fillMaxWidth())
+    Spacer(Modifier.height(10.dp))
+    Text("Izinkan:", fontSize = 13.sp, fontWeight = FontWeight.Medium)
+    Row(verticalAlignment = Alignment.CenterVertically) { Switch(checked = allowPrint, onCheckedChange = { allowPrint = it }); Spacer(Modifier.width(8.dp)); Text("Mencetak") }
+    Row(verticalAlignment = Alignment.CenterVertically) { Switch(checked = allowCopy, onCheckedChange = { allowCopy = it }); Spacer(Modifier.width(8.dp)); Text("Menyalin teks") }
+    Row(verticalAlignment = Alignment.CenterVertically) { Switch(checked = allowModify, onCheckedChange = { allowModify = it }); Spacer(Modifier.width(8.dp)); Text("Mengubah / anotasi") }
+    Spacer(Modifier.height(6.dp))
+    Text("Enkripsi 128-bit. Pembuka wajib untuk membaca; batasan di atas mengatur apa yang boleh dilakukan setelah terbuka.", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Spacer(Modifier.height(12.dp))
+    Button(onClick = {
+        runTask("Mengunci PDF…") { PdfToolsEngine.protectPdf(context, doc.file, userPw, ownerPw, allowPrint, allowCopy, allowModify) }
+    }, enabled = !busy && (userPw.isNotEmpty() || ownerPw.isNotEmpty()), modifier = Modifier.fillMaxWidth()) {
+        Icon(Icons.Default.Lock, null, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text("Lindungi PDF")
+    }
+}
+
+@Composable
+private fun UnlockPanel(
+    doc: PdfDocState?, busy: Boolean, onPick: () -> Unit,
+    runTask: (String, suspend () -> File) -> Unit
+) {
+    val context = LocalContext.current
+    PickRow("Pilih PDF terkunci", doc?.name, busy, onPick)
+    if (doc == null) { EmptyHint("Pilih satu berkas PDF untuk memulai."); return }
+    var pw by remember { mutableStateOf("") }
+    Spacer(Modifier.height(8.dp))
+    OutlinedTextField(value = pw, onValueChange = { pw = it }, label = { Text("Kata sandi") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password), modifier = Modifier.fillMaxWidth())
+    Spacer(Modifier.height(6.dp))
+    Text("Menghapus kata sandi & batasan. Jika PDF hanya dibatasi hak aksesnya (tanpa sandi buka), coba kosongkan lalu jalankan.", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Spacer(Modifier.height(12.dp))
+    Button(onClick = { runTask("Membuka kunci…") { PdfToolsEngine.unlockPdf(context, doc.file, pw) } },
+        enabled = !busy, modifier = Modifier.fillMaxWidth()) {
+        Icon(Icons.Default.LockOpen, null, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text("Buka Kunci PDF")
+    }
+}
+
+@Composable
+private fun OcrPanel(
+    doc: PdfDocState?, busy: Boolean, onPick: () -> Unit,
+    runTask: (String, suspend () -> File) -> Unit
+) {
+    val context = LocalContext.current
+    PickRow("Pilih PDF hasil scan/foto", doc?.name, busy, onPick)
+    if (doc == null) { EmptyHint("Pilih satu berkas PDF untuk memulai."); return }
+    var dpi by remember { mutableStateOf("200") }
+    Spacer(Modifier.height(8.dp))
+    Text("Resolusi baca (DPI):", fontSize = 13.sp)
+    SegRow(listOf("150", "200", "300"), dpi) { dpi = it }
+    Spacer(Modifier.height(6.dp))
+    Text("Pengenalan teks berjalan on-device (offline). Teks hasil baca ditambahkan sebagai lapisan tak terlihat supaya bisa diseleksi, disalin, dan dicari.", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Spacer(Modifier.height(12.dp))
+    Button(onClick = { runTask("Membaca teks ${doc.pageCount} halaman…") { PdfToolsEngine.ocrPdf(context, doc.file, dpi.toInt()) } },
+        enabled = !busy, modifier = Modifier.fillMaxWidth()) {
+        Icon(Icons.Default.DocumentScanner, null, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text("Jalankan OCR")
+    }
+}
+
+@Composable
+private fun ComparePanel(
+    a: Pair<File, String>?, b: Pair<File, String>?, busy: Boolean,
+    onPickA: () -> Unit, onPickB: () -> Unit, onCompare: () -> Unit
+) {
+    PickRow("1. PDF versi awal (A)", a?.second, busy, onPickA)
+    Spacer(Modifier.height(8.dp))
+    PickRow("2. PDF versi banding (B)", b?.second, busy, onPickB)
+    if (a == null || b == null) { EmptyHint("Pilih kedua PDF. Perbandingan berbasis teks per halaman."); return }
+    Spacer(Modifier.height(12.dp))
+    Button(onClick = onCompare, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
+        Icon(Icons.Default.CompareArrows, null, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text("Bandingkan")
     }
 }

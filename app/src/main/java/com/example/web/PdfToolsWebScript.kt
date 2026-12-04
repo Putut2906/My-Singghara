@@ -54,10 +54,16 @@ object PdfToolsWebScript {
             extractimg:{ title: 'Ekstrak Gambar PDF', icon: 'bi-file-earmark-image', desc: 'Ambil semua gambar tertanam dalam PDF (dikemas ZIP).' },
             office:  { title: 'Konverter PDF',      icon: 'bi-arrow-repeat',     desc: 'Word/Excel/PowerPoint bolak-balik dengan PDF (berbasis isi OOXML).' },
             web2pdf: { title: 'Halaman Web ke PDF', icon: 'bi-globe2',           desc: 'Simpan tampilan URL jadi PDF. Butuh internet di perangkat.' },
-            create:  { title: 'Buat PDF',           icon: 'bi-file-earmark-plus',desc: 'Buat PDF baru dari teks/templat sederhana.' }
+            create:  { title: 'Buat PDF',           icon: 'bi-file-earmark-plus',desc: 'Buat PDF baru dari teks/templat sederhana.' },
+            compress:{ title: 'Kompres PDF',        icon: 'bi-file-zip',         desc: 'Perkecil ukuran berkas PDF, jaga kualitas visual (gambar dipadatkan).' },
+            optimize:{ title: 'Optimasi PDF untuk Web', icon: 'bi-speedometer2', desc: 'Susun ulang &amp; padatkan agar lebih ringan dimuat browser (bukan linearisasi Fast Web View).' },
+            protect: { title: 'Lindungi PDF',       icon: 'bi-shield-lock',      desc: 'Kunci dengan kata sandi &amp; batasi cetak/salin/ubah (128-bit).' },
+            unlock:  { title: 'Buka Kunci PDF',     icon: 'bi-unlock',           desc: 'Hapus kata sandi &amp; batasan (harus tahu sandi aslinya).' },
+            ocr:     { title: 'PDF OCR',            icon: 'bi-upc-scan',         desc: 'Kenali huruf hasil scan/foto (on-device) agar teks bisa diseleksi/disalin/dicari.' },
+            compare: { title: 'Bandingkan File PDF', icon: 'bi-arrow-left-right', desc: 'Deteksi &amp; sorot perbedaan teks antar dua versi PDF.' }
         };
 
-        const PDF_NEW = { edit: 1, sign: 1, watermark: 1, pagenum: 1, redact: 1, overlay: 1, img2pdf: 1, pdf2img: 1, extractimg: 1, office: 1, web2pdf: 1, create: 1 };
+        const PDF_NEW = { edit: 1, sign: 1, watermark: 1, pagenum: 1, redact: 1, overlay: 1, img2pdf: 1, pdf2img: 1, extractimg: 1, office: 1, web2pdf: 1, create: 1, compress: 1, optimize: 1, protect: 1, unlock: 1, ocr: 1, compare: 1 };
 
         function pdfStateReset(newSub) {
             const s = window.pdf;
@@ -68,6 +74,8 @@ object PdfToolsWebScript {
             s.signStrokes = []; s.signImg = '';
             s.wmImg = '';
             s.imgs = []; s.officeId = ''; s.officeName = ''; s.officeExt = ''; s.url = ''; s.cTitle = ''; s.cBody = '';
+            s.compQuality = 60; s.pUserPw = ''; s.pOwnerPw = ''; s.pPrint = true; s.pCopy = false; s.pModify = false;
+            s.uPw = ''; s.ocrDpi = 200; s.cmpB = null; s.diff = null;
         }
 
         window.loadPdf = function (sub) {
@@ -363,6 +371,14 @@ object PdfToolsWebScript {
             s.busy = false; input.value = ''; pdfRender();
         };
 
+        window.pdfChooseCompareB = async function (input) {
+            const f = input.files[0]; if (!f) return;
+            const s = window.pdf; s.busy = true; s.status = 'Mengunggah PDF B...'; pdfRender();
+            try { s.cmpB = await pdfOpenFile(f); s.status = 'PDF B dimuat: ' + s.cmpB.name; }
+            catch (e) { s.status = 'Gagal: ' + e.message; }
+            s.busy = false; input.value = ''; pdfRender();
+        };
+
         function pdfAnnotToPayload(a) {
             return { kind: a.kind, page: a.page, x: a.fx, y: a.fy, w: a.fw, h: a.fh, text: a.text || '',
                 fontSize: a.fontSize || 14, bold: !!a.bold, italic: false, rotate: 0,
@@ -436,9 +452,23 @@ object PdfToolsWebScript {
                     payload = { tool: 'pdf2img', id: id, format: s.convFormat, dpi: s.convDpi };
                 } else if (s.sub === 'extractimg') {
                     payload = { tool: 'extractimg', id: id };
+                } else if (s.sub === 'compress') {
+                    payload = { tool: 'compress', id: id, quality: Math.round(s.compQuality) };
+                } else if (s.sub === 'optimize') {
+                    payload = { tool: 'optimize', id: id };
+                } else if (s.sub === 'protect') {
+                    if (!String(s.pUserPw) && !String(s.pOwnerPw)) { s.status = 'Isi kata sandi pembuka dulu.'; pdfRender(); return; }
+                    payload = { tool: 'protect', id: id, userPw: s.pUserPw, ownerPw: s.pOwnerPw, allowPrint: !!s.pPrint, allowCopy: !!s.pCopy, allowModify: !!s.pModify };
+                } else if (s.sub === 'unlock') {
+                    payload = { tool: 'unlock', id: id, password: s.uPw };
+                } else if (s.sub === 'ocr') {
+                    payload = { tool: 'ocr', id: id, dpi: s.ocrDpi };
+                } else if (s.sub === 'compare') {
+                    if (!s.cmpB) { s.status = 'Pilih PDF B juga.'; pdfRender(); return; }
+                    payload = { tool: 'compare', id: id, bId: s.cmpB.id };
                 }
             }
-            s.busy = true; s.status = 'Memproses di perangkat...'; s.results = [];
+            s.busy = true; s.status = 'Memproses di perangkat...'; s.results = []; if (s.sub !== 'compare') s.diff = null;
             pdfRender();
             try {
                 const res = await fetch('/api/pdf/op', {
@@ -447,7 +477,10 @@ object PdfToolsWebScript {
                     body: JSON.stringify(payload)
                 });
                 const data = await res.json();
-                if (data && data.success) {
+                if (data && data.pages) {
+                    s.diff = data;
+                    s.status = (data.changedCount || 0) + ' dari ' + (data.pages.length) + ' halaman berbeda.';
+                } else if (data && data.success) {
                     s.results = data.outIds || [];
                     s.status = 'Selesai. ' + s.results.length + ' berkas siap diunduh.';
                 } else {
@@ -698,6 +731,35 @@ object PdfToolsWebScript {
                     html += pdfSegRow(['Kosong', 'Kerangka', 'Surat'], (String(s.cTpl).charAt(0).toUpperCase() + String(s.cTpl).slice(1)), 'cTpl', { 'Kosong': 'kosong', 'Kerangka': 'outline', 'Surat': 'surat' });
                     html += '<textarea class="pdf-input" rows="8" placeholder="Isi dokumen..." oninput="pdfSet(\'cBody\',this.value)" style="margin-top:6px;">' + escapeHtml(s.cBody) + '</textarea>';
                     html += '<div class="pdf-desc" style="margin-top:4px;">Pada templat Kerangka, baris diawali # menjadi judul.</div>';
+                } else if (doc && s.sub === 'compress') {
+                    html += '<div class="pdf-section">' + escapeHtml(doc.name) + '</div>';
+                    html += '<div class="pdf-desc">Kualitas gambar: ' + Math.round(s.compQuality) + '% (lebih rendah = lebih kecil)</div>';
+                    html += '<input type="range" min="30" max="90" value="' + s.compQuality + '" oninput="pdfSetNum(\'compQuality\',this.value)" style="width:100%;">';
+                    html += '<div class="pdf-desc" style="margin-top:6px;">Teks tetap tajam; hanya gambar yang dipadatkan.</div>';
+                } else if (doc && s.sub === 'optimize') {
+                    html += '<div class="pdf-section">' + escapeHtml(doc.name) + '</div>';
+                    html += '<div class="pdf-desc">Menyusun ulang &amp; memadatkan berkas agar lebih ringan dimuat browser.</div>';
+                    html += '<div class="pdf-desc" style="color:#c62828;margin-top:6px;">Catatan: engine offline tidak membuat berkas linearized (Fast Web View) sungguhan.</div>';
+                } else if (doc && s.sub === 'protect') {
+                    html += '<div class="pdf-section">' + escapeHtml(doc.name) + '</div>';
+                    html += '<input class="pdf-input" type="password" placeholder="Kata sandi pembuka" value="' + escapeHtml(s.pUserPw) + '" oninput="pdfSet(\'pUserPw\',this.value)" style="margin-bottom:6px;">';
+                    html += '<input class="pdf-input" type="password" placeholder="Kata sandi pemilik (opsional)" value="' + escapeHtml(s.pOwnerPw) + '" oninput="pdfSet(\'pOwnerPw\',this.value)" style="margin-bottom:8px;">';
+                    html += '<label style="display:flex;align-items:center;gap:8px;font-size:14px;"><input type="checkbox" ' + (s.pPrint ? 'checked' : '') + ' onchange="pdfSetBool(\'pPrint\',this.checked)"> Izinkan mencetak</label>';
+                    html += '<label style="display:flex;align-items:center;gap:8px;font-size:14px;"><input type="checkbox" ' + (s.pCopy ? 'checked' : '') + ' onchange="pdfSetBool(\'pCopy\',this.checked)"> Izinkan menyalin teks</label>';
+                    html += '<label style="display:flex;align-items:center;gap:8px;font-size:14px;"><input type="checkbox" ' + (s.pModify ? 'checked' : '') + ' onchange="pdfSetBool(\'pModify\',this.checked)"> Izinkan mengubah/anotasi</label>';
+                } else if (doc && s.sub === 'unlock') {
+                    html += '<div class="pdf-section">' + escapeHtml(doc.name) + '</div>';
+                    html += '<input class="pdf-input" type="password" placeholder="Kata sandi" value="' + escapeHtml(s.uPw) + '" oninput="pdfSet(\'uPw\',this.value)">';
+                    html += '<div class="pdf-desc" style="margin-top:6px;">Jika hanya dibatasi hak akses (tanpa sandi buka), coba kosongkan lalu jalankan.</div>';
+                } else if (doc && s.sub === 'ocr') {
+                    html += '<div class="pdf-section">' + escapeHtml(doc.name) + ' - ' + doc.pageCount + ' halaman</div>';
+                    html += pdfSegRow(['150', '200', '300'], String(s.ocrDpi), 'ocrDpi', null, true);
+                    html += '<div class="pdf-desc" style="margin-top:6px;">Pengenalan teks on-device. Teks hasil baca jadi lapisan tak terlihat agar bisa disalin/dicari.</div>';
+                } else if (s.sub === 'compare') {
+                    html += '<div class="pdf-section">PDF A: ' + (doc ? escapeHtml(doc.name) : '(pilih lewat tombol di atas)') + '</div>';
+                    html += '<div><button class="pdf-btn pdf-btn-ghost" onclick="document.getElementById(\'pdfCmpB\').click()" ' + (s.busy ? 'disabled' : '') + '><i class="bi bi-folder2-open"></i><span>' + (s.cmpB ? escapeHtml(s.cmpB.name) : 'Pilih PDF B') + '</span></button>';
+                    html += '<input type="file" id="pdfCmpB" accept=".pdf,application/pdf" style="display:none;" onchange="pdfChooseCompareB(this)"></div>';
+                    if (!doc) html += '<div class="pdf-desc" style="margin-top:6px;">Pilih PDF A lewat tombol "Pilih PDF" di atas, lalu PDF B di sini.</div>';
                 }
             }
 
@@ -721,8 +783,16 @@ object PdfToolsWebScript {
             else if (s.sub === 'office') runLabel = (s.officeDir === 'o2p') ? 'Buat PDF' : 'Konversi';
             else if (s.sub === 'web2pdf') runLabel = 'Simpan PDF';
             else if (s.sub === 'create') runLabel = 'Buat PDF';
+            else if (s.sub === 'compress') runLabel = 'Kompres PDF';
+            else if (s.sub === 'optimize') runLabel = 'Optimasi untuk Web';
+            else if (s.sub === 'protect') runLabel = 'Lindungi PDF';
+            else if (s.sub === 'unlock') runLabel = 'Buka Kunci PDF';
+            else if (s.sub === 'ocr') runLabel = 'Jalankan OCR';
+            else if (s.sub === 'compare') runLabel = 'Bandingkan';
             let canRun = (s.sub === 'merge') ? (s.docs.length >= 2) : !!doc;
             if (s.sub === 'overlay') canRun = !!doc && !!s.ovlDoc;
+            else if (s.sub === 'protect') canRun = !!doc && (!!String(s.pUserPw) || !!String(s.pOwnerPw));
+            else if (s.sub === 'compare') canRun = !!doc && !!s.cmpB;
             else if (s.sub === 'img2pdf') canRun = s.imgs.length > 0;
             else if (s.sub === 'web2pdf') canRun = !!String(s.url).trim();
             else if (s.sub === 'create') canRun = !!String(s.cTitle).trim() || !!String(s.cBody).trim();
@@ -745,6 +815,24 @@ object PdfToolsWebScript {
                     html += '<div class="pdf-result"><i class="bi bi-file-earmark-pdf" style="color:' + PDF_ACCENT + ';"></i>'
                         + '<span class="pdf-file-name">' + escapeHtml(nm) + '</span>'
                         + '<button class="pdf-btn pdf-btn-primary" style="padding:6px 12px;" onclick="pdfDownload(\'' + oid + '\',\'' + nm + '\')"><i class="bi bi-download"></i><span>Unduh</span></button></div>';
+                });
+            }
+
+            // Hasil bandingkan (diff teks per halaman)
+            if (s.sub === 'compare' && s.diff && s.diff.pages) {
+                html += '<div class="pdf-section">Hasil perbandingan &mdash; ' + (s.diff.changedCount || 0) + ' halaman berbeda</div>';
+                s.diff.pages.forEach(function (pg) {
+                    const bg = pg.changed ? 'rgba(198,40,40,.10)' : 'rgba(148,163,184,.08)';
+                    html += '<div style="border:1px solid rgba(100,116,139,.25);border-radius:10px;padding:8px 10px;margin-bottom:8px;background:' + bg + ';">';
+                    html += '<div style="font-weight:700;font-size:13px;margin-bottom:4px;">Halaman ' + (pg.page + 1) + (pg.changed ? '' : ' (sama)') + '</div>';
+                    if (!pg.lines || !pg.lines.length) html += '<div class="pdf-desc">(kosong)</div>';
+                    pg.lines.forEach(function (ln) {
+                        const pre = ln.type === 1 ? '- ' : (ln.type === 2 ? '+ ' : '  ');
+                        const col = ln.type === 1 ? '#c62828' : (ln.type === 2 ? '#1565c0' : 'inherit');
+                        const bgl = ln.type === 1 ? 'rgba(198,40,40,.12)' : (ln.type === 2 ? 'rgba(21,101,192,.12)' : 'transparent');
+                        html += '<div style="white-space:pre-wrap;font-family:monospace;font-size:12px;color:' + col + ';background:' + bgl + ';padding:1px 4px;border-radius:4px;">' + escapeHtml(pre + ln.text) + '</div>';
+                    });
+                    html += '</div>';
                 });
             }
 

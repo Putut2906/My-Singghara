@@ -18,6 +18,13 @@ import com.tom_roush.pdfbox.pdmodel.graphics.image.PDImageXObject
 import com.tom_roush.pdfbox.pdmodel.graphics.state.PDExtendedGraphicsState
 import com.tom_roush.pdfbox.text.PDFTextStripper
 import com.tom_roush.pdfbox.util.Matrix
+import com.tom_roush.pdfbox.pdmodel.encryption.AccessPermission
+import com.tom_roush.pdfbox.pdmodel.encryption.StandardProtectionPolicy
+import com.tom_roush.pdfbox.pdmodel.graphics.state.RenderingMode
+import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.text.TextRecognition
+import com.google.mlkit.vision.text.latin.TextRecognizerOptions
+import kotlinx.coroutines.tasks.await
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
@@ -61,6 +68,15 @@ data class PdfAnnot(
 
 /** Satu kotak redaksi: [fxTopLeft, fyTopLeft, fWidth, fHeight] (fraksi, y dari atas). */
 typealias RedactBox = FloatArray
+
+/** Satu baris hasil bandingkan: type 0 = sama, 1 = hanya di A (dihapus), 2 = hanya di B (ditambah). */
+data class DiffLine(val type: Int, val text: String)
+
+/** Perbandingan satu halaman. */
+data class DiffPage(val page: Int, val changed: Boolean, val lines: List<DiffLine>)
+
+/** Hasil bandingkan dua PDF. */
+data class PdfDiff(val pages: List<DiffPage>, val changedCount: Int, val pagesA: Int, val pagesB: Int)
 
 /**
  * Mesin PDF Tools 100% offline.
@@ -1081,6 +1097,204 @@ object PdfToolsEngine {
     }
 
     private data class OfficeLine(val text: String, val heading: Boolean)
+
+    // =====================================================================
+    // BATCH KONVERSI-2: Kompres, Optimasi-web, Lindungi, Buka kunci, OCR, Bandingkan
+    // =====================================================================
+
+    /** Rekompresi semua gambar tertanam jadi JPEG (turunkan resolusi > maxDim) untuk hemat ukuran. */
+    private fun recompressImages(doc: PDDocument, maxDim: Int, quality: Int): Int {
+        var n = 0
+        for (page in doc.pages) {
+            val res = page.resources ?: continue
+            for (name in res.xObjectNames.toList()) {
+                if (!res.isImageXObject(name)) continue
+                val img = try { res.getXObject(name) as? PDImageXObject } catch (e: Exception) { null } ?: continue
+                val bmp = try { img.image } catch (e: Exception) { null } ?: continue
+                val long = maxOf(bmp.width, bmp.height)
+                val target = if (long > maxDim) {
+                    val r = maxDim.toFloat() / long
+                    Bitmap.createScaledBitmap(bmp, (bmp.width * r).toInt().coerceAtLeast(1), (bmp.height * r).toInt().coerceAtLeast(1), true)
+                } else bmp
+                val ni = JPEGFactory.createFromImage(doc, target, quality.coerceIn(20, 95) / 100f)
+                res.put(name, ni)
+                if (target !== bmp) target.recycle()
+                n++
+            }
+        }
+        return n
+    }
+
+    /** 19) KOMPRES PDF: perkecil ukuran (rekompresi gambar + Flate), jaga kualitas visual. */
+    fun compressPdf(context: Context, input: File, quality: Int): File {
+        val out = newOutputFile(context, "kompres")
+        val doc = PDDocument.load(input)
+        try { recompressImages(doc, 1600, quality); doc.save(out) } finally { doc.close() }
+        return out
+    }
+
+    /**
+     * 20) OPTIMASI UNTUK WEB.
+     * CATATAN JUJUR: pdfbox-android TIDAK mendukung linearisasi (Fast Web View) sungguhan,
+     * jadi ini optimasi nyata (rekompresi gambar + kompresi Flate + buang objek mati lewat
+     * muat-ulang), bukan byte-level linearized.
+     */
+    fun optimizeForWeb(context: Context, input: File): File {
+        val out = newOutputFile(context, "web")
+        val doc = PDDocument.load(input)
+        try { recompressImages(doc, 1400, 72); doc.save(out) } finally { doc.close() }
+        return out
+    }
+
+    /** 21) LINDUNGI PDF: kata sandi + batasan hak akses (cetak / salin / ubah). */
+    fun protectPdf(context: Context, input: File, userPw: String, ownerPw: String, allowPrint: Boolean, allowCopy: Boolean, allowModify: Boolean): File {
+        require(userPw.isNotEmpty() || ownerPw.isNotEmpty()) { "Isi minimal kata sandi pembuka." }
+        val out = newOutputFile(context, "terkunci")
+        val doc = PDDocument.load(input)
+        try {
+            val ap = AccessPermission()
+            ap.setCanPrint(allowPrint); ap.setCanPrintFaithful(allowPrint)
+            ap.setCanExtractContent(allowCopy); ap.setCanExtractForAccessibility(allowCopy)
+            ap.setCanModify(allowModify); ap.setCanModifyAnnotations(allowModify)
+            ap.setCanAssembleDocument(allowModify); ap.setCanFillInForm(allowModify)
+            val owner = if (ownerPw.isNotEmpty()) ownerPw else (userPw + "_owner")
+            val policy = StandardProtectionPolicy(owner, userPw, ap)
+            policy.encryptionKeyLength = 128
+            doc.protect(policy)
+            doc.save(out)
+        } finally { doc.close() }
+        return out
+    }
+
+    /** 22) BUKA KUNCI PDF: buang enkripsi & batasan (harus tahu kata sandi aslinya). */
+    fun unlockPdf(context: Context, input: File, password: String): File {
+        val out = newOutputFile(context, "terbuka")
+        val doc = try {
+            PDDocument.load(input, password)
+        } catch (e: Exception) {
+            throw IllegalArgumentException("Kata sandi salah atau berkas tidak bisa dibuka: ${e.message}")
+        }
+        try { doc.setAllSecurityToBeRemoved(true); doc.save(out) } finally { doc.close() }
+        return out
+    }
+
+    /**
+     * 23) OCR PDF: render tiap halaman -> ML Kit text-recognition (bundled, offline) ->
+     * tulis teks hasil baca sebagai layer TAK TERLIHAT (RenderingMode.NEITHER) agar bisa
+     * diseleksi/disalin/dicari. Fungsi suspend (ML Kit Task -> coroutine).
+     */
+    suspend fun ocrPdf(context: Context, input: File, dpi: Int = 200): File {
+        val out = newOutputFile(context, "ocr")
+        val bitmaps = ArrayList<Bitmap?>()
+        ParcelFileDescriptor.open(input, ParcelFileDescriptor.MODE_READ_ONLY).use { pfd ->
+            PdfRenderer(pfd).use { r ->
+                for (i in 0 until r.pageCount) {
+                    var page: PdfRenderer.Page? = null
+                    try {
+                        page = r.openPage(i)
+                        val scale = dpi.coerceIn(100, 300) / 72f
+                        val w = (page.width * scale).toInt().coerceAtLeast(1)
+                        val h = (page.height * scale).toInt().coerceAtLeast(1)
+                        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888); bmp.eraseColor(Color.WHITE)
+                        page.render(bmp, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                        bitmaps.add(bmp)
+                    } catch (e: Throwable) {
+                        Log.w(TAG, "render OCR halaman $i gagal: ${e.message}"); bitmaps.add(null)
+                    } finally { page?.close() }
+                }
+            }
+        }
+        val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+        val doc = PDDocument.load(input)
+        var okPages = 0
+        try {
+            for (i in 0 until doc.numberOfPages) {
+                val bmp = bitmaps.getOrNull(i) ?: continue
+                val page = doc.getPage(i)
+                val pw = page.mediaBox.width; val ph = page.mediaBox.height
+                val sx = pw / bmp.width; val sy = ph / bmp.height
+                val recognized = ArrayList<Pair<String, android.graphics.Rect>>()
+                try {
+                    val text = recognizer.process(InputImage.fromBitmap(bmp, 0)).await()
+                    for (block in text.textBlocks) for (line in block.textLines) {
+                        val t = line.text; val box = line.boundingBox ?: continue
+                        if (t.isNotBlank()) recognized.add(t to box)
+                    }
+                } catch (e: Throwable) {
+                    Log.w(TAG, "OCR halaman $i gagal: ${e.message}")
+                }
+                if (recognized.isNotEmpty()) {
+                    val cs = PDPageContentStream(doc, page, PDPageContentStream.AppendMode.APPEND, true, true)
+                    try {
+                        cs.setRenderingMode(RenderingMode.NEITHER)
+                        for ((t, box) in recognized) {
+                            val size = (box.height() * sy).coerceIn(4f, 72f)
+                            val x = box.left * sx
+                            val yPdf = (ph - box.top * sy - size).coerceAtLeast(0f)
+                            cs.beginText(); cs.setFont(PDType1Font.HELVETICA, size)
+                            cs.setTextMatrix(1.0, 0.0, 0.0, 1.0, x.toDouble(), yPdf.toDouble())
+                            cs.drawString(ascii(t)); cs.endText()
+                        }
+                    } finally { cs.close() }
+                    okPages++
+                }
+                bmp.recycle()
+            }
+            require(okPages > 0) { "Tidak ada teks yang terbaca (PDF mungkin sudah berteks, atau resolusi terlalu rendah)." }
+            doc.save(out)
+        } finally { doc.close(); runCatching { recognizer.close() } }
+        return out
+    }
+
+    /** Pembungkus non-suspend untuk rute Web Connect (server berjalan di utas latar). */
+    fun ocrPdfBlocking(context: Context, input: File, dpi: Int = 200): File =
+        kotlinx.coroutines.runBlocking { ocrPdf(context, input, dpi) }
+
+    /** 24) BANDINGKAN PDF: diff teks per halaman (LCS baris) antara A dan B. */
+    fun comparePdf(context: Context, a: File, b: File): PdfDiff {
+        val da = PDDocument.load(a); val db = PDDocument.load(b)
+        try {
+            val pa = da.numberOfPages; val pb = db.numberOfPages
+            val total = maxOf(pa, pb)
+            val sa = PDFTextStripper(); sa.sortByPosition = true
+            val sb = PDFTextStripper(); sb.sortByPosition = true
+            val outPages = ArrayList<DiffPage>()
+            var changed = 0
+            for (i in 0 until total) {
+                val la = if (i < pa) pageText(sa, da, i) else emptyList()
+                val lb = if (i < pb) pageText(sb, db, i) else emptyList()
+                val diff = lineDiff(la, lb)
+                val isChanged = diff.any { it.type != 0 }
+                if (isChanged) changed++
+                outPages.add(DiffPage(i, isChanged, diff))
+            }
+            return PdfDiff(outPages, changed, pa, pb)
+        } finally { da.close(); db.close() }
+    }
+
+    /** Teks satu halaman sebagai daftar baris non-kosong. */
+    private fun pageText(stripper: PDFTextStripper, doc: PDDocument, idx: Int): List<String> {
+        stripper.startPage = idx + 1; stripper.endPage = idx + 1
+        return stripper.getText(doc).split("\n").map { it.trimEnd() }.filter { it.isNotEmpty() }
+    }
+
+    /** Diff baris LCS: 0 sama, 1 hanya-A (hapus), 2 hanya-B (tambah). */
+    private fun lineDiff(a: List<String>, b: List<String>): List<DiffLine> {
+        val n = a.size; val m = b.size
+        val dp = Array(n + 1) { IntArray(m + 1) }
+        for (i in n - 1 downTo 0) for (j in m - 1 downTo 0)
+            dp[i][j] = if (a[i] == b[j]) dp[i + 1][j + 1] + 1 else maxOf(dp[i + 1][j], dp[i][j + 1])
+        val out = ArrayList<DiffLine>()
+        var i = 0; var j = 0
+        while (i < n && j < m) {
+            if (a[i] == b[j]) { out.add(DiffLine(0, a[i])); i++; j++ }
+            else if (dp[i + 1][j] >= dp[i][j + 1]) { out.add(DiffLine(1, a[i])); i++ }
+            else { out.add(DiffLine(2, b[j])); j++ }
+        }
+        while (i < n) { out.add(DiffLine(1, a[i])); i++ }
+        while (j < m) { out.add(DiffLine(2, b[j])); j++ }
+        return out
+    }
 
     private fun newOutputFile(context: Context, label: String): File {
         val safe = label.replace(Regex("[^A-Za-z0-9_]+"), "_")

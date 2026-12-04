@@ -27,6 +27,10 @@ import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.SyncAlt
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.NoteAdd
+import androidx.compose.material.icons.filled.Compress
+import androidx.compose.material.icons.filled.Speed
+import androidx.compose.material.icons.filled.DocumentScanner
+import androidx.compose.material.icons.filled.CompareArrows
 import androidx.compose.material.icons.filled.WaterDrop
 import androidx.compose.material.icons.filled.FormatListNumbered
 import androidx.compose.material.icons.filled.VisibilityOff
@@ -2248,7 +2252,13 @@ fun MainAppContent(viewModel: MainViewModel, desktopMode: Boolean = false) {
                                     Triple("pdf_extractimg", "Ekstrak Gambar PDF", Icons.Default.FileDownload),
                                     Triple("pdf_office", "Konverter PDF", Icons.Default.SyncAlt),
                                     Triple("pdf_web2pdf", "Halaman Web ke PDF", Icons.Default.Language),
-                                    Triple("pdf_create", "Buat PDF", Icons.Default.NoteAdd)
+                                    Triple("pdf_create", "Buat PDF", Icons.Default.NoteAdd),
+        Triple("pdf_compress", "Kompres PDF", Icons.Default.Compress),
+        Triple("pdf_optimize", "Optimasi Web", Icons.Default.Speed),
+        Triple("pdf_protect", "Lindungi PDF", Icons.Default.Lock),
+        Triple("pdf_unlock", "Buka Kunci PDF", Icons.Default.LockOpen),
+        Triple("pdf_ocr", "PDF OCR", Icons.Default.DocumentScanner),
+        Triple("pdf_compare", "Bandingkan PDF", Icons.Default.CompareArrows)
                                 ).forEach { (route, title, iconVec) ->
                                     val isSelected = viewModel.currentRoute == route
                                     NavigationDrawerItem(
@@ -4489,6 +4499,12 @@ fun MainAppContent(viewModel: MainViewModel, desktopMode: Boolean = false) {
                                     "pdf_office" -> com.example.ui.screens.PdfToolsScreen(tool = "pdf_office")
                                     "pdf_web2pdf" -> com.example.ui.screens.PdfToolsScreen(tool = "pdf_web2pdf")
                                     "pdf_create" -> com.example.ui.screens.PdfToolsScreen(tool = "pdf_create")
+            "pdf_compress" -> com.example.ui.screens.PdfToolsScreen(tool = "pdf_compress")
+            "pdf_optimize" -> com.example.ui.screens.PdfToolsScreen(tool = "pdf_optimize")
+            "pdf_protect" -> com.example.ui.screens.PdfToolsScreen(tool = "pdf_protect")
+            "pdf_unlock" -> com.example.ui.screens.PdfToolsScreen(tool = "pdf_unlock")
+            "pdf_ocr" -> com.example.ui.screens.PdfToolsScreen(tool = "pdf_ocr")
+            "pdf_compare" -> com.example.ui.screens.PdfToolsScreen(tool = "pdf_compare")
                         "manajemen_akun" -> com.example.ui.screens.ManajemenAkunScreen(
                             viewModel = viewModel,
                             onBack = { viewModel.currentRoute = "profil" },
