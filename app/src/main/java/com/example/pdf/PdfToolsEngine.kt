@@ -16,11 +16,19 @@ import com.tom_roush.pdfbox.pdmodel.font.PDType1Font
 import com.tom_roush.pdfbox.pdmodel.graphics.image.JPEGFactory
 import com.tom_roush.pdfbox.pdmodel.graphics.image.PDImageXObject
 import com.tom_roush.pdfbox.pdmodel.graphics.state.PDExtendedGraphicsState
+import com.tom_roush.pdfbox.text.PDFTextStripper
 import com.tom_roush.pdfbox.util.Matrix
 import java.io.File
+import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
 import java.util.HashMap
+import java.util.zip.ZipEntry
+import java.util.zip.ZipInputStream
+import java.util.zip.ZipOutputStream
+import android.util.Xml
+import org.xmlpull.v1.XmlPullParser
 
 // ---------------------------------------------------------------------------
 // Tipe data anotasi untuk alat Sunting / Watermark / Nomor halaman / Redaksi.
@@ -90,6 +98,16 @@ object PdfToolsEngine {
      */
     fun importUriToCache(context: Context, uri: Uri): File {
         val out = File(workDir(context), "in_" + System.currentTimeMillis() + "_" + (uri.lastPathSegment?.hashCode()?.and(0x7fffffff) ?: 0) + ".pdf")
+        context.contentResolver.openInputStream(uri).use { input ->
+            requireNotNull(input) { "Gagal membuka URI: $uri" }
+            FileOutputStream(out).use { output -> input.copyTo(output) }
+        }
+        return out
+    }
+
+    /** Salin URI ke cache dengan ekstensi tertentu (untuk berkas Office). */
+    fun importUriToCacheExt(context: Context, uri: Uri, ext: String): File {
+        val out = File(workDir(context), "in_" + System.currentTimeMillis() + "." + ext)
         context.contentResolver.openInputStream(uri).use { input ->
             requireNotNull(input) { "Gagal membuka URI: $uri" }
             FileOutputStream(out).use { output -> input.copyTo(output) }
@@ -723,6 +741,346 @@ object PdfToolsEngine {
     private fun ascii(s: String): String = buildString {
         for (c in s) append(if (c.code in 32..126) c else '?')
     }
+
+    // ===================================================================
+    // KELOMPOK KONVERTER (13-18)
+    // ===================================================================
+
+    /** 13) GAMBAR -> PDF: satu halaman per gambar, ukuran mengikuti gambar. */
+    fun imagesToPdf(context: Context, images: List<ByteArray>): File {
+        require(images.isNotEmpty()) { "Pilih minimal satu gambar." }
+        val out = newOutputFile(context, "dari_gambar")
+        val doc = PDDocument()
+        try {
+            for (bytes in images) {
+                if (bytes.isEmpty()) continue
+                val img = PDImageXObject.createFromByteArray(doc, bytes, "img")
+                val wPt = img.width * 72f / 96f
+                val hPt = img.height * 72f / 96f
+                val page = PDPage(PDRectangle(wPt, hPt))
+                doc.addPage(page)
+                val cs = PDPageContentStream(doc, page)
+                try { cs.drawImage(img, 0f, 0f, wPt, hPt) } finally { cs.close() }
+            }
+            require(doc.numberOfPages > 0) { "Tidak ada gambar valid." }
+            doc.save(out)
+        } finally { doc.close() }
+        return out
+    }
+
+    /** 14) PDF -> GAMBAR: tiap halaman jadi PNG/JPG, dikemas dalam satu ZIP. */
+    fun pdfToImages(context: Context, input: File, format: String, dpi: Int): File {
+        val ext = if (format == "jpg" || format == "jpeg") "jpg" else "png"
+        val out = File(workDir(context), "halaman_gambar_${System.currentTimeMillis()}.zip")
+        ParcelFileDescriptor.open(input, ParcelFileDescriptor.MODE_READ_ONLY).use { pfd ->
+            PdfRenderer(pfd).use { r ->
+                ZipOutputStream(FileOutputStream(out).buffered()).use { z ->
+                    for (i in 0 until r.pageCount) {
+                        val page = r.openPage(i)
+                        val scale = (dpi.coerceIn(72, 300)) / 72f
+                        val w = (page.width * scale).toInt().coerceAtLeast(1)
+                        val h = (page.height * scale).toInt().coerceAtLeast(1)
+                        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+                        bmp.eraseColor(Color.WHITE)
+                        page.render(bmp, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                        page.close()
+                        val baos = ByteArrayOutputStream()
+                        if (ext == "jpg") bmp.compress(Bitmap.CompressFormat.JPEG, 90, baos)
+                        else bmp.compress(Bitmap.CompressFormat.PNG, 100, baos)
+                        bmp.recycle()
+                        z.putNextEntry(ZipEntry("halaman_" + pad3(i + 1) + "." + ext))
+                        z.write(baos.toByteArray()); z.closeEntry()
+                    }
+                }
+            }
+        }
+        return out
+    }
+
+    /** 15) EKSTRAK GAMBAR: semua gambar tertanam dalam PDF -> ZIP PNG. */
+    fun extractImages(context: Context, input: File): File {
+        val out = File(workDir(context), "gambar_tertanam_${System.currentTimeMillis()}.zip")
+        val doc = PDDocument.load(input)
+        var count = 0
+        try {
+            ZipOutputStream(FileOutputStream(out).buffered()).use { z ->
+                val seen = HashSet<Int>()
+                for (page in doc.pages) {
+                    val res = page.resources ?: continue
+                    for (name in res.xObjectNames) {
+                        if (!res.isImageXObject(name)) continue
+                        val img = try { res.getXObject(name) as? PDImageXObject } catch (e: Exception) { null } ?: continue
+                        if (!seen.add(img.cosObject.hashCode())) continue
+                        val bmp = try { img.image } catch (e: Exception) { null } ?: continue
+                        val baos = ByteArrayOutputStream()
+                        bmp.compress(Bitmap.CompressFormat.PNG, 100, baos)
+                        bmp.recycle()
+                        count++
+                        z.putNextEntry(ZipEntry("gambar_" + pad3(count) + ".png"))
+                        z.write(baos.toByteArray()); z.closeEntry()
+                    }
+                }
+            }
+        } finally { doc.close() }
+        require(count > 0) { "Tidak ada gambar tertanam di PDF ini." }
+        return out
+    }
+
+    /** 16) BUAT PDF dari teks + template ("kosong" | "outline" | "surat"). */
+    fun createPdf(context: Context, title: String, body: String, template: String): File {
+        val out = newOutputFile(context, "dibuat")
+        val doc = PDDocument()
+        try {
+            val pw = PDRectangle.A4.width; val ph = PDRectangle.A4.height; val margin = 56f
+            var page = PDPage(PDRectangle.A4); doc.addPage(page)
+            var cs = PDPageContentStream(doc, page); var y = ph - margin
+            if (template == "surat" && title.isBlank()) {
+                cs.beginText(); cs.setFont(PDType1Font.HELVETICA, 11f); cs.setNonStrokingColor(0, 0, 0)
+                cs.setTextMatrix(1.0, 0.0, 0.0, 1.0, (pw - margin - 90f).toDouble(), y.toDouble()); cs.drawString(java.text.SimpleDateFormat("dd/MM/yyyy").format(java.util.Date())); cs.endText(); y -= 24f
+            }
+            if (title.isNotBlank()) {
+                cs.beginText(); cs.setFont(PDType1Font.HELVETICA_BOLD, 20f); cs.setNonStrokingColor(0, 0, 0)
+                cs.setTextMatrix(1.0, 0.0, 0.0, 1.0, margin.toDouble(), y.toDouble()); cs.drawString(ascii(title)); cs.endText(); y -= 32f
+            }
+            for (raw in body.split("\n")) {
+                if (raw.isBlank()) { y -= 12f; continue }
+                val isHeading = template == "outline" && raw.trimStart().startsWith("#")
+                val text = if (isHeading) raw.trimStart().trimStart('#').trim() else raw
+                val font = if (isHeading) PDType1Font.HELVETICA_BOLD else PDType1Font.HELVETICA
+                val size = if (isHeading) 15f else 12f
+                for (line in wrap(text, font, size, pw - 2 * margin)) {
+                    if (y < margin) { cs.close(); page = PDPage(PDRectangle.A4); doc.addPage(page); cs = PDPageContentStream(doc, page); y = ph - margin }
+                    cs.beginText(); cs.setFont(font, size); cs.setNonStrokingColor(0, 0, 0)
+                    cs.setTextMatrix(1.0, 0.0, 0.0, 1.0, margin.toDouble(), y.toDouble()); cs.drawString(ascii(line)); cs.endText()
+                    y -= size + 5f
+                }
+                if (isHeading) y -= 4f
+            }
+            cs.close(); doc.save(out)
+        } finally { doc.close() }
+        return out
+    }
+
+    /** 17) KONVERSI OFFICE bolak-balik. kind: "docx"|"xlsx"|"pptx". */
+    fun officeToPdf(context: Context, file: File, kind: String): File {
+        val lines = when (kind) {
+            "docx" -> parseDocx(file)
+            "xlsx" -> parseXlsx(file)
+            "pptx" -> parsePptx(file)
+            else -> emptyList()
+        }
+        require(lines.isNotEmpty()) { "Tidak ada teks yang bisa dibaca (mungkin format lama .doc/.xls/.ppt atau rusak)." }
+        val out = newOutputFile(context, "dari_office")
+        val doc = PDDocument()
+        try {
+            val pw = PDRectangle.A4.width; val ph = PDRectangle.A4.height; val margin = 56f
+            var page = PDPage(PDRectangle.A4); doc.addPage(page)
+            var cs = PDPageContentStream(doc, page); var y = ph - margin
+            for (ln in lines) {
+                val font = if (ln.heading) PDType1Font.HELVETICA_BOLD else PDType1Font.HELVETICA
+                val size = if (ln.heading) 14f else 11f
+                for (line in wrap(ln.text, font, size, pw - 2 * margin)) {
+                    if (y < margin) { cs.close(); page = PDPage(PDRectangle.A4); doc.addPage(page); cs = PDPageContentStream(doc, page); y = ph - margin }
+                    cs.beginText(); cs.setFont(font, size); cs.setNonStrokingColor(0, 0, 0)
+                    cs.setTextMatrix(1.0, 0.0, 0.0, 1.0, margin.toDouble(), y.toDouble()); cs.drawString(ascii(line)); cs.endText()
+                    y -= size + 5f
+                }
+                if (!ln.heading) y -= 2f
+            }
+            cs.close(); doc.save(out)
+        } finally { doc.close() }
+        return out
+    }
+
+    /** 18) PDF -> teks / Word / CSV. */
+    fun pdfToText(context: Context, input: File): File {
+        val out = File(workDir(context), "teks_${System.currentTimeMillis()}.txt")
+        FileOutputStream(out).use { it.write(pdfText(input).toByteArray()) }
+        return out
+    }
+
+    fun pdfToDocx(context: Context, input: File): File {
+        return writeDocx(context, pdfText(input))
+    }
+
+    fun pdfToCsv(context: Context, input: File): File {
+        val out = File(workDir(context), "tabel_${System.currentTimeMillis()}.csv")
+        val text = pdfText(input)
+        val sb = StringBuilder()
+        for (line in text.split("\n")) {
+            val cells = line.split(Regex("\\s{2,}"))
+            sb.append(cells.joinToString(",") { "\"" + it.trim().replace("\"", "\"\"") + "\"" }).append("\n")
+        }
+        FileOutputStream(out).use { it.write(sb.toString().toByteArray()) }
+        return out
+    }
+
+    // ---- helper konverter ----
+    private fun pdfText(input: File): String {
+        val doc = PDDocument.load(input)
+        return try { val ts = PDFTextStripper(); ts.sortByPosition = true; ts.getText(doc) } finally { doc.close() }
+    }
+
+    private fun pad3(n: Int): String = if (n < 10) "00$n" else if (n < 100) "0$n" else "$n"
+
+    private fun wrap(text: String, font: PDType1Font, size: Float, maxW: Float): List<String> {
+        val words = text.split(' ')
+        val lines = ArrayList<String>(); val sb = StringBuilder()
+        for (w in words) {
+            val cand = if (sb.isEmpty()) w else sb.toString() + " " + w
+            if (sb.isNotEmpty() && font.getStringWidth(ascii(cand)) / 1000f * size > maxW) {
+                lines.add(sb.toString()); sb.setLength(0); sb.append(w)
+            } else {
+                if (sb.isNotEmpty()) sb.append(' '); sb.append(w)
+            }
+        }
+        if (sb.isNotEmpty()) lines.add(sb.toString())
+        return if (lines.isEmpty()) listOf("") else lines
+    }
+
+    private fun xmlEscape(s: String): String =
+        s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;")
+
+    private fun readZipEntry(file: File, name: String): ByteArray? {
+        ZipInputStream(FileInputStream(file).buffered()).use { zin ->
+            var e = zin.nextEntry
+            while (e != null) { if (e.name == name) return zin.readBytes(); e = zin.nextEntry }
+        }
+        return null
+    }
+
+    private fun listZipEntries(file: File): List<String> {
+        val names = ArrayList<String>()
+        ZipInputStream(FileInputStream(file).buffered()).use { zin ->
+            var e = zin.nextEntry
+            while (e != null) { names.add(e.name); e = zin.nextEntry }
+        }
+        return names
+    }
+
+    private fun newParser(bytes: ByteArray): XmlPullParser {
+        val p = Xml.newPullParser(); p.setFeature(XmlPullParser.FEATURE_PROCESS_NAMESPACES, true)
+        p.setInput(ByteArrayInputStream(bytes), null); return p
+    }
+
+    private fun parseDocx(file: File): List<OfficeLine> {
+        val xml = readZipEntry(file, "word/document.xml") ?: return emptyList()
+        val out = ArrayList<OfficeLine>()
+        val p = newParser(xml)
+        var sb = StringBuilder(); var inT = false; var bold = false; var style = ""
+        var ev = p.eventType
+        while (ev != XmlPullParser.END_DOCUMENT) {
+            when (ev) {
+                XmlPullParser.START_TAG -> when (p.name) {
+                    "p" -> { sb = StringBuilder(); bold = false; style = "" }
+                    "t" -> inT = true
+                    "b" -> bold = true
+                    "pStyle" -> style = p.getAttributeValue(null, "val") ?: ""
+                }
+                XmlPullParser.TEXT -> if (inT) sb.append(p.text)
+                XmlPullParser.END_TAG -> when (p.name) {
+                    "t" -> inT = false
+                    "p" -> { val t = sb.toString().trim(); if (t.isNotEmpty()) out.add(OfficeLine(t, style.startsWith("Heading") || bold)) }
+                }
+            }
+            ev = p.next()
+        }
+        return out
+    }
+
+    private fun parseXlsx(file: File): List<OfficeLine> {
+        val out = ArrayList<OfficeLine>()
+        val shared = ArrayList<String>()
+        readZipEntry(file, "xl/sharedStrings.xml")?.let { ss ->
+            val p = newParser(ss); var inT = false; var cur = StringBuilder(); var ev = p.eventType
+            while (ev != XmlPullParser.END_DOCUMENT) {
+                when (ev) {
+                    XmlPullParser.START_TAG -> { if (p.name == "si") cur = StringBuilder(); if (p.name == "t") inT = true }
+                    XmlPullParser.TEXT -> if (inT) cur.append(p.text)
+                    XmlPullParser.END_TAG -> when (p.name) { "t" -> inT = false; "si" -> shared.add(cur.toString()) }
+                }
+                ev = p.next()
+            }
+        }
+        val sheets = listZipEntries(file).filter { it.startsWith("xl/worksheets/sheet") && it.endsWith(".xml") }.sorted()
+        for (sn in sheets) {
+            val xml = readZipEntry(file, sn) ?: continue
+            out.add(OfficeLine("Lembar " + sn.substringAfterLast('/').removeSuffix(".xml"), true))
+            val p = newParser(xml)
+            var row = StringBuilder(); var cellType = ""; var inV = false; var inT = false; var valSb = StringBuilder(); var ev = p.eventType
+            while (ev != XmlPullParser.END_DOCUMENT) {
+                when (ev) {
+                    XmlPullParser.START_TAG -> when (p.name) {
+                        "row" -> row = StringBuilder()
+                        "c" -> { cellType = p.getAttributeValue(null, "t") ?: ""; valSb = StringBuilder() }
+                        "v" -> inV = true
+                        "t" -> inT = true
+                    }
+                    XmlPullParser.TEXT -> { if (inV) valSb.append(p.text); if (inT) valSb.append(p.text) }
+                    XmlPullParser.END_TAG -> when (p.name) {
+                        "v" -> inV = false
+                        "t" -> inT = false
+                        "c" -> {
+                            var v = valSb.toString()
+                            if (cellType == "s") v = shared.getOrNull(v.toIntOrNull() ?: -1) ?: v
+                            if (row.isNotEmpty()) row.append(" | "); row.append(v)
+                        }
+                        "row" -> { val r = row.toString().trim(); if (r.isNotEmpty()) out.add(OfficeLine(r, false)) }
+                    }
+                }
+                ev = p.next()
+            }
+        }
+        return out
+    }
+
+    private fun parsePptx(file: File): List<OfficeLine> {
+        val out = ArrayList<OfficeLine>()
+        val slides = listZipEntries(file).filter { Regex("ppt/slides/slide\\d+\\.xml$").matches(it) }
+            .sortedBy { Regex("\\d+").find(it)?.value?.toIntOrNull() ?: 0 }
+        for (sn in slides) {
+            val xml = readZipEntry(file, sn) ?: continue
+            out.add(OfficeLine("Slide " + (Regex("\\d+").find(sn)?.value ?: "?"), true))
+            val p = newParser(xml); var inT = false; var cur = StringBuilder(); var ev = p.eventType
+            while (ev != XmlPullParser.END_DOCUMENT) {
+                when (ev) {
+                    XmlPullParser.START_TAG -> if (p.name == "t") { inT = true; cur = StringBuilder() }
+                    XmlPullParser.TEXT -> if (inT) cur.append(p.text)
+                    XmlPullParser.END_TAG -> if (p.name == "t") { inT = false; val t = cur.toString().trim(); if (t.isNotEmpty()) out.add(OfficeLine(t, false)) }
+                }
+                ev = p.next()
+            }
+        }
+        return out
+    }
+
+    private fun writeDocx(context: Context, text: String): File {
+        val out = File(workDir(context), "hasil_${System.currentTimeMillis()}.docx")
+        val body = StringBuilder()
+        for (para in text.split("\n")) {
+            val esc = xmlEscape(para.trim())
+            body.append("<w:p><w:r><w:t xml:space=\"preserve\">").append(esc).append("</w:t></w:r></w:p>")
+        }
+        val document = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>" +
+            "<w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:body>" +
+            body + "<w:sectPr/></w:body></w:document>"
+        val contentTypes = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>" +
+            "<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\">" +
+            "<Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/>" +
+            "<Default Extension=\"xml\" ContentType=\"application/xml\"/>" +
+            "<Override PartName=\"/word/document.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml\"/></Types>"
+        val rels = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>" +
+            "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">" +
+            "<Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument\" Target=\"word/document.xml\"/></Relationships>"
+        ZipOutputStream(FileOutputStream(out).buffered()).use { z ->
+            z.putNextEntry(ZipEntry("[Content_Types].xml")); z.write(contentTypes.toByteArray()); z.closeEntry()
+            z.putNextEntry(ZipEntry("_rels/.rels")); z.write(rels.toByteArray()); z.closeEntry()
+            z.putNextEntry(ZipEntry("word/document.xml")); z.write(document.toByteArray()); z.closeEntry()
+        }
+        return out
+    }
+
+    private data class OfficeLine(val text: String, val heading: Boolean)
 
     private fun newOutputFile(context: Context, label: String): File {
         val safe = label.replace(Regex("[^A-Za-z0-9_]+"), "_")

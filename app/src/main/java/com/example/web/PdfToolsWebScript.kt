@@ -30,7 +30,9 @@ object PdfToolsWebScript {
                 page: 0, annots: [], selAnnot: -1, ovlDoc: null,
                 signStrokes: [], signImg: '',
                 wmText: '', wmSize: 48, wmAlpha: 0.25, wmRotate: 45, wmPos: 'center', wmAll: true, wmImg: '',
-                pnPos: 'bottom', pnAlign: 'center', pnFormat: 'N', pnStart: 1, pnSize: 12, pnMargin: 24
+                pnPos: 'bottom', pnAlign: 'center', pnFormat: 'N', pnStart: 1, pnSize: 12, pnMargin: 24,
+                imgs: [], officeId: '', officeName: '', officeExt: '', officeDir: 'o2p',
+                url: '', cTitle: '', cBody: '', cTpl: 'kosong', convFormat: 'png', convDpi: 150
             };
         }
 
@@ -46,10 +48,16 @@ object PdfToolsWebScript {
             watermark:{ title: 'Tambah Tanda Air',  icon: 'bi-water',            desc: 'Tempel teks/gambar transparan sebagai penanda dokumen.' },
             pagenum: { title: 'Tambah Nomor Halaman', icon: 'bi-list-ol',        desc: 'Beri nomor halaman otomatis di header atau footer.' },
             redact:  { title: 'Hitamkan PDF',       icon: 'bi-eye-slash',        desc: 'Tandai area sensitif; jadi gambar permanen (tidak bisa disalin).' },
-            overlay: { title: 'Overlay PDF',        icon: 'bi-layers',           desc: 'Tumpuk PDF overlay di atas halaman dasar, halaman-per-halaman.' }
+            overlay: { title: 'Overlay PDF',        icon: 'bi-layers',           desc: 'Tumpuk PDF overlay di atas halaman dasar, halaman-per-halaman.' },
+            img2pdf: { title: 'Gambar ke PDF',      icon: 'bi-image',            desc: 'Ubah satu/beberapa gambar (JPG, PNG, dll.) jadi satu PDF.' },
+            pdf2img: { title: 'PDF ke Gambar',      icon: 'bi-images',           desc: 'Tiap halaman PDF jadi gambar PNG/JPG, dikemas ZIP.' },
+            extractimg:{ title: 'Ekstrak Gambar PDF', icon: 'bi-file-earmark-image', desc: 'Ambil semua gambar tertanam dalam PDF (dikemas ZIP).' },
+            office:  { title: 'Konverter PDF',      icon: 'bi-arrow-repeat',     desc: 'Word/Excel/PowerPoint bolak-balik dengan PDF (berbasis isi OOXML).' },
+            web2pdf: { title: 'Halaman Web ke PDF', icon: 'bi-globe2',           desc: 'Simpan tampilan URL jadi PDF. Butuh internet di perangkat.' },
+            create:  { title: 'Buat PDF',           icon: 'bi-file-earmark-plus',desc: 'Buat PDF baru dari teks/templat sederhana.' }
         };
 
-        const PDF_NEW = { edit: 1, sign: 1, watermark: 1, pagenum: 1, redact: 1, overlay: 1 };
+        const PDF_NEW = { edit: 1, sign: 1, watermark: 1, pagenum: 1, redact: 1, overlay: 1, img2pdf: 1, pdf2img: 1, extractimg: 1, office: 1, web2pdf: 1, create: 1 };
 
         function pdfStateReset(newSub) {
             const s = window.pdf;
@@ -59,6 +67,7 @@ object PdfToolsWebScript {
             s.page = 0; s.annots = []; s.selAnnot = -1; s.ovlDoc = null;
             s.signStrokes = []; s.signImg = '';
             s.wmImg = '';
+            s.imgs = []; s.officeId = ''; s.officeName = ''; s.officeExt = ''; s.url = ''; s.cTitle = ''; s.cBody = '';
         }
 
         window.loadPdf = function (sub) {
@@ -334,6 +343,26 @@ object PdfToolsWebScript {
             s.busy = false; input.value = ''; pdfRender();
         };
 
+        window.pdfChooseImages = async function (input) {
+            const files = Array.prototype.slice.call(input.files || []); if (!files.length) return;
+            const s = window.pdf; s.busy = true; s.status = 'Mengunggah ' + files.length + ' gambar...'; pdfRender();
+            try { for (let i = 0; i < files.length; i++) { s.imgs.push(await pdfFileToB64(files[i])); } s.status = s.imgs.length + ' gambar siap.'; }
+            catch (e) { s.status = 'Gagal: ' + e.message; }
+            s.busy = false; input.value = ''; pdfRender();
+        };
+        window.pdfChooseOffice = async function (input) {
+            const f = input.files[0]; if (!f) return;
+            const s = window.pdf; s.busy = true; s.status = 'Mengunggah berkas...'; pdfRender();
+            try {
+                const b64 = await pdfFileToB64(f);
+                const res = await fetch('/api/pdf/open_any', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: f.name, b64: b64 }) });
+                const d = await res.json();
+                if (d && d.success) { s.officeId = d.id; s.officeName = d.name; s.officeExt = d.ext; s.status = 'Berkas: ' + d.name; }
+                else s.status = 'Gagal: ' + ((d && d.message) || '');
+            } catch (e) { s.status = 'Gagal: ' + e.message; }
+            s.busy = false; input.value = ''; pdfRender();
+        };
+
         function pdfAnnotToPayload(a) {
             return { kind: a.kind, page: a.page, x: a.fx, y: a.fy, w: a.fw, h: a.fh, text: a.text || '',
                 fontSize: a.fontSize || 14, bold: !!a.bold, italic: false, rotate: 0,
@@ -344,7 +373,24 @@ object PdfToolsWebScript {
         window.pdfRun = async function () {
             const s = window.pdf;
             let payload = {};
-            if (s.sub === 'merge') {
+            if (s.sub === 'img2pdf') {
+                if (!s.imgs.length) { s.status = 'Pilih gambar dulu.'; pdfRender(); return; }
+                payload = { tool: 'img2pdf', imgs: s.imgs };
+            } else if (s.sub === 'web2pdf') {
+                if (!String(s.url).trim()) { s.status = 'Isi URL dulu.'; pdfRender(); return; }
+                payload = { tool: 'web2pdf', url: s.url };
+            } else if (s.sub === 'create') {
+                if (!String(s.cTitle).trim() && !String(s.cBody).trim()) { s.status = 'Isi judul atau isi dokumen.'; pdfRender(); return; }
+                payload = { tool: 'create', title: s.cTitle, body: s.cBody, template: s.cTpl };
+            } else if (s.sub === 'office') {
+                if (s.officeDir === 'o2p') {
+                    if (!s.officeId) { s.status = 'Pilih berkas Office dulu.'; pdfRender(); return; }
+                    payload = { tool: 'office2pdf', id: s.officeId };
+                } else {
+                    if (!s.docs[0]) { s.status = 'Pilih PDF dulu.'; pdfRender(); return; }
+                    payload = { tool: 'pdf2office', id: s.docs[0].id, target: (s.officeTarget || 'docx') };
+                }
+            } else if (s.sub === 'merge') {
                 if (s.docs.length < 2) { s.status = 'Pilih minimal 2 PDF.'; pdfRender(); return; }
                 payload = { tool: 'merge', ids: s.docs.map(function (d) { return d.id; }) };
             } else {
@@ -386,6 +432,10 @@ object PdfToolsWebScript {
                 } else if (s.sub === 'overlay') {
                     if (!s.ovlDoc) { s.status = 'Pilih PDF overlay juga.'; pdfRender(); return; }
                     payload = { tool: 'overlay', id: id, ovlId: s.ovlDoc.id };
+                } else if (s.sub === 'pdf2img') {
+                    payload = { tool: 'pdf2img', id: id, format: s.convFormat, dpi: s.convDpi };
+                } else if (s.sub === 'extractimg') {
+                    payload = { tool: 'extractimg', id: id };
                 }
             }
             s.busy = true; s.status = 'Memproses di perangkat...'; s.results = [];
@@ -496,13 +546,16 @@ object PdfToolsWebScript {
                 + '<div><div class="pdf-title">' + meta.title + '</div>'
                 + '<div class="pdf-desc">' + meta.desc + '</div></div></div>';
 
-            // Tombol pilih berkas
+            // Tombol pilih berkas (tidak perlu untuk img2pdf/web2pdf/create)
+            const noDoc = (s.sub === 'img2pdf' || s.sub === 'web2pdf' || s.sub === 'create');
             const multiple = (s.sub === 'merge') ? ' multiple' : '';
-            const pickLabel = s.sub === 'merge' ? 'Pilih beberapa PDF' : (s.sub === 'overlay' ? 'Pilih PDF dasar' : 'Pilih PDF');
-            html += '<button class="pdf-btn pdf-btn-ghost" onclick="pdfPick()" ' + (s.busy ? 'disabled' : '') + '>'
-                + '<i class="bi bi-folder2-open"></i><span>' + pickLabel + '</span></button>';
-            html += '<input type="file" id="pdfFileInput" accept=".pdf,application/pdf"' + multiple
-                + ' style="display:none;" onchange="pdfFilesChosen(this)">';
+            if (!noDoc) {
+                const pickLabel = s.sub === 'merge' ? 'Pilih beberapa PDF' : (s.sub === 'overlay' ? 'Pilih PDF dasar' : 'Pilih PDF');
+                html += '<button class="pdf-btn pdf-btn-ghost" onclick="pdfPick()" ' + (s.busy ? 'disabled' : '') + '>'
+                    + '<i class="bi bi-folder2-open"></i><span>' + pickLabel + '</span></button>';
+                html += '<input type="file" id="pdfFileInput" accept=".pdf,application/pdf"' + multiple
+                    + ' style="display:none;" onchange="pdfFilesChosen(this)">';
+            }
 
             if (s.sub === 'merge') {
                 html += '<div class="pdf-section">Daftar (urutan = hasil)</div>';
@@ -618,6 +671,33 @@ object PdfToolsWebScript {
                     html += '<div class="pdf-desc">Nomor awal</div><input class="pdf-input" type="number" value="' + s.pnStart + '" oninput="pdfSetNum(\'pnStart\',this.value)" style="margin-bottom:8px;">';
                     html += '<div class="pdf-desc">Ukuran ' + Math.round(s.pnSize) + ' pt</div><input type="range" min="8" max="36" value="' + s.pnSize + '" oninput="pdfSetNum(\'pnSize\',this.value)" style="width:100%;">';
                     html += '<div class="pdf-desc">Margin ' + Math.round(s.pnMargin) + ' pt</div><input type="range" min="8" max="72" value="' + s.pnMargin + '" oninput="pdfSetNum(\'pnMargin\',this.value)" style="width:100%;">';
+                } else if (s.sub === 'img2pdf') {
+                    html += '<div style="margin-top:8px;"><button class="pdf-btn pdf-btn-ghost" onclick="document.getElementById(\'pdfImgMulti\').click()" ' + (s.busy ? 'disabled' : '') + '><i class="bi bi-image"></i><span>Pilih gambar</span></button>';
+                    html += '<input type="file" id="pdfImgMulti" accept="image/png,image/jpeg,image/webp,image/gif" multiple style="display:none;" onchange="pdfChooseImages(this)"></div>';
+                    if (s.imgs.length) html += '<div class="pdf-desc" style="margin-top:6px;">' + s.imgs.length + ' gambar siap.</div>';
+                } else if (doc && s.sub === 'pdf2img') {
+                    html += '<div class="pdf-section">' + escapeHtml(doc.name) + ' - ' + doc.pageCount + ' halaman</div>';
+                    html += pdfSegRow(['PNG', 'JPG'], (s.convFormat === 'jpg' ? 'JPG' : 'PNG'), 'convFormat', { 'PNG': 'png', 'JPG': 'jpg' });
+                    html += pdfSegRow(['150', '300'], String(s.convDpi), 'convDpi', null, true);
+                } else if (doc && s.sub === 'extractimg') {
+                    html += '<div class="pdf-section">' + escapeHtml(doc.name) + '</div><div class="pdf-desc">Semua gambar tertanam akan diekstrak ke ZIP.</div>';
+                } else if (s.sub === 'office') {
+                    html += pdfSegRow(['Office ke PDF', 'PDF ke Office'], s.officeDir === 'o2p' ? 'Office ke PDF' : 'PDF ke Office', 'officeDir', { 'Office ke PDF': 'o2p', 'PDF ke Office': 'p2o' });
+                    if (s.officeDir === 'o2p') {
+                        html += '<div style="margin-top:8px;"><button class="pdf-btn pdf-btn-ghost" onclick="document.getElementById(\'pdfOfficeInput\').click()" ' + (s.busy ? 'disabled' : '') + '><i class="bi bi-folder2-open"></i><span>' + (s.officeName ? escapeHtml(s.officeName) : 'Pilih Word/Excel/PowerPoint') + '</span></button>';
+                        html += '<input type="file" id="pdfOfficeInput" accept=".docx,.xlsx,.pptx" style="display:none;" onchange="pdfChooseOffice(this)"></div>';
+                        html += '<div class="pdf-desc" style="margin-top:6px;">Berbasis isi OOXML (.docx/.xlsx/.pptx). Format lama .doc/.xls/.ppt tidak didukung.</div>';
+                    } else {
+                        html += pdfSegRow(['DOCX', 'CSV', 'TXT'], ({ docx: 'DOCX', csv: 'CSV', txt: 'TXT' })[s.officeTarget || 'docx'] || 'DOCX', 'officeTarget', { 'DOCX': 'docx', 'CSV': 'csv', 'TXT': 'txt' });
+                    }
+                } else if (s.sub === 'web2pdf') {
+                    html += '<input class="pdf-input" placeholder="https://contoh.com" value="' + escapeHtml(s.url) + '" oninput="pdfSet(\'url\',this.value)" style="margin-top:8px;">';
+                    html += '<div class="pdf-desc" style="margin-top:6px;">Perangkat memuat halaman ini (butuh internet) lalu menyimpannya jadi PDF.</div>';
+                } else if (s.sub === 'create') {
+                    html += '<input class="pdf-input" placeholder="Judul" value="' + escapeHtml(s.cTitle) + '" oninput="pdfSet(\'cTitle\',this.value)" style="margin-top:8px;">';
+                    html += pdfSegRow(['Kosong', 'Kerangka', 'Surat'], (String(s.cTpl).charAt(0).toUpperCase() + String(s.cTpl).slice(1)), 'cTpl', { 'Kosong': 'kosong', 'Kerangka': 'outline', 'Surat': 'surat' });
+                    html += '<textarea class="pdf-input" rows="8" placeholder="Isi dokumen..." oninput="pdfSet(\'cBody\',this.value)" style="margin-top:6px;">' + escapeHtml(s.cBody) + '</textarea>';
+                    html += '<div class="pdf-desc" style="margin-top:4px;">Pada templat Kerangka, baris diawali # menjadi judul.</div>';
                 }
             }
 
@@ -635,8 +715,18 @@ object PdfToolsWebScript {
             else if (s.sub === 'watermark') runLabel = 'Terapkan tanda air';
             else if (s.sub === 'pagenum') runLabel = 'Beri nomor halaman';
             else if (s.sub === 'overlay') runLabel = 'Buat overlay';
+            else if (s.sub === 'img2pdf') runLabel = 'Buat PDF';
+            else if (s.sub === 'pdf2img') runLabel = 'Ekspor ZIP';
+            else if (s.sub === 'extractimg') runLabel = 'Ekstrak ZIP';
+            else if (s.sub === 'office') runLabel = (s.officeDir === 'o2p') ? 'Buat PDF' : 'Konversi';
+            else if (s.sub === 'web2pdf') runLabel = 'Simpan PDF';
+            else if (s.sub === 'create') runLabel = 'Buat PDF';
             let canRun = (s.sub === 'merge') ? (s.docs.length >= 2) : !!doc;
             if (s.sub === 'overlay') canRun = !!doc && !!s.ovlDoc;
+            else if (s.sub === 'img2pdf') canRun = s.imgs.length > 0;
+            else if (s.sub === 'web2pdf') canRun = !!String(s.url).trim();
+            else if (s.sub === 'create') canRun = !!String(s.cTitle).trim() || !!String(s.cBody).trim();
+            else if (s.sub === 'office') canRun = (s.officeDir === 'o2p') ? !!s.officeId : !!doc;
             html += '<div style="margin-top:14px;"><button class="pdf-btn pdf-btn-primary" onclick="pdfRun()" ' + ((s.busy || !canRun) ? 'disabled' : '') + '><i class="bi bi-check-lg"></i><span>' + runLabel + '</span></button></div>';
 
             if (s.busy) html += '<div class="pdf-status"><i class="bi bi-hourglass-split"></i> ' + escapeHtml(s.status || 'Memproses...') + '</div>';
@@ -646,7 +736,12 @@ object PdfToolsWebScript {
             if (s.results.length) {
                 html += '<div class="pdf-section">Hasil</div>';
                 s.results.forEach(function (oid, i) {
-                    const nm = s.sub === 'split' ? ('bagian_' + (i + 1) + '.pdf') : (meta.title.replace(/[^A-Za-z]+/g, '_').toLowerCase() + '.pdf');
+                    let nm;
+                    if (s.sub === 'split') nm = 'bagian_' + (i + 1) + '.pdf';
+                    else if (s.sub === 'pdf2img') nm = 'halaman_gambar.zip';
+                    else if (s.sub === 'extractimg') nm = 'gambar_tertanam.zip';
+                    else if (s.sub === 'office' && s.officeDir === 'p2o') nm = 'hasil.' + (s.officeTarget || 'docx');
+                    else nm = meta.title.replace(/[^A-Za-z]+/g, '_').toLowerCase() + '.pdf';
                     html += '<div class="pdf-result"><i class="bi bi-file-earmark-pdf" style="color:' + PDF_ACCENT + ';"></i>'
                         + '<span class="pdf-file-name">' + escapeHtml(nm) + '</span>'
                         + '<button class="pdf-btn pdf-btn-primary" style="padding:6px 12px;" onclick="pdfDownload(\'' + oid + '\',\'' + nm + '\')"><i class="bi bi-download"></i><span>Unduh</span></button></div>';

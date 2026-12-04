@@ -51,6 +51,10 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.FontDownload
+import androidx.compose.material.icons.filled.PhotoLibrary
+import androidx.compose.material.icons.filled.SyncAlt
+import androidx.compose.material.icons.filled.Language
+import androidx.compose.material.icons.filled.NoteAdd
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -73,6 +77,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardType
 import com.example.pdf.PdfAnnot
+import com.example.pdf.UrlPdf
 import android.graphics.BitmapFactory
 import java.io.ByteArrayOutputStream
 import androidx.compose.material3.Button
@@ -159,9 +164,11 @@ fun PdfToolsScreen(tool: String) {
     var resultFiles by remember { mutableStateOf<List<File>>(emptyList()) }
     var pendingSave by remember { mutableStateOf<File?>(null) }
 
+    // Simpan "Save as" generik (bisa pdf/zip/docx/txt/csv) via ACTION_CREATE_DOCUMENT.
     val saveLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.CreateDocument("application/pdf")
-    ) { uri ->
+        ActivityResultContracts.StartActivityForResult()
+    ) { res ->
+        val uri = if (res.resultCode == android.app.Activity.RESULT_OK) res.data?.data else null
         val src = pendingSave
         if (uri != null && src != null) {
             scope.launch {
@@ -176,6 +183,15 @@ fun PdfToolsScreen(tool: String) {
                 pendingSave = null
             }
         }
+    }
+    fun saveAs(file: File, mime: String, name: String) {
+        pendingSave = file
+        val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = mime
+            putExtra(Intent.EXTRA_TITLE, name)
+        }
+        saveLauncher.launch(intent)
     }
 
     val pickSingle = rememberLauncherForActivityResult(
@@ -243,6 +259,36 @@ fun PdfToolsScreen(tool: String) {
         if (uri != null) {
             busy = true; statusMsg = "Membaca PDF overlay…"
             scope.launch { overlayOvl = loadDoc(context, uri); busy = false; statusMsg = if (overlayOvl != null) "PDF overlay dimuat." else "Gagal membuka PDF." }
+        }
+    }
+
+    // Pemilih gambar multipel (Gambar->PDF) dan berkas Office (Konverter).
+    var pendingImages by remember { mutableStateOf<((List<ByteArray>) -> Unit)?>(null) }
+    var pendingOffice by remember { mutableStateOf<((File, String) -> Unit)?>(null) }
+    val pickImagesMulti = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        val consumer = pendingImages; pendingImages = null
+        if (!uris.isNullOrEmpty() && consumer != null) {
+            busy = true; statusMsg = "Membaca gambar…"
+            scope.launch {
+                val list = withContext(Dispatchers.IO) {
+                    uris.mapNotNull { u -> runCatching { readUriBytes(context, u) }.getOrNull() }.filter { it.isNotEmpty() }
+                }
+                busy = false
+                if (list.isEmpty()) statusMsg = "Gagal membaca gambar." else { statusMsg = "${list.size} gambar siap"; consumer(list) }
+            }
+        }
+    }
+    val pickOffice = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        val consumer = pendingOffice; pendingOffice = null
+        if (uri != null && consumer != null) {
+            busy = true; statusMsg = "Membaca berkas…"
+            scope.launch {
+                val name = PdfToolsEngine.displayName(context, uri)
+                val ext = name.substringAfterLast('.', "").lowercase()
+                val f = runCatching { withContext(Dispatchers.IO) { PdfToolsEngine.importUriToCacheExt(context, uri, ext) } }.getOrNull()
+                busy = false
+                if (f == null) statusMsg = "Gagal membuka berkas." else consumer(f, ext)
+            }
         }
     }
 
@@ -421,6 +467,40 @@ fun PdfToolsScreen(tool: String) {
                 onPickOverlay = { pickOverlay.launch(arrayOf("application/pdf")) },
                 runTask = runTask
             )
+            "pdf_img2pdf" -> Img2PdfPanel(
+                busy = busy,
+                onPickImages = { consumer -> pendingImages = consumer; pickImagesMulti.launch(arrayOf("image/jpeg", "image/png", "image/webp", "image/gif", "image/bmp")) },
+                runTask = runTask
+            )
+            "pdf_pdf2img" -> Pdf2ImgPanel(
+                doc = doc, busy = busy,
+                onPick = { pickSingle.launch(arrayOf("application/pdf")) },
+                runTask = runTask
+            )
+            "pdf_extractimg" -> ExtractImgPanel(
+                doc = doc, busy = busy,
+                onPick = { pickSingle.launch(arrayOf("application/pdf")) },
+                runTask = runTask
+            )
+            "pdf_office" -> OfficePanel(
+                busy = busy,
+                onPickOffice = { consumer -> pendingOffice = consumer; pickOffice.launch(arrayOf(
+                    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+                    "*/*"
+                )) },
+                onPickPdf = { pickSingle.launch(arrayOf("application/pdf")) },
+                doc = doc, runTask = runTask
+            )
+            "pdf_web2pdf" -> Web2PdfPanel(
+                context = context, busy = busy,
+                runTask = runTask
+            )
+            "pdf_create" -> CreatePdfPanel(
+                busy = busy,
+                runTask = runTask
+            )
         }
 
         // Status / busy.
@@ -440,7 +520,7 @@ fun PdfToolsScreen(tool: String) {
             Spacer(Modifier.height(16.dp))
             ResultCard(
                 name = rf.name,
-                onSave = { pendingSave = rf; saveLauncher.launch(suggestName(tool, rf)) },
+                onSave = { saveAs(rf, mimeFor(rf.name), suggestName(tool, rf)) },
                 onShare = { shareFile(context, rf) },
                 onDismiss = { resultFile = null }
             )
@@ -454,7 +534,7 @@ fun PdfToolsScreen(tool: String) {
             resultFiles.forEachIndexed { idx, f ->
                 ResultCard(
                     name = "Bagian ${idx + 1} • ${f.name}",
-                    onSave = { pendingSave = f; saveLauncher.launch("bagian_${idx + 1}.pdf") },
+                    onSave = { saveAs(f, "application/zip", "bagian_${idx + 1}.pdf") },
                     onShare = { shareFile(context, f) },
                     onDismiss = null
                 )
@@ -959,6 +1039,12 @@ private fun pdfToolTitle(tool: String): String = when (tool) {
     "pdf_pagenum" -> "Nomor Halaman PDF"
     "pdf_redact" -> "Hitamkan PDF"
     "pdf_overlay" -> "Overlay PDF"
+    "pdf_img2pdf" -> "Gambar ke PDF"
+    "pdf_pdf2img" -> "PDF ke Gambar"
+    "pdf_extractimg" -> "Ekstrak Gambar PDF"
+    "pdf_office" -> "Konverter PDF"
+    "pdf_web2pdf" -> "Halaman Web ke PDF"
+    "pdf_create" -> "Buat PDF"
     else -> "PDF Tools"
 }
 
@@ -975,6 +1061,12 @@ private fun pdfToolDesc(tool: String): String = when (tool) {
     "pdf_pagenum" -> "Beri nomor halaman otomatis di header atau footer."
     "pdf_redact" -> "Hitamkan area sensitif sampai tidak bisa dibaca/disalin."
     "pdf_overlay" -> "Tumpuk dua PDF jadi satu lapisan halaman per halaman."
+    "pdf_img2pdf" -> "Ubah satu/beberapa foto (JPG, PNG, dll.) jadi satu PDF."
+    "pdf_pdf2img" -> "Ubah tiap halaman PDF jadi berkas gambar PNG/JPG (dikemas ZIP)."
+    "pdf_extractimg" -> "Ambil semua gambar asli yang tertanam dalam PDF (dikemas ZIP)."
+    "pdf_office" -> "Konversi Word/Excel/PowerPoint bolak-balik dengan PDF."
+    "pdf_web2pdf" -> "Simpan tampilan halaman web (URL) menjadi PDF (butuh internet)."
+    "pdf_create" -> "Buat dokumen PDF baru dari teks/templat sederhana."
     else -> "Kelola berkas PDF sepenuhnya offline."
 }
 
@@ -991,7 +1083,22 @@ private fun pdfToolIcon(tool: String): ImageVector = when (tool) {
     "pdf_pagenum" -> Icons.Default.FormatListNumbered
     "pdf_redact" -> Icons.Default.VisibilityOff
     "pdf_overlay" -> Icons.Default.Layers
+    "pdf_img2pdf" -> Icons.Default.Image
+    "pdf_pdf2img" -> Icons.Default.PhotoLibrary
+    "pdf_extractimg" -> Icons.Default.PictureAsPdf
+    "pdf_office" -> Icons.Default.SyncAlt
+    "pdf_web2pdf" -> Icons.Default.Language
+    "pdf_create" -> Icons.Default.NoteAdd
     else -> Icons.Default.PictureAsPdf
+}
+
+private fun mimeFor(name: String): String = when (name.substringAfterLast('.', "").lowercase()) {
+    "pdf" -> "application/pdf"
+    "zip" -> "application/zip"
+    "docx" -> "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+    "csv" -> "text/csv"
+    "txt" -> "text/plain"
+    else -> "application/pdf"
 }
 
 // ---------------------------------------------------------------------------
@@ -1480,5 +1587,147 @@ private fun OverlayPanel(
         runTask("Menumpuk overlay…") { PdfToolsEngine.overlay(context, base.file, ovl.file) }
     }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
         Icon(Icons.Default.Layers, null, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text("Buat Overlay")
+    }
+}
+
+@Composable
+private fun Img2PdfPanel(
+    busy: Boolean,
+    onPickImages: (((List<ByteArray>) -> Unit)) -> Unit,
+    runTask: (String, suspend () -> File) -> Unit
+) {
+    val context = LocalContext.current
+    var imgs by remember { mutableStateOf<List<ByteArray>>(emptyList()) }
+    OutlinedButton(onClick = { onPickImages { imgs = it } }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
+        Icon(Icons.Default.Image, null, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(8.dp))
+        Text(if (imgs.isEmpty()) "Pilih beberapa gambar" else "${imgs.size} gambar dipilih")
+    }
+    Spacer(Modifier.height(8.dp))
+    Text("Tiap gambar jadi satu halaman, urutan sesuai pemilihan.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Spacer(Modifier.height(12.dp))
+    Button(onClick = { runTask("Mengonversi gambar ke PDF…") { PdfToolsEngine.imagesToPdf(context, imgs) } },
+        enabled = !busy && imgs.isNotEmpty(), modifier = Modifier.fillMaxWidth()) {
+        Icon(Icons.Default.PictureAsPdf, null, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text("Ubah ke PDF")
+    }
+}
+
+@Composable
+private fun Pdf2ImgPanel(
+    doc: PdfDocState?, busy: Boolean, onPick: () -> Unit,
+    runTask: (String, suspend () -> File) -> Unit
+) {
+    val context = LocalContext.current
+    PickRow("Pilih PDF yang mau diubah ke gambar", doc?.name, busy, onPick)
+    if (doc == null) { EmptyHint("Pilih satu berkas PDF untuk memulai."); return }
+    var format by remember { mutableStateOf("png") }
+    var dpi by remember { mutableStateOf("150") }
+    Spacer(Modifier.height(8.dp))
+    Text("Format:", fontSize = 13.sp)
+    SegRow(listOf("PNG", "JPG"), if (format == "jpg") "JPG" else "PNG") { format = if (it == "JPG") "jpg" else "png" }
+    Spacer(Modifier.height(6.dp))
+    Text("Resolusi (DPI):", fontSize = 13.sp)
+    SegRow(listOf("150", "300"), dpi) { dpi = it }
+    Spacer(Modifier.height(12.dp))
+    Button(onClick = { runTask("Merender ${doc.pageCount} halaman…") { PdfToolsEngine.pdfToImages(context, doc.file, format, dpi.toInt()) } },
+        enabled = !busy, modifier = Modifier.fillMaxWidth()) {
+        Icon(Icons.Default.PhotoLibrary, null, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text("Ekspor ${doc.pageCount} gambar (ZIP)")
+    }
+}
+
+@Composable
+private fun ExtractImgPanel(
+    doc: PdfDocState?, busy: Boolean, onPick: () -> Unit,
+    runTask: (String, suspend () -> File) -> Unit
+) {
+    val context = LocalContext.current
+    PickRow("Pilih PDF untuk diambil gambarnya", doc?.name, busy, onPick)
+    if (doc == null) { EmptyHint("Pilih satu berkas PDF untuk memulai."); return }
+    Spacer(Modifier.height(8.dp))
+    Text("Mengambil semua gambar asli yang tertanam di dalam PDF (dikemas ZIP).", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Spacer(Modifier.height(12.dp))
+    Button(onClick = { runTask("Mengekstrak gambar…") { PdfToolsEngine.extractImages(context, doc.file) } },
+        enabled = !busy, modifier = Modifier.fillMaxWidth()) {
+        Icon(Icons.Default.PictureAsPdf, null, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text("Ekstrak Gambar (ZIP)")
+    }
+}
+
+@Composable
+private fun OfficePanel(
+    busy: Boolean,
+    onPickOffice: (((File, String) -> Unit)) -> Unit,
+    onPickPdf: () -> Unit,
+    doc: PdfDocState?,
+    runTask: (String, suspend () -> File) -> Unit
+) {
+    val context = LocalContext.current
+    var dir by remember { mutableStateOf("o2p") }
+    var officeFile by remember { mutableStateOf<File?>(null) }
+    var officeKind by remember { mutableStateOf("") }
+    SegRow(listOf("Office ke PDF", "PDF ke Office"), if (dir == "o2p") "Office ke PDF" else "PDF ke Office") {
+        dir = if (it == "Office ke PDF") "o2p" else "p2o"
+    }
+    Spacer(Modifier.height(10.dp))
+    if (dir == "o2p") {
+        OutlinedButton(onClick = { onPickOffice { f, ext -> officeFile = f; officeKind = ext } }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
+            Icon(Icons.Default.FolderOpen, null, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(8.dp))
+            Text(if (officeFile == null) "Pilih Word/Excel/PowerPoint" else officeFile!!.name)
+        }
+        Spacer(Modifier.height(6.dp))
+        Text("Berbasis isi OOXML (.docx/.xlsx/.pptx). Format lama .doc/.xls/.ppt tidak didukung. Hasil mempertahankan teks, paragraf, heading, dan tabel — bukan tata letak piksel penuh.", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.height(12.dp))
+        Button(onClick = {
+            val f = officeFile ?: return@Button
+            runTask("Mengonversi ke PDF…") { PdfToolsEngine.officeToPdf(context, f, officeKind) }
+        }, enabled = !busy && officeFile != null, modifier = Modifier.fillMaxWidth()) {
+            Icon(Icons.Default.SyncAlt, null, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text("Buat PDF")
+        }
+    } else {
+        PickRow("Pilih PDF untuk diubah ke Word/CSV/TXT", doc?.name, busy, onPickPdf)
+        if (doc == null) { EmptyHint("Pilih satu berkas PDF untuk memulai."); return }
+        Spacer(Modifier.height(12.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Button(onClick = { runTask("Membuat DOCX…") { PdfToolsEngine.pdfToDocx(context, doc.file) } }, enabled = !busy) { Text("DOCX") }
+            OutlinedButton(onClick = { runTask("Membuat CSV…") { PdfToolsEngine.pdfToCsv(context, doc.file) } }, enabled = !busy) { Text("CSV") }
+            OutlinedButton(onClick = { runTask("Membuat TXT…") { PdfToolsEngine.pdfToText(context, doc.file) } }, enabled = !busy) { Text("TXT") }
+        }
+    }
+}
+
+@Composable
+private fun Web2PdfPanel(
+    context: android.content.Context, busy: Boolean,
+    runTask: (String, suspend () -> File) -> Unit
+) {
+    var url by remember { mutableStateOf("") }
+    OutlinedTextField(value = url, onValueChange = { url = it }, label = { Text("Alamat web (URL)") }, placeholder = { Text("mis. https://contoh.com") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+    Spacer(Modifier.height(6.dp))
+    Text("HP akan memuat halaman ini lalu menyimpannya jadi PDF. Butuh koneksi internet.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Spacer(Modifier.height(12.dp))
+    Button(onClick = { runTask("Memuat halaman & membuat PDF…") { UrlPdf.render(context, url) } },
+        enabled = !busy && url.isNotBlank(), modifier = Modifier.fillMaxWidth()) {
+        Icon(Icons.Default.Language, null, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text("Simpan Halaman ke PDF")
+    }
+}
+
+@Composable
+private fun CreatePdfPanel(
+    busy: Boolean,
+    runTask: (String, suspend () -> File) -> Unit
+) {
+    val context = LocalContext.current
+    var title by remember { mutableStateOf("") }
+    var body by remember { mutableStateOf("") }
+    var template by remember { mutableStateOf("kosong") }
+    OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text("Judul") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+    Spacer(Modifier.height(8.dp))
+    Text("Templat:", fontSize = 13.sp)
+    SegRow(listOf("Kosong", "Kerangka", "Surat"), template.replaceFirstChar { it.uppercase() }) { template = it.lowercase() }
+    Spacer(Modifier.height(8.dp))
+    OutlinedTextField(value = body, onValueChange = { body = it }, label = { Text("Isi dokumen") }, minLines = 6, modifier = Modifier.fillMaxWidth())
+    if (template == "outline") Text("Baris diawali # menjadi judul bagian.", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Spacer(Modifier.height(12.dp))
+    Button(onClick = { runTask("Membuat PDF…") { PdfToolsEngine.createPdf(context, title, body, template) } },
+        enabled = !busy && (title.isNotBlank() || body.isNotBlank()), modifier = Modifier.fillMaxWidth()) {
+        Icon(Icons.Default.NoteAdd, null, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text("Buat PDF")
     }
 }

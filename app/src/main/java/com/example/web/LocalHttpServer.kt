@@ -2244,6 +2244,20 @@ class LocalHttpServer(
                     pdfStore[id] = f
                     sendJsonResponse(output, JSONObject().put("success", true).put("id", id).put("pageCount", pages).toString())
                 }
+                path == "/api/pdf/open_any" && method == "POST" -> {
+                    val o = JSONObject(body)
+                    val b64 = o.optString("b64")
+                    if (b64.isBlank()) { sendJsonResponse(output, JSONObject().put("success", false).put("message", "Berkas kosong").toString(), 400); return }
+                    val bytes = android.util.Base64.decode(b64, android.util.Base64.DEFAULT)
+                    val name = o.optString("name", "berkas")
+                    val ext = name.substringAfterLast('.', "bin").lowercase()
+                    val dir = java.io.File(context.cacheDir, "pdf_tools"); if (!dir.exists()) dir.mkdirs()
+                    val id = java.util.UUID.randomUUID().toString()
+                    val f = java.io.File(dir, "any_" + id + "." + ext)
+                    f.writeBytes(bytes)
+                    pdfStore[id] = f
+                    sendJsonResponse(output, JSONObject().put("success", true).put("id", id).put("name", name).put("ext", ext).toString())
+                }
                 path == "/api/pdf/thumb" && method == "GET" -> {
                     val id = queryParams["id"] ?: ""
                     val page = (queryParams["page"] ?: "0").toIntOrNull() ?: 0
@@ -2261,6 +2275,17 @@ class LocalHttpServer(
                         val files = (0 until ids.length()).mapNotNull { pdfStore[ids.getString(it)] }
                         if (files.size < 2) { sendJsonResponse(output, JSONObject().put("success", false).put("message", "Pilih minimal 2 PDF").toString(), 400); return }
                         val out = com.example.pdf.PdfToolsEngine.merge(context, files)
+                        sendJsonResponse(output, JSONObject().put("success", true).put("outIds", JSONArray().put(pdfRegister(out))).toString())
+                    } else if (tool == "img2pdf") {
+                        val arr = o.getJSONArray("imgs")
+                        val imgs = (0 until arr.length()).map { android.util.Base64.decode(arr.getString(it), android.util.Base64.DEFAULT) }
+                        val out = com.example.pdf.PdfToolsEngine.imagesToPdf(context, imgs)
+                        sendJsonResponse(output, JSONObject().put("success", true).put("outIds", JSONArray().put(pdfRegister(out))).toString())
+                    } else if (tool == "web2pdf") {
+                        val out = com.example.pdf.UrlPdf.render(context, o.optString("url"))
+                        sendJsonResponse(output, JSONObject().put("success", true).put("outIds", JSONArray().put(pdfRegister(out))).toString())
+                    } else if (tool == "create") {
+                        val out = com.example.pdf.PdfToolsEngine.createPdf(context, o.optString("title"), o.optString("body"), o.optString("template", "kosong"))
                         sendJsonResponse(output, JSONObject().put("success", true).put("outIds", JSONArray().put(pdfRegister(out))).toString())
                     } else {
                         val id = o.optString("id")
@@ -2354,6 +2379,23 @@ class LocalHttpServer(
                                 if (of == null || !of.exists()) { sendJsonResponse(output, JSONObject().put("success", false).put("message", "Berkas overlay tidak ada").toString(), 400); return }
                                 outIds.put(pdfRegister(com.example.pdf.PdfToolsEngine.overlay(context, src, of)))
                             }
+                            "pdf2img" -> {
+                                outIds.put(pdfRegister(com.example.pdf.PdfToolsEngine.pdfToImages(context, src, o.optString("format", "png"), o.optInt("dpi", 150))))
+                            }
+                            "extractimg" -> {
+                                outIds.put(pdfRegister(com.example.pdf.PdfToolsEngine.extractImages(context, src)))
+                            }
+                            "office2pdf" -> {
+                                val ext = src.name.substringAfterLast('.', "")
+                                outIds.put(pdfRegister(com.example.pdf.PdfToolsEngine.officeToPdf(context, src, ext)))
+                            }
+                            "pdf2office" -> {
+                                when (o.optString("target", "docx")) {
+                                    "csv" -> outIds.put(pdfRegister(com.example.pdf.PdfToolsEngine.pdfToCsv(context, src)))
+                                    "txt" -> outIds.put(pdfRegister(com.example.pdf.PdfToolsEngine.pdfToText(context, src)))
+                                    else -> outIds.put(pdfRegister(com.example.pdf.PdfToolsEngine.pdfToDocx(context, src)))
+                                }
+                            }
                             else -> { sendJsonResponse(output, JSONObject().put("success", false).put("message", "Alat tidak dikenal").toString(), 400); return }
                         }
                         sendJsonResponse(output, JSONObject().put("success", true).put("outIds", outIds).toString())
@@ -2363,7 +2405,14 @@ class LocalHttpServer(
                     val id = queryParams["id"] ?: ""
                     val f = pdfStore[id]
                     if (f == null || !f.exists()) { sendResponse(output, 404, "Not Found", "text/plain", "no file"); return }
-                    sendBinaryResponse(output, 200, "OK", "application/pdf", f.readBytes(), cacheable = false)
+                    val mime = when (f.name.substringAfterLast('.', "").lowercase()) {
+                        "zip" -> "application/zip"
+                        "docx" -> "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                        "csv" -> "text/csv"
+                        "txt" -> "text/plain"
+                        else -> "application/pdf"
+                    }
+                    sendBinaryResponse(output, 200, "OK", mime, f.readBytes(), cacheable = false)
                 }
                 else -> sendResponse(output, 404, "Not Found", "text/plain", "404 Not Found")
             }
@@ -12630,6 +12679,30 @@ class LocalHttpServer(
                             <i class="bi bi-layers fs-5" style="color: #D32F2F;"></i>
                             <span class="nav-text">Overlay PDF</span>
                         </div>
+                        <div class="nav-link-item" onclick="switchTab('pdf_img2pdf', this)" data-title="Gambar ke PDF">
+                            <i class="bi bi-image fs-5" style="color: #D32F2F;"></i>
+                            <span class="nav-text">Gambar ke PDF</span>
+                        </div>
+                        <div class="nav-link-item" onclick="switchTab('pdf_pdf2img', this)" data-title="PDF ke Gambar">
+                            <i class="bi bi-images fs-5" style="color: #D32F2F;"></i>
+                            <span class="nav-text">PDF ke Gambar</span>
+                        </div>
+                        <div class="nav-link-item" onclick="switchTab('pdf_extractimg', this)" data-title="Ekstrak Gambar PDF">
+                            <i class="bi bi-file-earmark-image fs-5" style="color: #D32F2F;"></i>
+                            <span class="nav-text">Ekstrak Gambar PDF</span>
+                        </div>
+                        <div class="nav-link-item" onclick="switchTab('pdf_office', this)" data-title="Konverter PDF">
+                            <i class="bi bi-arrow-repeat fs-5" style="color: #D32F2F;"></i>
+                            <span class="nav-text">Konverter PDF</span>
+                        </div>
+                        <div class="nav-link-item" onclick="switchTab('pdf_web2pdf', this)" data-title="Halaman Web ke PDF">
+                            <i class="bi bi-globe2 fs-5" style="color: #D32F2F;"></i>
+                            <span class="nav-text">Halaman Web ke PDF</span>
+                        </div>
+                        <div class="nav-link-item" onclick="switchTab('pdf_create', this)" data-title="Buat PDF">
+                            <i class="bi bi-file-earmark-plus fs-5" style="color: #D32F2F;"></i>
+                            <span class="nav-text">Buat PDF</span>
+                        </div>
                     </div>
                 </div>
 
@@ -14255,6 +14328,12 @@ class LocalHttpServer(
                 else if (currentTab === 'pdf_pagenum') { if (window.loadPdf) window.loadPdf('pagenum'); }
                 else if (currentTab === 'pdf_redact') { if (window.loadPdf) window.loadPdf('redact'); }
                 else if (currentTab === 'pdf_overlay') { if (window.loadPdf) window.loadPdf('overlay'); }
+                else if (currentTab === 'pdf_img2pdf') { if (window.loadPdf) window.loadPdf('img2pdf'); }
+                else if (currentTab === 'pdf_pdf2img') { if (window.loadPdf) window.loadPdf('pdf2img'); }
+                else if (currentTab === 'pdf_extractimg') { if (window.loadPdf) window.loadPdf('extractimg'); }
+                else if (currentTab === 'pdf_office') { if (window.loadPdf) window.loadPdf('office'); }
+                else if (currentTab === 'pdf_web2pdf') { if (window.loadPdf) window.loadPdf('web2pdf'); }
+                else if (currentTab === 'pdf_create') { if (window.loadPdf) window.loadPdf('create'); }
             else if (currentTab === 'my_apps') loadMyApps();
             else if (currentTab === 'quran') loadQuran();
             else if (currentTab === 'pembukuan') loadPembukuan();

@@ -23,6 +23,10 @@ import androidx.activity.viewModels
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DashboardCustomize
 import androidx.compose.material.icons.filled.Draw
+import androidx.compose.material.icons.filled.PhotoLibrary
+import androidx.compose.material.icons.filled.SyncAlt
+import androidx.compose.material.icons.filled.Language
+import androidx.compose.material.icons.filled.NoteAdd
 import androidx.compose.material.icons.filled.WaterDrop
 import androidx.compose.material.icons.filled.FormatListNumbered
 import androidx.compose.material.icons.filled.VisibilityOff
@@ -2238,7 +2242,13 @@ fun MainAppContent(viewModel: MainViewModel, desktopMode: Boolean = false) {
                                     Triple("pdf_watermark", "Tambah Tanda Air", Icons.Default.WaterDrop),
                                     Triple("pdf_pagenum", "Tambah Nomor Halaman", Icons.Default.FormatListNumbered),
                                     Triple("pdf_redact", "Hitamkan PDF", Icons.Default.VisibilityOff),
-                                    Triple("pdf_overlay", "Overlay PDF", Icons.Default.Layers)
+                                    Triple("pdf_overlay", "Overlay PDF", Icons.Default.Layers),
+                                    Triple("pdf_img2pdf", "Gambar ke PDF", Icons.Default.Image),
+                                    Triple("pdf_pdf2img", "PDF ke Gambar", Icons.Default.PhotoLibrary),
+                                    Triple("pdf_extractimg", "Ekstrak Gambar PDF", Icons.Default.FileDownload),
+                                    Triple("pdf_office", "Konverter PDF", Icons.Default.SyncAlt),
+                                    Triple("pdf_web2pdf", "Halaman Web ke PDF", Icons.Default.Language),
+                                    Triple("pdf_create", "Buat PDF", Icons.Default.NoteAdd)
                                 ).forEach { (route, title, iconVec) ->
                                     val isSelected = viewModel.currentRoute == route
                                     NavigationDrawerItem(
@@ -4473,6 +4483,12 @@ fun MainAppContent(viewModel: MainViewModel, desktopMode: Boolean = false) {
                                     "pdf_pagenum" -> com.example.ui.screens.PdfToolsScreen(tool = "pdf_pagenum")
                                     "pdf_redact" -> com.example.ui.screens.PdfToolsScreen(tool = "pdf_redact")
                                     "pdf_overlay" -> com.example.ui.screens.PdfToolsScreen(tool = "pdf_overlay")
+                                    "pdf_img2pdf" -> com.example.ui.screens.PdfToolsScreen(tool = "pdf_img2pdf")
+                                    "pdf_pdf2img" -> com.example.ui.screens.PdfToolsScreen(tool = "pdf_pdf2img")
+                                    "pdf_extractimg" -> com.example.ui.screens.PdfToolsScreen(tool = "pdf_extractimg")
+                                    "pdf_office" -> com.example.ui.screens.PdfToolsScreen(tool = "pdf_office")
+                                    "pdf_web2pdf" -> com.example.ui.screens.PdfToolsScreen(tool = "pdf_web2pdf")
+                                    "pdf_create" -> com.example.ui.screens.PdfToolsScreen(tool = "pdf_create")
                         "manajemen_akun" -> com.example.ui.screens.ManajemenAkunScreen(
                             viewModel = viewModel,
                             onBack = { viewModel.currentRoute = "profil" },
