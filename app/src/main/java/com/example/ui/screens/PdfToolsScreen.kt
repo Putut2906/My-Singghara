@@ -40,6 +40,41 @@ import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.SwapVert
 import androidx.compose.material.icons.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Draw
+import androidx.compose.material.icons.filled.Layers
+import androidx.compose.material.icons.filled.FormatListNumbered
+import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material.icons.filled.WaterDrop
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.FontDownload
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRow
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
+import com.example.pdf.PdfAnnot
+import android.graphics.BitmapFactory
+import java.io.ByteArrayOutputStream
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -112,6 +147,11 @@ fun PdfToolsScreen(tool: String) {
     var rangesText by remember(tool) { mutableStateOf("") }            // pisahkan
     var splitPerPage by remember(tool) { mutableStateOf(false) }
 
+    // Item anotasi untuk Sunting / Watermark / Redaksi (diisi lewat editor drag).
+    val editItems = remember(tool) { mutableStateListOf<AnnotItem>() }
+    val wmItems = remember(tool) { mutableStateListOf<AnnotItem>() }
+    val redactItems = remember(tool) { mutableStateListOf<AnnotItem>() }
+
     // Hasil.
     var busy by remember { mutableStateOf(false) }
     var statusMsg by remember { mutableStateOf<String?>(null) }
@@ -148,6 +188,7 @@ fun PdfToolsScreen(tool: String) {
                 doc = loaded
                 selected.clear()
                 rotations.clear()
+                editItems.clear(); wmItems.clear(); redactItems.clear()
                 order = (0 until (loaded?.pageCount ?: 0)).toList()
                 busy = false
                 statusMsg = if (loaded == null) "Gagal membuka PDF." else "${loaded.name} • ${loaded.pageCount} halaman"
@@ -166,6 +207,50 @@ fun PdfToolsScreen(tool: String) {
                 busy = false
                 statusMsg = "${mergeDocs.size} berkas dimuat (${mergeDocs.sumOf { it.pageCount }} halaman)"
             }
+        }
+    }
+
+    // State untuk Overlay (dua berkas) + konsumen hasil pilih gambar.
+    var overlayBase by remember(tool) { mutableStateOf<PdfDocState?>(null) }
+    var overlayOvl by remember(tool) { mutableStateOf<PdfDocState?>(null) }
+    var pendingImage by remember { mutableStateOf<((ByteArray) -> Unit)?>(null) }
+
+    val pickImage = rememberLauncherForActivityResult(
+        ActivityResultContracts.GetContent()
+    ) { uri ->
+        val consumer = pendingImage
+        pendingImage = null
+        if (uri != null && consumer != null) {
+            busy = true; statusMsg = "Membaca gambar…"
+            scope.launch {
+                val bytes = runCatching {
+                    withContext(Dispatchers.IO) { readUriBytes(context, uri) }
+                }.getOrNull()
+                busy = false
+                if (bytes == null || bytes.isEmpty()) statusMsg = "Gagal membaca gambar."
+                else { statusMsg = "Gambar siap (${bytes.size / 1024} KB)"; consumer(bytes) }
+            }
+        }
+    }
+
+    val pickBase = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            busy = true; statusMsg = "Membaca PDF dasar…"
+            scope.launch { overlayBase = loadDoc(context, uri); busy = false; statusMsg = if (overlayBase != null) "PDF dasar dimuat." else "Gagal membuka PDF." }
+        }
+    }
+    val pickOverlay = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            busy = true; statusMsg = "Membaca PDF overlay…"
+            scope.launch { overlayOvl = loadDoc(context, uri); busy = false; statusMsg = if (overlayOvl != null) "PDF overlay dimuat." else "Gagal membuka PDF." }
+        }
+    }
+
+    // Jalankan operasi engine di latar + kelola busy/status/hasil untuk panel baru.
+    val runTask: (String, suspend () -> File) -> Unit = { label, block ->
+        busy = true; statusMsg = label
+        scope.launch {
+            runTool({ statusMsg = it }, { busy = it }) { block() }?.let { resultFile = it }
         }
     }
 
@@ -300,6 +385,41 @@ fun PdfToolsScreen(tool: String) {
                         }?.let { resultFile = it }
                     }
                 }
+            )
+            "pdf_edit" -> EditPanel(
+                doc = doc, items = editItems, busy = busy,
+                onPick = { pickSingle.launch(arrayOf("application/pdf")) },
+                onPickImage = { consumer -> pendingImage = consumer; pickImage.launch("image/*") },
+                runTask = runTask
+            )
+            "pdf_sign" -> SignPanel(
+                doc = doc, busy = busy,
+                onPick = { pickSingle.launch(arrayOf("application/pdf")) },
+                onPickImage = { consumer -> pendingImage = consumer; pickImage.launch("image/*") },
+                runTask = runTask
+            )
+            "pdf_watermark" -> WatermarkPanel(
+                doc = doc, items = wmItems, busy = busy,
+                onPick = { pickSingle.launch(arrayOf("application/pdf")) },
+                onPickImage = { consumer -> pendingImage = consumer; pickImage.launch("image/*") },
+                runTask = runTask
+            )
+            "pdf_pagenum" -> PageNumPanel(
+                doc = doc, busy = busy,
+                onPick = { pickSingle.launch(arrayOf("application/pdf")) },
+                runTask = runTask
+            )
+            "pdf_redact" -> RedactPanel(
+                doc = doc, items = redactItems, busy = busy,
+                onPick = { pickSingle.launch(arrayOf("application/pdf")) },
+                onApply = { f -> scope.launch { doc = loadDocFromFile(context, f); redactItems.clear() } },
+                runTask = runTask
+            )
+            "pdf_overlay" -> OverlayPanel(
+                base = overlayBase, ovl = overlayOvl, busy = busy,
+                onPickBase = { pickBase.launch(arrayOf("application/pdf")) },
+                onPickOverlay = { pickOverlay.launch(arrayOf("application/pdf")) },
+                runTask = runTask
             )
         }
 
@@ -782,6 +902,18 @@ private suspend fun loadDoc(context: android.content.Context, uri: Uri): PdfDocS
 
 private fun LogW(msg: String) = Log.w("PdfToolsScreen", msg)
 
+private suspend fun loadDocFromFile(context: android.content.Context, file: File): PdfDocState? = withContext(Dispatchers.IO) {
+    runCatching {
+        val count = PdfToolsEngine.pageCount(file)
+        val thumbs = PdfToolsEngine.renderThumbnails(file, 260)
+        PdfDocState(file, file.name, count, thumbs)
+    }.onFailure { LogW("loadDocFromFile gagal: ${it.message}") }.getOrNull()
+}
+
+private fun readUriBytes(context: android.content.Context, uri: Uri): ByteArray {
+    return context.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: ByteArray(0)
+}
+
 private fun parseRanges(text: String, total: Int): List<IntRange> {
     val out = ArrayList<IntRange>()
     for (token in text.split(',', ';', ' ')) {
@@ -821,6 +953,12 @@ private fun pdfToolTitle(tool: String): String = when (tool) {
     "pdf_delete" -> "Hapus Halaman PDF"
     "pdf_extract" -> "Ekstrak Halaman PDF"
     "pdf_rotate" -> "Putar Halaman PDF"
+    "pdf_edit" -> "Sunting PDF"
+    "pdf_sign" -> "Tanda Tangani PDF"
+    "pdf_watermark" -> "Tanda Air PDF"
+    "pdf_pagenum" -> "Nomor Halaman PDF"
+    "pdf_redact" -> "Hitamkan PDF"
+    "pdf_overlay" -> "Overlay PDF"
     else -> "PDF Tools"
 }
 
@@ -831,6 +969,12 @@ private fun pdfToolDesc(tool: String): String = when (tool) {
     "pdf_delete" -> "Buang halaman yang tidak diperlukan."
     "pdf_extract" -> "Ambil halaman tertentu jadi PDF baru."
     "pdf_rotate" -> "Putar halaman 90°/180° untuk memperbaiki orientasi."
+    "pdf_edit" -> "Tambah teks, gambar, coretan, dan bentuk langsung di halaman."
+    "pdf_sign" -> "Bubuhkan tanda tangan gambar/tulisan tangan ke dokumen."
+    "pdf_watermark" -> "Tempel teks/gambar transparan sebagai penanda dokumen."
+    "pdf_pagenum" -> "Beri nomor halaman otomatis di header atau footer."
+    "pdf_redact" -> "Hitamkan area sensitif sampai tidak bisa dibaca/disalin."
+    "pdf_overlay" -> "Tumpuk dua PDF jadi satu lapisan halaman per halaman."
     else -> "Kelola berkas PDF sepenuhnya offline."
 }
 
@@ -841,5 +985,500 @@ private fun pdfToolIcon(tool: String): ImageVector = when (tool) {
     "pdf_delete" -> Icons.Default.Delete
     "pdf_extract" -> Icons.Default.FileDownload
     "pdf_rotate" -> Icons.Default.RotateRight
+    "pdf_edit" -> Icons.Default.Edit
+    "pdf_sign" -> Icons.Default.Draw
+    "pdf_watermark" -> Icons.Default.WaterDrop
+    "pdf_pagenum" -> Icons.Default.FormatListNumbered
+    "pdf_redact" -> Icons.Default.VisibilityOff
+    "pdf_overlay" -> Icons.Default.Layers
     else -> Icons.Default.PictureAsPdf
+}
+
+// ---------------------------------------------------------------------------
+// 6 ALAT BARU: Sunting, Tanda tangan, Watermark, Nomor halaman, Redaksi, Overlay
+// ---------------------------------------------------------------------------
+
+/** Item anotasi pada editor. kind: 0=teks,1=gambar,2=persegi,3=garis. mode utk kind=2: 0 isi,1 garis,2 stabilo,3 coretan,4 garis-bawah. */
+private data class AnnotItem(
+    val kind: Int, val page: Int,
+    val fx: Float, val fy: Float, val fw: Float, val fh: Float,
+    val text: String = "", val fontSize: Float = 14f,
+    val color: Int = 0xFF111111.toInt(),
+    val bold: Boolean = false, val italic: Boolean = false,
+    val alpha: Float = 1f, val mode: Int = 0, val bytes: ByteArray? = null
+)
+
+private fun AnnotItem.toAnnot(): PdfAnnot = PdfAnnot(
+    kind = kind, page = page, x = fx, y = fy, w = fw, h = fh,
+    text = text, fontSize = fontSize, bold = bold, italic = italic,
+    rotate = 0, alpha = alpha,
+    r = (color shr 16) and 0xFF, g = (color shr 8) and 0xFF, b = color and 0xFF,
+    lineWidth = 2f, mode = mode, imageBytes = bytes
+)
+
+private fun labelKind(it: AnnotItem): String = when (it.kind) {
+    0 -> "Teks"
+    1 -> "Gambar"
+    3 -> "Garis"
+    else -> when (it.mode) { 2 -> "Stabilo"; 3 -> "Coretan"; 4 -> "Garis bawah"; 1 -> "Kotak"; else -> "Blok" }
+}
+
+@Composable
+private fun SmallBtn(text: String, onClick: () -> Unit, enabled: Boolean = true) {
+    OutlinedButton(
+        onClick = onClick, enabled = enabled,
+        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp)
+    ) { Text(text, fontSize = 12.sp, maxLines = 1) }
+}
+
+@Composable
+private fun PageNav(total: Int, page: Int, onSet: (Int) -> Unit) {
+    val p = page.coerceIn(0, (total - 1).coerceAtLeast(0))
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        IconButton(onClick = { if (p > 0) onSet(p - 1) }, enabled = p > 0, modifier = Modifier.size(36.dp)) {
+            Icon(Icons.Default.KeyboardArrowLeft, "Sebelumnya")
+        }
+        Text("Halaman ${p + 1} / $total", fontSize = 13.sp, modifier = Modifier.weight(1f), textAlign = TextAlign.Center)
+        IconButton(onClick = { if (p < total - 1) onSet(p + 1) }, enabled = p < total - 1, modifier = Modifier.size(36.dp)) {
+            Icon(Icons.Default.KeyboardArrowRight, "Berikutnya")
+        }
+    }
+}
+
+@Composable
+private fun SegRow(options: List<String>, selected: String, onPick: (String) -> Unit) {
+    Row(horizontalArrangement = Arrangement.spacedBy(5.dp), modifier = Modifier.fillMaxWidth()) {
+        options.forEach { o ->
+            val on = o == selected
+            OutlinedButton(
+                onClick = { onPick(o) }, modifier = Modifier.weight(1f),
+                colors = ButtonDefaults.outlinedButtonColors(
+                    containerColor = if (on) MaterialTheme.colorScheme.primaryContainer else Color.Transparent
+                ),
+                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp)
+            ) { Text(o, fontSize = 11.sp, maxLines = 1, textAlign = TextAlign.Center) }
+        }
+    }
+}
+
+@Composable
+private fun PageAnnotator(
+    bmp: Bitmap?,
+    allItems: List<AnnotItem>,
+    page: Int,
+    selGlobal: Int,
+    onSelect: (Int) -> Unit,
+    onDrag: (Int, Float, Float) -> Unit,
+    onResize: (Int, Float, Float) -> Unit
+) {
+    val density = LocalDensity.current
+    var box by remember { mutableStateOf(IntSize.Zero) }
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(Color.White, RoundedCornerShape(8.dp))
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(8.dp))
+            .onSizeChanged { box = it }
+    ) {
+        if (bmp != null) {
+            Image(bmp.asImageBitmap(), null, Modifier.fillMaxWidth(), contentScale = ContentScale.FillWidth)
+        } else {
+            Box(Modifier.fillMaxWidth().height(360.dp), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
+            }
+        }
+        if (box.width > 0 && box.height > 0) {
+            val shown = allItems.withIndex().filter { it.value.page == page }
+            shown.forEach { (gi, it) ->
+                val wPx = (it.fw * box.width).coerceAtLeast(10f)
+                val hPx = (it.fh * box.height).coerceAtLeast(10f)
+                val wDp = with(density) { wPx.toDp() }
+                val hDp = with(density) { hPx.toDp() }
+                val c = Color(it.color)
+                Box(
+                    modifier = Modifier
+                        .offset { IntOffset((it.fx * box.width).toInt(), (it.fy * box.height).toInt()) }
+                        .size(width = wDp, height = hDp)
+                        .pointerInput(gi, allItems.size) {
+                            detectDragGestures(
+                                onDragStart = { onSelect(gi) },
+                                onDrag = { change, drag ->
+                                    onDrag(gi, drag.x / box.width, drag.y / box.height); change.consume()
+                                }
+                            )
+                        }
+                        .border(
+                            if (gi == selGlobal) 2.dp else 1.dp,
+                            if (gi == selGlobal) MaterialTheme.colorScheme.primary else Color.Gray,
+                            RoundedCornerShape(2.dp)
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    when (it.kind) {
+                        0 -> Text(it.text, fontSize = it.fontSize.sp, color = c, fontWeight = if (it.bold) FontWeight.Bold else FontWeight.Normal, maxLines = 1, textAlign = TextAlign.Center)
+                        1 -> {
+                            val ib = remember(gi, it) { it.bytes?.let { b -> BitmapFactory.decodeByteArray(b, 0, b.size) } }
+                            if (ib != null) Image(ib.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+                        }
+                        2 -> {
+                            val fillMod = if (it.mode == 0 || it.mode == 2)
+                                Modifier.background(c.copy(alpha = if (it.mode == 2) 0.45f else it.alpha), RoundedCornerShape(2.dp))
+                            else Modifier
+                            Box(Modifier.fillMaxSize().then(fillMod))
+                        }
+                        3 -> Canvas(Modifier.fillMaxSize()) { drawLine(c, Offset(0f, 0f), Offset(size.width, size.height), strokeWidth = 3f) }
+                    }
+                }
+                if (gi == selGlobal) {
+                    Box(
+                        modifier = Modifier
+                            .offset { IntOffset(((it.fx + it.fw) * box.width).toInt() - 12, ((it.fy + it.fh) * box.height).toInt() - 12) }
+                            .size(24.dp)
+                            .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(12.dp))
+                            .pointerInput(gi, allItems.size) {
+                                detectDragGestures(onDrag = { change, drag ->
+                                    onResize(gi, drag.x / box.width, drag.y / box.height); change.consume()
+                                })
+                            },
+                        contentAlignment = Alignment.Center
+                    ) { Icon(Icons.Default.SwapVert, null, tint = Color.White, modifier = Modifier.size(14.dp)) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EditPanel(
+    doc: PdfDocState?, items: MutableList<AnnotItem>, busy: Boolean,
+    onPick: () -> Unit, onPickImage: (((ByteArray) -> Unit)) -> Unit,
+    runTask: (String, suspend () -> File) -> Unit
+) {
+    val context = LocalContext.current
+    PickRow("Pilih PDF yang mau disunting", doc?.name, busy, onPick)
+    if (doc == null) { EmptyHint("Pilih satu berkas PDF untuk memulai."); return }
+    var page by remember { mutableStateOf(0) }
+    var sel by remember { mutableStateOf(-1) }
+    var showText by remember { mutableStateOf(false) }
+    var txt by remember { mutableStateOf("") }
+    var txtSize by remember { mutableStateOf(18f) }
+    var txtBold by remember { mutableStateOf(false) }
+
+    Spacer(Modifier.height(8.dp))
+    PageNav(doc.pageCount, page, { page = it })
+    Spacer(Modifier.height(6.dp))
+    PageAnnotator(
+        bmp = doc.thumbs.getOrNull(page), allItems = items, page = page, selGlobal = sel,
+        onSelect = { sel = it },
+        onDrag = { gi, dx, dy -> val cur = items[gi]; items[gi] = cur.copy(fx = (cur.fx + dx).coerceIn(0f, 1f - cur.fw), fy = (cur.fy + dy).coerceIn(0f, 1f - cur.fh)) },
+        onResize = { gi, dw, dh -> val cur = items[gi]; items[gi] = cur.copy(fw = (cur.fw + dw).coerceIn(0.02f, 1f - cur.fx), fh = (cur.fh + dh).coerceIn(0.02f, 1f - cur.fy)) }
+    )
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
+        SmallBtn("Teks", enabled = !busy) { showText = true }
+        SmallBtn("Gambar", enabled = !busy) { onPickImage { b -> items.add(AnnotItem(1, page, 0.1f, 0.1f, 0.30f, 0.20f, bytes = b)); sel = items.lastIndex } }
+        SmallBtn("Stabilo", enabled = !busy) { items.add(AnnotItem(2, page, 0.1f, 0.1f, 0.5f, 0.06f, color = 0xFFFFEB3B.toInt(), alpha = 0.5f, mode = 2)); sel = items.lastIndex }
+        SmallBtn("Coret", enabled = !busy) { items.add(AnnotItem(2, page, 0.1f, 0.1f, 0.5f, 0.06f, color = 0xFFE53935.toInt(), mode = 3)); sel = items.lastIndex }
+        SmallBtn("Kotak", enabled = !busy) { items.add(AnnotItem(2, page, 0.1f, 0.1f, 0.4f, 0.2f, color = 0xFF111111.toInt(), mode = 1)); sel = items.lastIndex }
+    }
+    if (sel in items.indices && items[sel].page == page) {
+        val cur = items[sel]
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
+            Text("Dipilih: ${labelKind(cur)}", fontSize = 12.sp, modifier = Modifier.weight(1f))
+            SmallBtn("−") { items[sel] = cur.copy(fw = (cur.fw * 0.9f).coerceAtLeast(0.02f), fh = (cur.fh * 0.9f).coerceAtLeast(0.02f)) }
+            SmallBtn("+") { items[sel] = cur.copy(fw = (cur.fw * 1.1f).coerceAtMost(1f - cur.fx), fh = (cur.fh * 1.1f).coerceAtMost(1f - cur.fy)) }
+            SmallBtn("Hapus") { items.removeAt(sel); sel = -1 }
+        }
+    }
+    Spacer(Modifier.height(12.dp))
+    Button(onClick = {
+        runTask("Menyimpan suntingan…") { PdfToolsEngine.applyAnnotations(context, doc.file, items.map { it.toAnnot() }) }
+    }, enabled = !busy && items.isNotEmpty(), modifier = Modifier.fillMaxWidth()) {
+        Icon(Icons.Default.Edit, null, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text("Simpan Hasil Suntingan")
+    }
+
+    if (showText) AlertDialog(
+        onDismissRequest = { showText = false },
+        title = { Text("Tambah Teks") },
+        text = {
+            Column {
+                OutlinedTextField(value = txt, onValueChange = { txt = it }, label = { Text("Teks") }, modifier = Modifier.fillMaxWidth())
+                Spacer(Modifier.height(8.dp))
+                Text("Ukuran: ${txtSize.toInt()} pt", fontSize = 12.sp)
+                Slider(value = txtSize, onValueChange = { txtSize = it }, valueRange = 8f..72f)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Switch(checked = txtBold, onCheckedChange = { txtBold = it })
+                    Spacer(Modifier.width(8.dp)); Text("Tebal")
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                if (txt.isNotBlank()) {
+                    val hFrac = (txtSize / 72f).coerceIn(0.03f, 0.4f)
+                    items.add(AnnotItem(0, page, 0.1f, 0.1f, (txt.length * 0.045f).coerceIn(0.1f, 0.9f), hFrac, text = txt, fontSize = txtSize, bold = txtBold))
+                    sel = items.lastIndex
+                }
+                showText = false
+            }) { Text("Tambah") }
+        },
+        dismissButton = { TextButton(onClick = { showText = false }) { Text("Batal") } }
+    )
+}
+
+@Composable
+private fun SignPanel(
+    doc: PdfDocState?, busy: Boolean,
+    onPick: () -> Unit, onPickImage: (((ByteArray) -> Unit)) -> Unit,
+    runTask: (String, suspend () -> File) -> Unit
+) {
+    val context = LocalContext.current
+    PickRow("Pilih PDF yang mau ditandatangani", doc?.name, busy, onPick)
+    if (doc == null) { EmptyHint("Pilih satu berkas PDF untuk memulai."); return }
+    var page by remember { mutableStateOf((doc.pageCount - 1).coerceAtLeast(0)) }
+    var pos by remember { mutableStateOf("bottom-right") }
+    var widthFrac by remember { mutableStateOf(0.35f) }
+    var sigBytes by remember { mutableStateOf<ByteArray?>(null) }
+    val strokes = remember { mutableStateListOf<List<Offset>>() }
+    var padSize by remember { mutableStateOf(IntSize.Zero) }
+
+    Spacer(Modifier.height(8.dp))
+    PageNav(doc.pageCount, page, { page = it })
+    Spacer(Modifier.height(8.dp))
+    Text("Gambar tanda tangan:", fontSize = 13.sp, fontWeight = FontWeight.Medium)
+    SignaturePad(strokes, { padSize = it })
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 6.dp)) {
+        SmallBtn("Bersihkan") { strokes.clear() }
+        SmallBtn("Unggah gambar", enabled = !busy) { onPickImage { b -> sigBytes = b; strokes.clear() } }
+    }
+    Spacer(Modifier.height(10.dp))
+    Text("Posisi:", fontSize = 13.sp)
+    SegRow(listOf("b-kanan", "b-kiri", "tengah", "a-kanan", "a-kiri"), pos) {
+        pos = when (it) {
+            "b-kanan" -> "bottom-right"; "b-kiri" -> "bottom-left"; "a-kanan" -> "top-right"
+            "a-kiri" -> "top-left"; else -> "center"
+        }
+    }
+    Spacer(Modifier.height(6.dp))
+    Text("Lebar: ${(widthFrac * 100).toInt()}%", fontSize = 12.sp)
+    Slider(value = widthFrac, onValueChange = { widthFrac = it }, valueRange = 0.1f..0.8f)
+    Spacer(Modifier.height(10.dp))
+    val hasSig = sigBytes != null || strokes.isNotEmpty()
+    Button(onClick = {
+        val bytes = sigBytes ?: strokesToPng(strokes.toList(), padSize.width, padSize.height)
+        if (bytes != null && bytes.isNotEmpty()) {
+            runTask("Menempel tanda tangan…") { PdfToolsEngine.addSignature(context, doc.file, bytes, page, pos, widthFrac, 28f) }
+        }
+    }, enabled = !busy && hasSig, modifier = Modifier.fillMaxWidth()) {
+        Icon(Icons.Default.Draw, null, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text("Terapkan Tanda Tangan")
+    }
+}
+
+@Composable
+private fun SignaturePad(strokes: MutableList<List<Offset>>, onPadSize: (IntSize) -> Unit) {
+    var box by remember { mutableStateOf(IntSize.Zero) }
+    val cur = remember { mutableStateListOf<Offset>() }
+    Box(
+        modifier = Modifier
+            .fillMaxWidth().height(200.dp)
+            .background(Color(0xFFF7F7F7), RoundedCornerShape(8.dp))
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(8.dp))
+            .onSizeChanged { box = it; onPadSize(it) }
+            .pointerInput(Unit) {
+                detectDragGestures(
+                    onDragStart = { p -> cur.clear(); cur.add(p) },
+                    onDrag = { ch, _ -> cur.add(ch.position); ch.consume() },
+                    onDragEnd = { if (cur.isNotEmpty()) strokes.add(cur.toList()) }
+                )
+            }
+    ) {
+        if (strokes.isEmpty() && cur.isEmpty()) {
+            Text("Gambar di sini", color = Color.Gray, modifier = Modifier.align(Alignment.Center))
+        }
+        Canvas(Modifier.fillMaxSize()) {
+            val all = if (cur.isNotEmpty()) strokes + listOf(cur.toList()) else strokes
+            all.forEach { s ->
+                if (s.size >= 2) {
+                    val path = Path(); path.moveTo(s[0].x, s[0].y)
+                    for (k in 1 until s.size) path.lineTo(s[k].x, s[k].y)
+                    drawPath(path, Color.Black, style = Stroke(width = 3f))
+                }
+            }
+        }
+    }
+}
+
+private fun strokesToPng(strokes: List<List<Offset>>, w: Int, h: Int): ByteArray? {
+    if (w <= 0 || h <= 0 || strokes.isEmpty()) return null
+    val scale = 3f
+    val bmp = Bitmap.createBitmap((w * scale).toInt(), (h * scale).toInt(), Bitmap.Config.ARGB_8888)
+    val canvas = android.graphics.Canvas(bmp)
+    canvas.drawColor(android.graphics.Color.TRANSPARENT)
+    val paint = android.graphics.Paint().apply {
+        color = android.graphics.Color.BLACK
+        style = android.graphics.Paint.Style.STROKE
+        strokeWidth = 3f * scale
+        isAntiAlias = true
+        strokeCap = android.graphics.Paint.Cap.ROUND
+        strokeJoin = android.graphics.Paint.Join.ROUND
+    }
+    for (s in strokes) {
+        if (s.size < 2) continue
+        val p = android.graphics.Path()
+        p.moveTo(s[0].x * scale, s[0].y * scale)
+        for (k in 1 until s.size) p.lineTo(s[k].x * scale, s[k].y * scale)
+        canvas.drawPath(p, paint)
+    }
+    val baos = ByteArrayOutputStream()
+    bmp.compress(Bitmap.CompressFormat.PNG, 100, baos)
+    bmp.recycle()
+    return baos.toByteArray()
+}
+
+@Composable
+private fun WatermarkPanel(
+    doc: PdfDocState?, items: MutableList<AnnotItem>, busy: Boolean,
+    onPick: () -> Unit, onPickImage: (((ByteArray) -> Unit)) -> Unit,
+    runTask: (String, suspend () -> File) -> Unit
+) {
+    val context = LocalContext.current
+    PickRow("Pilih PDF untuk diberi tanda air", doc?.name, busy, onPick)
+    if (doc == null) { EmptyHint("Pilih satu berkas PDF untuk memulai."); return }
+    var wmText by remember { mutableStateOf("") }
+    var allPages by remember { mutableStateOf(true) }
+    var page by remember { mutableStateOf(0) }
+    var pos by remember { mutableStateOf("center") }
+    var rotate by remember { mutableStateOf(45) }
+    var alpha by remember { mutableStateOf(0.25f) }
+    var size by remember { mutableStateOf(48f) }
+    var imgBytes by remember { mutableStateOf<ByteArray?>(null) }
+
+    Spacer(Modifier.height(8.dp))
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Switch(checked = allPages, onCheckedChange = { allPages = it })
+        Spacer(Modifier.width(8.dp)); Text("Semua halaman")
+    }
+    if (!allPages) PageNav(doc.pageCount, page, { page = it })
+    Spacer(Modifier.height(8.dp))
+    OutlinedTextField(value = wmText, onValueChange = { wmText = it }, label = { Text("Teks tanda air") }, placeholder = { Text("mis. RAHASIA / SALINAN") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+    Spacer(Modifier.height(6.dp))
+    SmallBtn(if (imgBytes == null) "Pakai gambar juga" else "Gambar dipilih (ketuk untuk ganti)", enabled = !busy) { onPickImage { b -> imgBytes = b } }
+    Spacer(Modifier.height(8.dp))
+    Text("Ukuran: ${size.toInt()} pt", fontSize = 12.sp)
+    Slider(value = size, onValueChange = { size = it }, valueRange = 12f..96f)
+    Text("Transparansi: ${(alpha * 100).toInt()}%", fontSize = 12.sp)
+    Slider(value = alpha, onValueChange = { alpha = it }, valueRange = 0.05f..1f)
+    Text("Posisi:", fontSize = 13.sp)
+    SegRow(listOf("tengah", "atas", "bawah", "kanan"), pos) {
+        pos = when (it) { "atas" -> "top-left"; "bawah" -> "bottom-left"; "kanan" -> "bottom-right"; else -> "center" }
+    }
+    Spacer(Modifier.height(6.dp))
+    Text("Kemiringan:", fontSize = 13.sp)
+    SegRow(listOf("0°", "45°", "90°"), "${rotate}°") { rotate = it.replace("°", "").toInt() }
+    Spacer(Modifier.height(12.dp))
+    Button(onClick = {
+        val pages = if (allPages) null else setOf(page)
+        runTask("Menempel tanda air…") { PdfToolsEngine.addWatermark(context, doc.file, wmText, imgBytes, size, alpha, rotate, pos, 120, 120, 120, pages) }
+    }, enabled = !busy && (wmText.isNotBlank() || imgBytes != null), modifier = Modifier.fillMaxWidth()) {
+        Icon(Icons.Default.WaterDrop, null, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text("Terapkan Tanda Air")
+    }
+}
+
+@Composable
+private fun PageNumPanel(
+    doc: PdfDocState?, busy: Boolean, onPick: () -> Unit,
+    runTask: (String, suspend () -> File) -> Unit
+) {
+    val context = LocalContext.current
+    PickRow("Pilih PDF yang mau diberi nomor", doc?.name, busy, onPick)
+    if (doc == null) { EmptyHint("Pilih satu berkas PDF untuk memulai."); return }
+    var pos by remember { mutableStateOf("bottom") }
+    var align by remember { mutableStateOf("center") }
+    var format by remember { mutableStateOf("N") }
+    var startText by remember { mutableStateOf("1") }
+    var size by remember { mutableStateOf(12f) }
+    var margin by remember { mutableStateOf(24f) }
+
+    Spacer(Modifier.height(8.dp))
+    Text("Letak:", fontSize = 13.sp); SegRow(listOf("Atas", "Bawah"), if (pos == "top") "Atas" else "Bawah") { pos = if (it == "Atas") "top" else "bottom" }
+    Spacer(Modifier.height(6.dp))
+    Text("Perataan:", fontSize = 13.sp); SegRow(listOf("Kiri", "Tengah", "Kanan"), align) {
+        align = when (it) { "Kiri" -> "left"; "Kanan" -> "right"; else -> "center" }
+    }
+    Spacer(Modifier.height(6.dp))
+    Text("Format:", fontSize = 13.sp); SegRow(listOf("N", "N/M", "Halaman N", "H N dari M"), format) {
+        format = when (it) { "N/M" -> "N/M"; "Halaman N" -> "Halaman N"; "H N dari M" -> "Halaman N dari M"; else -> "N" }
+    }
+    Spacer(Modifier.height(6.dp))
+    OutlinedTextField(value = startText, onValueChange = { startText = it.filter { ch -> ch.isDigit() }.take(4) }, label = { Text("Nomor awal") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
+    Spacer(Modifier.height(6.dp))
+    Text("Ukuran: ${size.toInt()} pt", fontSize = 12.sp); Slider(value = size, onValueChange = { size = it }, valueRange = 8f..36f)
+    Text("Margin: ${margin.toInt()} pt", fontSize = 12.sp); Slider(value = margin, onValueChange = { margin = it }, valueRange = 8f..72f)
+    Spacer(Modifier.height(12.dp))
+    Button(onClick = {
+        val start = startText.toIntOrNull() ?: 1
+        runTask("Menambahkan nomor halaman…") { PdfToolsEngine.addPageNumbers(context, doc.file, pos, align, format, start, size, margin, null) }
+    }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
+        Icon(Icons.Default.FormatListNumbered, null, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text("Beri Nomor Halaman")
+    }
+}
+
+@Composable
+private fun RedactPanel(
+    doc: PdfDocState?, items: MutableList<AnnotItem>, busy: Boolean,
+    onPick: () -> Unit, onApply: (File) -> Unit,
+    runTask: (String, suspend () -> File) -> Unit
+) {
+    val context = LocalContext.current
+    PickRow("Pilih PDF, lalu tandai area yang dihitamkan", doc?.name, busy, onPick)
+    if (doc == null) { EmptyHint("Pilih satu berkas PDF untuk memulai."); return }
+    var page by remember { mutableStateOf(0) }
+    var sel by remember { mutableStateOf(-1) }
+
+    Spacer(Modifier.height(8.dp))
+    Text("Area yang dihitamkan akan menjadi gambar — teks aslinya hilang permanen.", fontSize = 12.sp, color = MaterialTheme.colorScheme.error)
+    Spacer(Modifier.height(6.dp))
+    PageNav(doc.pageCount, page, { page = it; sel = -1 })
+    Spacer(Modifier.height(6.dp))
+    PageAnnotator(
+        bmp = doc.thumbs.getOrNull(page), allItems = items, page = page, selGlobal = sel,
+        onSelect = { sel = it },
+        onDrag = { gi, dx, dy -> val cur = items[gi]; items[gi] = cur.copy(fx = (cur.fx + dx).coerceIn(0f, 1f - cur.fw), fy = (cur.fy + dy).coerceIn(0f, 1f - cur.fh)) },
+        onResize = { gi, dw, dh -> val cur = items[gi]; items[gi] = cur.copy(fw = (cur.fw + dw).coerceIn(0.02f, 1f - cur.fx), fh = (cur.fh + dh).coerceIn(0.02f, 1f - cur.fy)) }
+    )
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
+        SmallBtn("Tambah Kotak", enabled = !busy) { items.add(AnnotItem(2, page, 0.1f, 0.15f, 0.4f, 0.06f, color = 0xFF000000.toInt(), mode = 0)); sel = items.lastIndex }
+        if (sel in items.indices && items[sel].page == page) SmallBtn("Hapus") { items.removeAt(sel); sel = -1 }
+    }
+    Spacer(Modifier.height(12.dp))
+    Button(onClick = {
+        val regions = items.groupBy { it.page }.mapValues { e -> e.value.map { floatArrayOf(it.fx, it.fy, it.fw, it.fh) } }
+        runTask("Menghitamkan…") {
+            val f = PdfToolsEngine.redact(context, doc.file, regions)
+            onApply(f); f
+        }
+    }, enabled = !busy && items.isNotEmpty(), modifier = Modifier.fillMaxWidth()) {
+        Icon(Icons.Default.VisibilityOff, null, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text("Hitamkan ${items.size} Area")
+    }
+}
+
+@Composable
+private fun OverlayPanel(
+    base: PdfDocState?, ovl: PdfDocState?, busy: Boolean,
+    onPickBase: () -> Unit, onPickOverlay: () -> Unit,
+    runTask: (String, suspend () -> File) -> Unit
+) {
+    val context = LocalContext.current
+    PickRow("1. Pilih PDF dasar (mis. isi dokumen)", base?.name, busy, onPickBase)
+    Spacer(Modifier.height(8.dp))
+    PickRow("2. Pilih PDF overlay (mis. kop surat)", ovl?.name, busy, onPickOverlay)
+    if (base == null || ovl == null) {
+        EmptyHint("Pilih kedua berkas. Overlay ditumpuk di atas halaman dasar, halaman-per-halaman.")
+        return
+    }
+    Spacer(Modifier.height(12.dp))
+    Button(onClick = {
+        runTask("Menumpuk overlay…") { PdfToolsEngine.overlay(context, base.file, ovl.file) }
+    }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
+        Icon(Icons.Default.Layers, null, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text("Buat Overlay")
+    }
 }

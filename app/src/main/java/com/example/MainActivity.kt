@@ -22,6 +22,11 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DashboardCustomize
+import androidx.compose.material.icons.filled.Draw
+import androidx.compose.material.icons.filled.WaterDrop
+import androidx.compose.material.icons.filled.FormatListNumbered
+import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material.icons.filled.CallMerge
 import androidx.compose.material.icons.filled.CallSplit
@@ -2227,7 +2232,13 @@ fun MainAppContent(viewModel: MainViewModel, desktopMode: Boolean = false) {
                                     Triple("pdf_reorder", "Atur Ulang Halaman", Icons.Default.SwapVert),
                                     Triple("pdf_delete", "Hapus Halaman", Icons.Default.Delete),
                                     Triple("pdf_extract", "Ekstrak Halaman", Icons.Default.FileDownload),
-                                    Triple("pdf_rotate", "Putar Halaman", Icons.Default.RotateRight)
+                                    Triple("pdf_rotate", "Putar Halaman", Icons.Default.RotateRight),
+                                    Triple("pdf_edit", "Sunting PDF", Icons.Default.Edit),
+                                    Triple("pdf_sign", "Tanda Tangani PDF", Icons.Default.Draw),
+                                    Triple("pdf_watermark", "Tambah Tanda Air", Icons.Default.WaterDrop),
+                                    Triple("pdf_pagenum", "Tambah Nomor Halaman", Icons.Default.FormatListNumbered),
+                                    Triple("pdf_redact", "Hitamkan PDF", Icons.Default.VisibilityOff),
+                                    Triple("pdf_overlay", "Overlay PDF", Icons.Default.Layers)
                                 ).forEach { (route, title, iconVec) ->
                                     val isSelected = viewModel.currentRoute == route
                                     NavigationDrawerItem(
@@ -4455,7 +4466,13 @@ fun MainAppContent(viewModel: MainViewModel, desktopMode: Boolean = false) {
                         "pdf_reorder" -> com.example.ui.screens.PdfToolsScreen(tool = "pdf_reorder")
                         "pdf_delete" -> com.example.ui.screens.PdfToolsScreen(tool = "pdf_delete")
                         "pdf_extract" -> com.example.ui.screens.PdfToolsScreen(tool = "pdf_extract")
-                        "pdf_rotate" -> com.example.ui.screens.PdfToolsScreen(tool = "pdf_rotate")
+                                    "pdf_rotate" -> com.example.ui.screens.PdfToolsScreen(tool = "pdf_rotate")
+                                    "pdf_edit" -> com.example.ui.screens.PdfToolsScreen(tool = "pdf_edit")
+                                    "pdf_sign" -> com.example.ui.screens.PdfToolsScreen(tool = "pdf_sign")
+                                    "pdf_watermark" -> com.example.ui.screens.PdfToolsScreen(tool = "pdf_watermark")
+                                    "pdf_pagenum" -> com.example.ui.screens.PdfToolsScreen(tool = "pdf_pagenum")
+                                    "pdf_redact" -> com.example.ui.screens.PdfToolsScreen(tool = "pdf_redact")
+                                    "pdf_overlay" -> com.example.ui.screens.PdfToolsScreen(tool = "pdf_overlay")
                         "manajemen_akun" -> com.example.ui.screens.ManajemenAkunScreen(
                             viewModel = viewModel,
                             onBack = { viewModel.currentRoute = "profil" },

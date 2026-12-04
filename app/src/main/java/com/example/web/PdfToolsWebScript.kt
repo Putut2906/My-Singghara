@@ -26,7 +26,11 @@ object PdfToolsWebScript {
         if (!window.pdf) {
             window.pdf = {
                 sub: 'merge', docs: [], order: [], selected: {}, rotations: {},
-                ranges: '', perPage: false, results: [], busy: false, status: '', drag: -1
+                ranges: '', perPage: false, results: [], busy: false, status: '', drag: -1,
+                page: 0, annots: [], selAnnot: -1, ovlDoc: null,
+                signStrokes: [], signImg: '',
+                wmText: '', wmSize: 48, wmAlpha: 0.25, wmRotate: 45, wmPos: 'center', wmAll: true, wmImg: '',
+                pnPos: 'bottom', pnAlign: 'center', pnFormat: 'N', pnStart: 1, pnSize: 12, pnMargin: 24
             };
         }
 
@@ -36,14 +40,25 @@ object PdfToolsWebScript {
             reorder: { title: 'Atur Ulang Halaman', icon: 'bi-arrow-left-right', desc: 'Seret thumbnail untuk mengubah urutan halaman.' },
             delete:  { title: 'Hapus Halaman',      icon: 'bi-trash',            desc: 'Buang halaman yang tidak diperlukan.' },
             extract: { title: 'Ekstrak Halaman',    icon: 'bi-download',         desc: 'Ambil halaman tertentu jadi PDF baru.' },
-            rotate:  { title: 'Putar Halaman',      icon: 'bi-arrow-clockwise',  desc: 'Putar halaman 90/180 derajat untuk memperbaiki orientasi.' }
+            rotate:  { title: 'Putar Halaman',      icon: 'bi-arrow-clockwise',  desc: 'Putar halaman 90/180 derajat untuk memperbaiki orientasi.' },
+            edit:    { title: 'Sunting PDF',        icon: 'bi-pencil-square',    desc: 'Tambah teks, gambar, stabilo, coretan, dan kotak langsung di halaman.' },
+            sign:    { title: 'Tanda Tangani PDF',  icon: 'bi-vector-pen',       desc: 'Gambar/unggah tanda tangan lalu tempel ke halaman.' },
+            watermark:{ title: 'Tambah Tanda Air',  icon: 'bi-water',            desc: 'Tempel teks/gambar transparan sebagai penanda dokumen.' },
+            pagenum: { title: 'Tambah Nomor Halaman', icon: 'bi-list-ol',        desc: 'Beri nomor halaman otomatis di header atau footer.' },
+            redact:  { title: 'Hitamkan PDF',       icon: 'bi-eye-slash',        desc: 'Tandai area sensitif; jadi gambar permanen (tidak bisa disalin).' },
+            overlay: { title: 'Overlay PDF',        icon: 'bi-layers',           desc: 'Tumpuk PDF overlay di atas halaman dasar, halaman-per-halaman.' }
         };
+
+        const PDF_NEW = { edit: 1, sign: 1, watermark: 1, pagenum: 1, redact: 1, overlay: 1 };
 
         function pdfStateReset(newSub) {
             const s = window.pdf;
             s.sub = newSub;
             s.docs = []; s.order = []; s.selected = {}; s.rotations = {};
             s.ranges = ''; s.perPage = false; s.results = []; s.busy = false; s.status = '';
+            s.page = 0; s.annots = []; s.selAnnot = -1; s.ovlDoc = null;
+            s.signStrokes = []; s.signImg = '';
+            s.wmImg = '';
         }
 
         window.loadPdf = function (sub) {
@@ -197,6 +212,135 @@ object PdfToolsWebScript {
             pdfRender();
         };
 
+        // ---- helper umum alat baru ----
+        function pdfStripB64(u) { if (!u) return ''; const i = String(u).indexOf(','); return i >= 0 ? u.substring(i + 1) : u; }
+        function pdfHexToRgb(hex) {
+            hex = String(hex).replace('#', '');
+            if (hex.length === 3) hex = hex[0] + hex[0] + hex[1] + hex[1] + hex[2] + hex[2];
+            const n = parseInt(hex, 16) || 0; return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+        }
+        window.pdfSet = function (k, v) { window.pdf[k] = v; };
+        window.pdfSetNum = function (k, v) { window.pdf[k] = Number(v); };
+        window.pdfSetBool = function (k, v) { window.pdf[k] = v; };
+
+        window.pdfSetPage = function (p) {
+            const s = window.pdf; const d = s.docs[0]; if (!d) return;
+            s.page = Math.max(0, Math.min(d.pageCount - 1, p)); s.selAnnot = -1; pdfRender();
+        };
+
+        // ---- editor anotasi (Sunting / Redaksi) ----
+        window.pdfAddText = function () {
+            const s = window.pdf; const inp = document.getElementById('pdfTextInput'); const col = document.getElementById('pdfTextColor');
+            const t = inp ? inp.value.trim() : ''; if (!t) { s.status = 'Isi teks dulu.'; pdfRender(); return; }
+            const css = col ? col.value : '#111111'; const rgb = pdfHexToRgb(css);
+            s.annots.push({ page: s.page, kind: 0, fx: 0.08, fy: 0.1, fw: 0.5, fh: 0.06, text: t, fontSize: 24, bold: false, css: css, r: rgb[0], g: rgb[1], b: rgb[2], alpha: 1 });
+            s.selAnnot = s.annots.length - 1; pdfRender();
+        };
+        window.pdfAddImg = async function (input) {
+            const f = input.files[0]; if (!f) return; const b64 = await pdfFileToB64(f);
+            const s = window.pdf; s.annots.push({ page: s.page, kind: 1, fx: 0.1, fy: 0.1, fw: 0.3, fh: 0.2, img: b64, alpha: 1 });
+            s.selAnnot = s.annots.length - 1; input.value = ''; pdfRender();
+        };
+        window.pdfAddBox = function (mode) {
+            const s = window.pdf;
+            const css = mode === 2 ? '#FFEB3B' : (mode === 3 ? '#E53935' : (mode === 1 ? '#111111' : '#000000'));
+            const rgb = pdfHexToRgb(css);
+            s.annots.push({ page: s.page, kind: 2, mode: mode, fx: 0.1, fy: 0.15, fw: 0.4, fh: 0.08, css: css, r: rgb[0], g: rgb[1], b: rgb[2], alpha: mode === 2 ? 0.45 : 1 });
+            s.selAnnot = s.annots.length - 1; pdfRender();
+        };
+        window.pdfRemoveAnnot = function () {
+            const s = window.pdf; if (s.selAnnot >= 0) { s.annots.splice(s.selAnnot, 1); s.selAnnot = -1; pdfRender(); }
+        };
+        window.pdfAnnotDown = function (ev, idx, mode) {
+            ev.preventDefault(); ev.stopPropagation();
+            const s = window.pdf; s.selAnnot = idx;
+            const stage = document.getElementById('pdfStage'); if (!stage) return;
+            s._drag = { idx: idx, mode: mode, rect: stage.getBoundingClientRect(), startX: ev.clientX, startY: ev.clientY,
+                origFx: s.annots[idx].fx, origFy: s.annots[idx].fy, origFw: s.annots[idx].fw, origFh: s.annots[idx].fh };
+            document.addEventListener('mousemove', pdfAnnotMove);
+            document.addEventListener('mouseup', pdfAnnotUp);
+        };
+        window.pdfAnnotMove = function (ev) {
+            const s = window.pdf; const d = s._drag; if (!d) return;
+            const a = s.annots[d.idx]; if (!a) return;
+            const dx = (ev.clientX - d.startX) / d.rect.width;
+            const dy = (ev.clientY - d.startY) / d.rect.height;
+            if (d.mode === 'resize') {
+                a.fw = Math.max(0.02, Math.min(1 - a.fx, d.origFw + dx));
+                a.fh = Math.max(0.02, Math.min(1 - a.fy, d.origFh + dy));
+            } else {
+                a.fx = Math.max(0, Math.min(1 - a.fw, d.origFx + dx));
+                a.fy = Math.max(0, Math.min(1 - a.fh, d.origFy + dy));
+            }
+            const el = document.getElementById('pdfAnnot_' + d.idx);
+            if (el) { el.style.left = (a.fx * 100) + '%'; el.style.top = (a.fy * 100) + '%'; el.style.width = (a.fw * 100) + '%'; el.style.height = (a.fh * 100) + '%'; }
+        };
+        window.pdfAnnotUp = function () {
+            window.pdf._drag = null;
+            document.removeEventListener('mousemove', pdfAnnotMove);
+            document.removeEventListener('mouseup', pdfAnnotUp);
+            pdfRender();
+        };
+
+        // ---- kanvas tanda tangan ----
+        window.pdfSignDown = function (ev) {
+            const c = document.getElementById('pdfSignCanvas'); if (!c) return;
+            const r = c.getBoundingClientRect();
+            const x = (ev.clientX - r.left) * (c.width / r.width);
+            const y = (ev.clientY - r.top) * (c.height / r.height);
+            const s = window.pdf; s._signCur = [{ x: x, y: y }]; s._signDrawing = true;
+            const ctx = c.getContext('2d'); ctx.strokeStyle = '#000'; ctx.lineWidth = 3; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+            ctx.beginPath(); ctx.moveTo(x, y); ev.preventDefault();
+        };
+        window.pdfSignMove = function (ev) {
+            const s = window.pdf; if (!s._signDrawing) return;
+            const c = document.getElementById('pdfSignCanvas'); const r = c.getBoundingClientRect();
+            const x = (ev.clientX - r.left) * (c.width / r.width);
+            const y = (ev.clientY - r.top) * (c.height / r.height);
+            const ctx = c.getContext('2d'); ctx.lineTo(x, y); ctx.stroke(); s._signCur.push({ x: x, y: y }); ev.preventDefault();
+        };
+        window.pdfSignUp = function () {
+            const s = window.pdf; if (!s._signDrawing) return; s._signDrawing = false;
+            if (s._signCur && s._signCur.length > 1) { s.signStrokes.push(s._signCur); s.signImg = ''; }
+        };
+        window.pdfSignClear = function () {
+            const s = window.pdf; s.signStrokes = []; s.signImg = '';
+            const c = document.getElementById('pdfSignCanvas'); if (c) c.getContext('2d').clearRect(0, 0, c.width, c.height);
+            pdfRender();
+        };
+        window.pdfSignUpload = async function (input) {
+            const f = input.files[0]; if (!f) return; const b64 = await pdfFileToB64(f);
+            const s = window.pdf; s.signImg = 'data:image/png;base64,' + b64; s.signStrokes = []; input.value = ''; pdfRender();
+        };
+        function pdfSignDataUrl() {
+            const s = window.pdf; if (s.signImg) return s.signImg;
+            if (!s.signStrokes.length) return '';
+            const c = document.createElement('canvas'); c.width = 480; c.height = 200;
+            const ctx = c.getContext('2d'); ctx.strokeStyle = '#000'; ctx.lineWidth = 3; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+            s.signStrokes.forEach(function (st) { if (st.length < 2) return; ctx.beginPath(); ctx.moveTo(st[0].x, st[0].y); for (let k = 1; k < st.length; k++) ctx.lineTo(st[k].x, st[k].y); ctx.stroke(); });
+            return c.toDataURL('image/png');
+        }
+
+        // ---- unggah gambar watermark / pdf overlay ----
+        window.pdfWmUpload = async function (input) {
+            const f = input.files[0]; if (!f) return; const b64 = await pdfFileToB64(f);
+            window.pdf.wmImg = b64; input.value = ''; pdfRender();
+        };
+        window.pdfPickOverlay = async function (input) {
+            const f = input.files[0]; if (!f) return;
+            const s = window.pdf; s.busy = true; s.status = 'Mengunggah PDF overlay...'; pdfRender();
+            try { s.ovlDoc = await pdfOpenFile(f); s.status = 'Overlay: ' + s.ovlDoc.name + ' (' + s.ovlDoc.pageCount + ' hal)'; }
+            catch (e) { s.status = 'Gagal: ' + e.message; }
+            s.busy = false; input.value = ''; pdfRender();
+        };
+
+        function pdfAnnotToPayload(a) {
+            return { kind: a.kind, page: a.page, x: a.fx, y: a.fy, w: a.fw, h: a.fh, text: a.text || '',
+                fontSize: a.fontSize || 14, bold: !!a.bold, italic: false, rotate: 0,
+                alpha: (a.alpha != null ? a.alpha : 1), r: a.r || 0, g: a.g || 0, b: a.b || 0,
+                lineWidth: 2, mode: a.mode || 0, img: a.img || '' };
+        }
+
         window.pdfRun = async function () {
             const s = window.pdf;
             let payload = {};
@@ -225,6 +369,23 @@ object PdfToolsWebScript {
                         if (!ranges.length) { s.status = 'Rentang tidak valid. Contoh: 1-3,4,8-10'; pdfRender(); return; }
                         payload = { tool: 'split', id: id, ranges: ranges };
                     }
+                } else if (s.sub === 'edit') {
+                    if (!s.annots.length) { s.status = 'Tambahkan minimal satu elemen.'; pdfRender(); return; }
+                    payload = { tool: 'edit', id: id, annots: s.annots.map(pdfAnnotToPayload) };
+                } else if (s.sub === 'redact') {
+                    if (!s.annots.length) { s.status = 'Tambahkan minimal satu kotak.'; pdfRender(); return; }
+                    payload = { tool: 'redact', id: id, boxes: s.annots.map(function (a) { return { page: a.page, x: a.fx, y: a.fy, w: a.fw, h: a.fh }; }) };
+                } else if (s.sub === 'sign') {
+                    const du = pdfSignDataUrl(); if (!du) { s.status = 'Gambar/unggah tanda tangan dulu.'; pdfRender(); return; }
+                    payload = { tool: 'sign', id: id, img: pdfStripB64(du), page: s.page, position: (s.signPos || 'bottom-right'), width: (s.signWidth || 0.35), margin: 28 };
+                } else if (s.sub === 'watermark') {
+                    if (!String(s.wmText).trim() && !s.wmImg) { s.status = 'Isi teks atau pilih gambar tanda air.'; pdfRender(); return; }
+                    payload = { tool: 'watermark', id: id, text: s.wmText, img: s.wmImg, size: s.wmSize, alpha: s.wmAlpha, rotate: s.wmRotate, position: s.wmPos, r: 120, g: 120, b: 120, pages: s.wmAll ? null : [s.page] };
+                } else if (s.sub === 'pagenum') {
+                    payload = { tool: 'pagenum', id: id, position: s.pnPos, align: s.pnAlign, format: s.pnFormat, start: s.pnStart, size: s.pnSize, margin: s.pnMargin };
+                } else if (s.sub === 'overlay') {
+                    if (!s.ovlDoc) { s.status = 'Pilih PDF overlay juga.'; pdfRender(); return; }
+                    payload = { tool: 'overlay', id: id, ovlId: s.ovlDoc.id };
                 }
             }
             s.busy = true; s.status = 'Memproses di perangkat...'; s.results = [];
@@ -283,6 +444,45 @@ object PdfToolsWebScript {
             return out;
         }
 
+        function pdfPageStepper(doc) {
+            const s = window.pdf;
+            return '<div style="display:flex;align-items:center;gap:8px;margin:8px 0;">'
+                + '<button class="pdf-btn pdf-btn-ghost" style="padding:4px 10px;" onclick="pdfSetPage(' + (s.page - 1) + ')" ' + (s.page <= 0 ? 'disabled' : '') + '><i class="bi bi-chevron-left"></i></button>'
+                + '<span style="font-size:13px;min-width:96px;text-align:center;">Halaman ' + (s.page + 1) + ' / ' + doc.pageCount + '</span>'
+                + '<button class="pdf-btn pdf-btn-ghost" style="padding:4px 10px;" onclick="pdfSetPage(' + (s.page + 1) + ')" ' + (s.page >= doc.pageCount - 1 ? 'disabled' : '') + '><i class="bi bi-chevron-right"></i></button>'
+                + '</div>';
+        }
+
+        function pdfAnnotStage(doc) {
+            const s = window.pdf;
+            let h = '<div id="pdfStage" style="position:relative;display:inline-block;max-width:100%;border:1px solid rgba(100,116,139,.3);background:#fff;">'
+                + '<img src="' + pdfThumbUrl(doc.id, s.page) + '" style="display:block;max-width:100%;width:520px;" ondragstart="return false;">';
+            s.annots.forEach(function (a, idx) {
+                if (a.page !== s.page) return;
+                let inner = '', bg = 'transparent';
+                if (a.kind === 0) inner = '<span style="color:' + a.css + ';font-size:' + a.fontSize + 'px;font-weight:' + (a.bold ? '700' : '400') + ';white-space:nowrap;">' + escapeHtml(a.text) + '</span>';
+                else if (a.kind === 1 && a.img) inner = '<img src="data:image/png;base64,' + a.img + '" style="width:100%;height:100%;object-fit:contain;" ondragstart="return false;">';
+                else if (a.kind === 2) { if (a.mode === 2) bg = 'rgba(255,235,59,.45)'; else if (a.mode === 3) inner = '<div style="position:absolute;top:50%;left:0;right:0;height:2px;background:' + a.css + ';"></div>'; else if (a.mode === 0) bg = a.css; }
+                const outline = (idx === s.selAnnot) ? ('2px solid ' + PDF_ACCENT) : '1px solid #999';
+                h += '<div id="pdfAnnot_' + idx + '" class="pdf-annot" onmousedown="pdfAnnotDown(event,' + idx + ',\'move\')" style="position:absolute;left:' + (a.fx * 100) + '%;top:' + (a.fy * 100) + '%;width:' + (a.fw * 100) + '%;height:' + (a.fh * 100) + '%;outline:' + outline + ';background:' + bg + ';cursor:move;box-sizing:border-box;display:flex;align-items:center;justify-content:center;overflow:hidden;">' + inner;
+                if (idx === s.selAnnot) h += '<div onmousedown="pdfAnnotDown(event,' + idx + ',\'resize\')" style="position:absolute;right:-7px;bottom:-7px;width:14px;height:14px;background:' + PDF_ACCENT + ';border-radius:50%;cursor:nwse-resize;"></div>';
+                h += '</div>';
+            });
+            h += '</div>';
+            return h;
+        }
+
+        function pdfSegRow(labels, selected, key, map, isNum) {
+            let h = '<div style="display:flex;gap:6px;flex-wrap:wrap;margin:6px 0;">';
+            labels.forEach(function (lab) {
+                const val = map ? map[lab] : lab;
+                const on = String(selected) === String(lab);
+                const arg = isNum ? String(val) : ('\'' + val + '\'');
+                h += '<button class="pdf-btn ' + (on ? 'pdf-btn-primary' : 'pdf-btn-ghost') + '" style="padding:4px 10px;" onclick="pdfSet' + (isNum ? 'Num' : '') + '(\'' + key + '\',' + arg + ')">' + lab + '</button>';
+            });
+            return h + '</div>';
+        }
+
         function pdfRender() {
             pdfEnsureStyle();
             const host = document.getElementById('tab-content');
@@ -298,8 +498,9 @@ object PdfToolsWebScript {
 
             // Tombol pilih berkas
             const multiple = (s.sub === 'merge') ? ' multiple' : '';
+            const pickLabel = s.sub === 'merge' ? 'Pilih beberapa PDF' : (s.sub === 'overlay' ? 'Pilih PDF dasar' : 'Pilih PDF');
             html += '<button class="pdf-btn pdf-btn-ghost" onclick="pdfPick()" ' + (s.busy ? 'disabled' : '') + '>'
-                + '<i class="bi bi-folder2-open"></i><span>' + (s.sub === 'merge' ? 'Pilih beberapa PDF' : 'Pilih PDF') + '</span></button>';
+                + '<i class="bi bi-folder2-open"></i><span>' + pickLabel + '</span></button>';
             html += '<input type="file" id="pdfFileInput" accept=".pdf,application/pdf"' + multiple
                 + ' style="display:none;" onchange="pdfFilesChosen(this)">';
 
@@ -315,7 +516,7 @@ object PdfToolsWebScript {
                             + '<button class="pdf-btn pdf-btn-ghost" style="padding:4px 8px;" onclick="pdfRemoveDoc(' + i + ')"><i class="bi bi-x-lg"></i></button></div>';
                     });
                 }
-            } else if (doc) {
+            } else if (doc && !PDF_NEW[s.sub]) {
                 // Grid thumbnail per-alat
                 if (s.sub === 'reorder') {
                     html += '<div class="pdf-section">' + doc.name + ' - seret untuk urut ulang</div>';
@@ -364,9 +565,78 @@ object PdfToolsWebScript {
                 html += '<div style="margin-top:10px;"><button class="pdf-btn pdf-btn-ghost" onclick="pdfRotateAll()" ' + (s.busy ? 'disabled' : '') + '><i class="bi bi-arrow-clockwise"></i><span>Putar semua 90</span></button></div>';
             }
 
+            // UI alat baru
+            if (PDF_NEW[s.sub]) {
+                if (s.sub === 'overlay') {
+                    if (s.ovlDoc) html += '<div class="pdf-file" style="margin-top:8px;"><i class="bi bi-layers"></i><span class="pdf-file-name">' + escapeHtml(s.ovlDoc.name) + '</span><span class="pdf-file-meta">' + s.ovlDoc.pageCount + ' hal</span></div>';
+                    html += '<div style="margin-top:8px;"><button class="pdf-btn pdf-btn-ghost" onclick="document.getElementById(\'pdfOvlInput\').click()" ' + (s.busy ? 'disabled' : '') + '><i class="bi bi-folder2-open"></i><span>Pilih PDF overlay</span></button>';
+                    html += '<input type="file" id="pdfOvlInput" accept=".pdf,application/pdf" style="display:none;" onchange="pdfPickOverlay(this)"></div>';
+                } else if (doc && (s.sub === 'edit' || s.sub === 'redact')) {
+                    html += pdfPageStepper(doc);
+                    html += pdfAnnotStage(doc);
+                    html += '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;align-items:center;">';
+                    if (s.sub === 'edit') {
+                        html += '<input id="pdfTextInput" class="pdf-input" style="width:160px;" placeholder="teks baru">';
+                        html += '<input id="pdfTextColor" type="color" value="#111111" style="width:34px;height:34px;border:none;background:none;">';
+                        html += '<button class="pdf-btn pdf-btn-ghost" onclick="pdfAddText()">+ Teks</button>';
+                        html += '<button class="pdf-btn pdf-btn-ghost" onclick="document.getElementById(\'pdfImgInput\').click()">+ Gambar</button>';
+                        html += '<input type="file" id="pdfImgInput" accept="image/png,image/jpeg,image/webp" style="display:none;" onchange="pdfAddImg(this)">';
+                        html += '<button class="pdf-btn pdf-btn-ghost" onclick="pdfAddBox(2)">Stabilo</button>';
+                        html += '<button class="pdf-btn pdf-btn-ghost" onclick="pdfAddBox(3)">Coret</button>';
+                        html += '<button class="pdf-btn pdf-btn-ghost" onclick="pdfAddBox(1)">Kotak</button>';
+                    } else {
+                        html += '<button class="pdf-btn pdf-btn-ghost" onclick="pdfAddBox(0)">+ Kotak Hitam</button>';
+                    }
+                    html += '<button class="pdf-btn pdf-btn-ghost" onclick="pdfRemoveAnnot()" ' + (s.selAnnot < 0 ? 'disabled' : '') + '><i class="bi bi-trash"></i> Hapus</button>';
+                    html += '</div>';
+                } else if (doc && s.sub === 'sign') {
+                    html += pdfPageStepper(doc);
+                    html += '<div class="pdf-section">Gambar tanda tangan</div>';
+                    html += '<canvas id="pdfSignCanvas" width="480" height="200" style="width:100%;max-width:480px;height:200px;border:1px solid rgba(100,116,139,.3);border-radius:10px;background:#f7f7f7;touch-action:none;" onpointerdown="pdfSignDown(event)" onpointermove="pdfSignMove(event)" onpointerup="pdfSignUp()" onpointerleave="pdfSignUp()"></canvas>';
+                    html += '<div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap;">';
+                    html += '<button class="pdf-btn pdf-btn-ghost" onclick="pdfSignClear()">Bersihkan</button>';
+                    html += '<button class="pdf-btn pdf-btn-ghost" onclick="document.getElementById(\'pdfSignImg\').click()">Unggah gambar</button>';
+                    html += '<input type="file" id="pdfSignImg" accept="image/png,image/jpeg,image/webp" style="display:none;" onchange="pdfSignUpload(this)">';
+                    if (s.signImg) html += '<span class="pdf-file-meta">gambar dipilih</span>';
+                    html += '</div>';
+                    html += '<div class="pdf-section">Posisi &amp; ukuran</div>';
+                    html += pdfSegRow(['bawah-kanan','bawah-kiri','tengah','atas-kanan','atas-kiri'], ({'bottom-right':'bawah-kanan','bottom-left':'bawah-kiri','center':'tengah','top-right':'atas-kanan','top-left':'atas-kiri'})[s.signPos||'bottom-right']||'bawah-kanan', 'signPos', {'bawah-kanan':'bottom-right','bawah-kiri':'bottom-left','tengah':'center','atas-kanan':'top-right','atas-kiri':'top-left'});
+                    html += '<input type="range" min="0.1" max="0.8" step="0.05" value="' + (s.signWidth||0.35) + '" oninput="pdfSetNum(\'signWidth\',this.value)" style="width:100%;">';
+                } else if (doc && s.sub === 'watermark') {
+                    html += '<label style="display:flex;align-items:center;gap:8px;font-size:14px;margin:8px 0;"><input type="checkbox" ' + (s.wmAll ? 'checked' : '') + ' onchange="pdfSetBool(\'wmAll\',this.checked)"> Semua halaman</label>';
+                    if (!s.wmAll) html += pdfPageStepper(doc);
+                    html += '<input class="pdf-input" placeholder="mis. RAHASIA / SALINAN" value="' + escapeHtml(s.wmText) + '" oninput="pdfSet(\'wmText\',this.value)" style="margin-bottom:8px;">';
+                    html += '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:8px;"><button class="pdf-btn pdf-btn-ghost" onclick="document.getElementById(\'pdfWmImg\').click()">' + (s.wmImg ? 'Ganti gambar' : 'Pakai gambar juga') + '</button><input type="file" id="pdfWmImg" accept="image/png,image/jpeg,image/webp" style="display:none;" onchange="pdfWmUpload(this)"></div>';
+                    html += '<div class="pdf-desc">Ukuran ' + Math.round(s.wmSize) + ' pt</div><input type="range" min="12" max="96" value="' + s.wmSize + '" oninput="pdfSetNum(\'wmSize\',this.value)" style="width:100%;">';
+                    html += '<div class="pdf-desc">Transparansi ' + Math.round(s.wmAlpha * 100) + '%</div><input type="range" min="0.05" max="1" step="0.05" value="' + s.wmAlpha + '" oninput="pdfSetNum(\'wmAlpha\',this.value)" style="width:100%;">';
+                    html += pdfSegRow(['tengah','atas','bawah','kanan'], ({'center':'tengah','top-left':'atas','bottom-left':'bawah','bottom-right':'kanan'})[s.wmPos]||'tengah', 'wmPos', {'tengah':'center','atas':'top-left','bawah':'bottom-left','kanan':'bottom-right'});
+                    html += pdfSegRow(['0','45','90'], String(s.wmRotate), 'wmRotate', null, true);
+                } else if (doc && s.sub === 'pagenum') {
+                    html += pdfSegRow(['Atas','Bawah'], s.pnPos === 'top' ? 'Atas' : 'Bawah', 'pnPos', { 'Atas':'top','Bawah':'bottom' });
+                    html += pdfSegRow(['Kiri','Tengah','Kanan'], ({left:'Kiri',center:'Tengah',right:'Kanan'})[s.pnAlign]||'Tengah', 'pnAlign', { 'Kiri':'left','Tengah':'center','Kanan':'right' });
+                    html += pdfSegRow(['N','N/M','Halaman N','H N dari M'], ({'N':'N','N/M':'N/M','Halaman N':'Halaman N','Halaman N dari M':'H N dari M'})[s.pnFormat]||'N', 'pnFormat', { 'N':'N','N/M':'N/M','Halaman N':'Halaman N','H N dari M':'Halaman N dari M' });
+                    html += '<div class="pdf-desc">Nomor awal</div><input class="pdf-input" type="number" value="' + s.pnStart + '" oninput="pdfSetNum(\'pnStart\',this.value)" style="margin-bottom:8px;">';
+                    html += '<div class="pdf-desc">Ukuran ' + Math.round(s.pnSize) + ' pt</div><input type="range" min="8" max="36" value="' + s.pnSize + '" oninput="pdfSetNum(\'pnSize\',this.value)" style="width:100%;">';
+                    html += '<div class="pdf-desc">Margin ' + Math.round(s.pnMargin) + ' pt</div><input type="range" min="8" max="72" value="' + s.pnMargin + '" oninput="pdfSetNum(\'pnMargin\',this.value)" style="width:100%;">';
+                }
+            }
+
             // Tombol jalankan
-            const runLabel = s.sub === 'merge' ? 'Gabungkan' : (s.sub === 'split' ? 'Pisahkan' : (s.sub === 'reorder' ? 'Simpan urutan' : (s.sub === 'delete' ? 'Hapus halaman' : (s.sub === 'extract' ? 'Ekstrak halaman' : 'Terapkan putaran'))));
-            const canRun = (s.sub === 'merge') ? (s.docs.length >= 2) : !!doc;
+            let runLabel = 'Terapkan';
+            if (s.sub === 'merge') runLabel = 'Gabungkan';
+            else if (s.sub === 'split') runLabel = 'Pisahkan';
+            else if (s.sub === 'reorder') runLabel = 'Simpan urutan';
+            else if (s.sub === 'delete') runLabel = 'Hapus halaman';
+            else if (s.sub === 'extract') runLabel = 'Ekstrak halaman';
+            else if (s.sub === 'rotate') runLabel = 'Terapkan putaran';
+            else if (s.sub === 'edit') runLabel = 'Simpan suntingan';
+            else if (s.sub === 'redact') runLabel = 'Hitamkan';
+            else if (s.sub === 'sign') runLabel = 'Terapkan tanda tangan';
+            else if (s.sub === 'watermark') runLabel = 'Terapkan tanda air';
+            else if (s.sub === 'pagenum') runLabel = 'Beri nomor halaman';
+            else if (s.sub === 'overlay') runLabel = 'Buat overlay';
+            let canRun = (s.sub === 'merge') ? (s.docs.length >= 2) : !!doc;
+            if (s.sub === 'overlay') canRun = !!doc && !!s.ovlDoc;
             html += '<div style="margin-top:14px;"><button class="pdf-btn pdf-btn-primary" onclick="pdfRun()" ' + ((s.busy || !canRun) ? 'disabled' : '') + '><i class="bi bi-check-lg"></i><span>' + runLabel + '</span></button></div>';
 
             if (s.busy) html += '<div class="pdf-status"><i class="bi bi-hourglass-split"></i> ' + escapeHtml(s.status || 'Memproses...') + '</div>';

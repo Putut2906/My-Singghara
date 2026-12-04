@@ -2302,6 +2302,58 @@ class LocalHttpServer(
                                 }
                                 outs.forEach { outIds.put(pdfRegister(it)) }
                             }
+                            "edit" -> {
+                                val arr = o.getJSONArray("annots")
+                                val list = ArrayList<com.example.pdf.PdfAnnot>()
+                                for (i in 0 until arr.length()) {
+                                    val a = arr.getJSONObject(i)
+                                    val img = if (a.optString("img").isNotEmpty()) android.util.Base64.decode(a.getString("img"), android.util.Base64.DEFAULT) else null
+                                    list.add(
+                                        com.example.pdf.PdfAnnot(
+                                            kind = a.optInt("kind"), page = a.optInt("page"),
+                                            x = a.optDouble("x").toFloat(), y = a.optDouble("y").toFloat(),
+                                            w = a.optDouble("w").toFloat(), h = a.optDouble("h").toFloat(),
+                                            text = a.optString("text"), fontSize = a.optDouble("fontSize", 14.0).toFloat(),
+                                            bold = a.optBoolean("bold"), italic = a.optBoolean("italic"),
+                                            rotate = a.optInt("rotate"), alpha = a.optDouble("alpha", 1.0).toFloat(),
+                                            r = a.optInt("r"), g = a.optInt("g"), b = a.optInt("b"),
+                                            lineWidth = a.optDouble("lineWidth", 2.0).toFloat(), mode = a.optInt("mode"),
+                                            imageBytes = img
+                                        )
+                                    )
+                                }
+                                if (list.isEmpty()) { sendJsonResponse(output, JSONObject().put("success", false).put("message", "Tidak ada anotasi").toString(), 400); return }
+                                outIds.put(pdfRegister(com.example.pdf.PdfToolsEngine.applyAnnotations(context, src, list)))
+                            }
+                            "redact" -> {
+                                val arr = o.getJSONArray("boxes")
+                                val regions = HashMap<Int, MutableList<FloatArray>>()
+                                for (i in 0 until arr.length()) {
+                                    val bx = arr.getJSONObject(i)
+                                    regions.getOrPut(bx.optInt("page")) { ArrayList() }.add(
+                                        floatArrayOf(bx.optDouble("x").toFloat(), bx.optDouble("y").toFloat(), bx.optDouble("w").toFloat(), bx.optDouble("h").toFloat())
+                                    )
+                                }
+                                outIds.put(pdfRegister(com.example.pdf.PdfToolsEngine.redact(context, src, regions)))
+                            }
+                            "sign" -> {
+                                val img = android.util.Base64.decode(o.getString("img"), android.util.Base64.DEFAULT)
+                                outIds.put(pdfRegister(com.example.pdf.PdfToolsEngine.addSignature(context, src, img, o.optInt("page"), o.optString("position", "bottom-right"), o.optDouble("width", 0.35).toFloat(), o.optDouble("margin", 28.0).toFloat())))
+                            }
+                            "watermark" -> {
+                                val img = if (o.optString("img").isNotEmpty()) android.util.Base64.decode(o.getString("img"), android.util.Base64.DEFAULT) else null
+                                val pa = if (o.has("pages") && !o.isNull("pages")) o.getJSONArray("pages") else null
+                                val pages = pa?.let { (0 until it.length()).map { idx -> it.getInt(idx) }.toSet() }
+                                outIds.put(pdfRegister(com.example.pdf.PdfToolsEngine.addWatermark(context, src, o.optString("text"), img, o.optDouble("size", 48.0).toFloat(), o.optDouble("alpha", 0.25).toFloat(), o.optInt("rotate", 45), o.optString("position", "center"), o.optInt("r", 120), o.optInt("g", 120), o.optInt("b", 120), pages)))
+                            }
+                            "pagenum" -> {
+                                outIds.put(pdfRegister(com.example.pdf.PdfToolsEngine.addPageNumbers(context, src, o.optString("position", "bottom"), o.optString("align", "center"), o.optString("format", "N"), o.optInt("start", 1), o.optDouble("size", 12.0).toFloat(), o.optDouble("margin", 24.0).toFloat(), null)))
+                            }
+                            "overlay" -> {
+                                val of = pdfStore[o.optString("ovlId")]
+                                if (of == null || !of.exists()) { sendJsonResponse(output, JSONObject().put("success", false).put("message", "Berkas overlay tidak ada").toString(), 400); return }
+                                outIds.put(pdfRegister(com.example.pdf.PdfToolsEngine.overlay(context, src, of)))
+                            }
                             else -> { sendJsonResponse(output, JSONObject().put("success", false).put("message", "Alat tidak dikenal").toString(), 400); return }
                         }
                         sendJsonResponse(output, JSONObject().put("success", true).put("outIds", outIds).toString())
@@ -12554,6 +12606,30 @@ class LocalHttpServer(
                             <i class="bi bi-arrow-clockwise fs-5" style="color: #D32F2F;"></i>
                             <span class="nav-text">Putar Halaman</span>
                         </div>
+                        <div class="nav-link-item" onclick="switchTab('pdf_edit', this)" data-title="Sunting PDF">
+                            <i class="bi bi-pencil-square fs-5" style="color: #D32F2F;"></i>
+                            <span class="nav-text">Sunting PDF</span>
+                        </div>
+                        <div class="nav-link-item" onclick="switchTab('pdf_sign', this)" data-title="Tanda Tangani PDF">
+                            <i class="bi bi-vector-pen fs-5" style="color: #D32F2F;"></i>
+                            <span class="nav-text">Tanda Tangani PDF</span>
+                        </div>
+                        <div class="nav-link-item" onclick="switchTab('pdf_watermark', this)" data-title="Tambah Tanda Air">
+                            <i class="bi bi-water fs-5" style="color: #D32F2F;"></i>
+                            <span class="nav-text">Tambah Tanda Air</span>
+                        </div>
+                        <div class="nav-link-item" onclick="switchTab('pdf_pagenum', this)" data-title="Tambah Nomor Halaman">
+                            <i class="bi bi-list-ol fs-5" style="color: #D32F2F;"></i>
+                            <span class="nav-text">Tambah Nomor Halaman</span>
+                        </div>
+                        <div class="nav-link-item" onclick="switchTab('pdf_redact', this)" data-title="Hitamkan PDF">
+                            <i class="bi bi-eye-slash fs-5" style="color: #D32F2F;"></i>
+                            <span class="nav-text">Hitamkan PDF</span>
+                        </div>
+                        <div class="nav-link-item" onclick="switchTab('pdf_overlay', this)" data-title="Overlay PDF">
+                            <i class="bi bi-layers fs-5" style="color: #D32F2F;"></i>
+                            <span class="nav-text">Overlay PDF</span>
+                        </div>
                     </div>
                 </div>
 
@@ -14172,7 +14248,13 @@ class LocalHttpServer(
             else if (currentTab === 'pdf_reorder') { if (window.loadPdf) window.loadPdf('reorder'); }
             else if (currentTab === 'pdf_delete') { if (window.loadPdf) window.loadPdf('delete'); }
             else if (currentTab === 'pdf_extract') { if (window.loadPdf) window.loadPdf('extract'); }
-            else if (currentTab === 'pdf_rotate') { if (window.loadPdf) window.loadPdf('rotate'); }
+                else if (currentTab === 'pdf_rotate') { if (window.loadPdf) window.loadPdf('rotate'); }
+                else if (currentTab === 'pdf_edit') { if (window.loadPdf) window.loadPdf('edit'); }
+                else if (currentTab === 'pdf_sign') { if (window.loadPdf) window.loadPdf('sign'); }
+                else if (currentTab === 'pdf_watermark') { if (window.loadPdf) window.loadPdf('watermark'); }
+                else if (currentTab === 'pdf_pagenum') { if (window.loadPdf) window.loadPdf('pagenum'); }
+                else if (currentTab === 'pdf_redact') { if (window.loadPdf) window.loadPdf('redact'); }
+                else if (currentTab === 'pdf_overlay') { if (window.loadPdf) window.loadPdf('overlay'); }
             else if (currentTab === 'my_apps') loadMyApps();
             else if (currentTab === 'quran') loadQuran();
             else if (currentTab === 'pembukuan') loadPembukuan();
