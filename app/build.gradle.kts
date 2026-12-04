@@ -102,7 +102,7 @@ dependencies {
     implementation("androidx.documentfile:documentfile:1.0.1")
     implementation("androidx.print:print:1.0.0")
     // PDF Tools (gabungkan/pisah/atur ulang/hapus/ekstrak/putar) 100% offline.
-    implementation("com.tom-roush:pdfbox-android:2.8.7.0")
+    implementation("com.tom-roush:pdfbox-android:2.0.27.0")
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
     implementation(libs.androidx.room.runtime)
     implementation(libs.androidx.room.ktx)
