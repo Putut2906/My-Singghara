@@ -1216,7 +1216,7 @@ object PdfToolsEngine {
                 val recognized = ArrayList<Pair<String, android.graphics.Rect>>()
                 try {
                     val text = recognizer.process(InputImage.fromBitmap(bmp, 0)).await()
-                    for (block in text.textBlocks) for (line in block.textLines) {
+                    for (block in text.textBlocks) for (line in block.lines) {
                         val t = line.text; val box = line.boundingBox ?: continue
                         if (t.isNotBlank()) recognized.add(t to box)
                     }

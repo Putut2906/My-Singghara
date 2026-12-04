@@ -84,6 +84,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardType
 import com.example.pdf.PdfAnnot
+import com.example.pdf.PdfDiff
 import com.example.pdf.UrlPdf
 import android.graphics.BitmapFactory
 import java.io.ByteArrayOutputStream
