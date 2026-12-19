@@ -170,36 +170,21 @@ fun PdfToolsScreen(tool: String) {
     var statusMsg by remember { mutableStateOf<String?>(null) }
     var resultFile by remember { mutableStateOf<File?>(null) }
     var resultFiles by remember { mutableStateOf<List<File>>(emptyList()) }
-    var pendingSave by remember { mutableStateOf<File?>(null) }
 
-    // Simpan "Save as" generik (bisa pdf/zip/docx/txt/csv) via ACTION_CREATE_DOCUMENT.
-    val saveLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.StartActivityForResult()
-    ) { res ->
-        val uri = if (res.resultCode == android.app.Activity.RESULT_OK) res.data?.data else null
-        val src = pendingSave
-        if (uri != null && src != null) {
-            scope.launch {
-                runCatching {
-                    withContext(Dispatchers.IO) {
-                        context.contentResolver.openOutputStream(uri)?.use { out ->
-                            src.inputStream().use { it.copyTo(out) }
-                        }
-                    }
-                    statusMsg = "Tersimpan."
-                }.onFailure { statusMsg = "Gagal menyimpan: ${it.message}" }
-                pendingSave = null
+    // Simpan otomatis ke My Singghara/Document/<TIPE>/ (folder dibuat bila belum ada).
+    fun saveAs(file: File, name: String) {
+        busy = true; statusMsg = "Menyimpan…"
+        scope.launch {
+            val saved = withContext(Dispatchers.IO) {
+                com.example.util.SinggharaFolderManager.saveFileToDocuments(context, file, name)
+            }
+            busy = false
+            statusMsg = if (saved != null) {
+                "Tersimpan: My Singghara/Document/${saved.parentFile?.name}/${saved.name}"
+            } else {
+                "Gagal menyimpan."
             }
         }
-    }
-    fun saveAs(file: File, mime: String, name: String) {
-        pendingSave = file
-        val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
-            addCategory(Intent.CATEGORY_OPENABLE)
-            type = mime
-            putExtra(Intent.EXTRA_TITLE, name)
-        }
-        saveLauncher.launch(intent)
     }
 
     val pickSingle = rememberLauncherForActivityResult(
@@ -587,11 +572,12 @@ fun PdfToolsScreen(tool: String) {
 
         // Hasil tunggal.
         resultFile?.let { rf ->
+            val srcName = doc?.name ?: mergeDocs.firstOrNull()?.name
             Spacer(Modifier.height(16.dp))
             ResultCard(
-                name = rf.name,
-                onSave = { saveAs(rf, mimeFor(rf.name), suggestName(tool, rf)) },
-                onShare = { shareFile(context, rf) },
+                name = suggestName(tool, srcName, rf),
+                onSave = { saveAs(rf, suggestName(tool, srcName, rf)) },
+                onShare = { shareFile(context, rf, suggestName(tool, srcName, rf)) },
                 onDismiss = { resultFile = null }
             )
         }
@@ -644,10 +630,11 @@ fun PdfToolsScreen(tool: String) {
             Text("Hasil pemisahan (${resultFiles.size})", fontWeight = FontWeight.Bold, fontSize = 15.sp)
             Spacer(Modifier.height(8.dp))
             resultFiles.forEachIndexed { idx, f ->
+                val splitName = "${pdfBaseName(doc?.name)}_bagian_${idx + 1}.pdf"
                 ResultCard(
-                    name = "Bagian ${idx + 1} • ${f.name}",
-                    onSave = { saveAs(f, "application/zip", "bagian_${idx + 1}.pdf") },
-                    onShare = { shareFile(context, f) },
+                    name = "Bagian ${idx + 1}  •  $splitName",
+                    onSave = { saveAs(f, splitName) },
+                    onShare = { shareFile(context, f, splitName) },
                     onDismiss = null
                 )
                 Spacer(Modifier.height(8.dp))
@@ -1068,16 +1055,18 @@ private suspend fun runTool(
     )
 }
 
-private fun shareFile(context: android.content.Context, file: File) {
+private fun shareFile(context: android.content.Context, file: File, name: String) {
     try {
+        // Simpan otomatis ke My Singghara/Document/<TIPE>/ lalu bagikan salinan tersimpan itu.
+        val saved = com.example.util.SinggharaFolderManager.saveFileToDocuments(context, file, name) ?: file
         val authority = "${context.packageName}.fileprovider"
-        val uri = androidx.core.content.FileProvider.getUriForFile(context, authority, file)
+        val uri = androidx.core.content.FileProvider.getUriForFile(context, authority, saved)
         val intent = Intent(Intent.ACTION_SEND).apply {
-            type = "application/pdf"
+            type = mimeFor(saved.name)
             putExtra(Intent.EXTRA_STREAM, uri)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
-        context.startActivity(Intent.createChooser(intent, "Bagikan PDF"))
+        context.startActivity(Intent.createChooser(intent, "Bagikan berkas"))
     } catch (e: Exception) {
         Toast.makeText(context, "Gagal membagikan: ${e.message}", Toast.LENGTH_SHORT).show()
     }
@@ -1125,22 +1114,47 @@ private fun parseRanges(text: String, total: Int): List<IntRange> {
     return out
 }
 
-private fun suggestName(tool: String, file: File): String {
-    val base = when (tool) {
-        "pdf_merge" -> "gabungan.pdf"
-        "pdf_split" -> "bagian.pdf"
-        "pdf_reorder" -> "diatur_ulang.pdf"
-        "pdf_delete" -> "dihapus.pdf"
-        "pdf_extract" -> "ekstrak.pdf"
-        "pdf_rotate" -> "diputar.pdf"
-        "pdf_compress" -> "dipadatkan.pdf"
-        "pdf_optimize" -> "dioptimasi.pdf"
-        "pdf_protect" -> "terkunci.pdf"
-        "pdf_unlock" -> "terbuka.pdf"
-        "pdf_ocr" -> "beriteks.pdf"
-        else -> file.name
-    }
-    return base
+private fun toolSuffix(tool: String): String = when (tool) {
+    "pdf_merge" -> "gabung"
+    "pdf_split" -> "bagian"
+    "pdf_reorder" -> "urut"
+    "pdf_delete" -> "hapus"
+    "pdf_extract" -> "ekstrak"
+    "pdf_rotate" -> "putar"
+    "pdf_edit" -> "sunting"
+    "pdf_sign" -> "ttd"
+    "pdf_watermark" -> "watermark"
+    "pdf_pagenum" -> "nomor"
+    "pdf_redact" -> "hitam"
+    "pdf_overlay" -> "overlay"
+    "pdf_img2pdf" -> "ke_pdf"
+    "pdf_pdf2img" -> "ke_gambar"
+    "pdf_extractimg" -> "gambar"
+    "pdf_office" -> "konversi"
+    "pdf_web2pdf" -> "web"
+    "pdf_create" -> "baru"
+    "pdf_compress" -> "kompres"
+    "pdf_optimize" -> "optimasi"
+    "pdf_protect" -> "kunci"
+    "pdf_unlock" -> "buka"
+    "pdf_ocr" -> "ocr"
+    "pdf_compare" -> "banding"
+    else -> "hasil"
+}
+
+// Nama dasar dari berkas sumber: buang ekstensi, sisakan karakter aman untuk nama file.
+private fun pdfBaseName(original: String?): String {
+    val cleaned = (original ?: "")
+        .substringBeforeLast('.')
+        .replace(Regex("[^A-Za-z0-9_\\-]+"), "_")
+        .trim('_')
+    return if (cleaned.isEmpty()) "dokumen" else cleaned
+}
+
+// Nama hasil = (nama_asli)_(alat).(ekstensi) - mis. laporan_kompres.pdf
+private fun suggestName(tool: String, originalName: String?, file: File): String {
+    val ext = file.name.substringAfterLast('.', "pdf")
+    return "${pdfBaseName(originalName)}_${toolSuffix(tool)}.$ext"
 }
 
 private fun pdfToolTitle(tool: String): String = when (tool) {

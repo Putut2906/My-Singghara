@@ -27,6 +27,7 @@ object SinggharaFolderManager {
     const val SUB_DATA = "Data"
     const val SUB_FONT = "font"
     const val SUB_MP3 = "mp3"
+    const val SUB_DOCUMENT = "Document"
 
     // Installer aplikasi PC native ikut dibekukan dalam APK dan disalin ke folder root
     const val PC_INSTALLER_ASSET = "web/pc/MySingghara-Pc-Installer.exe"
@@ -183,6 +184,77 @@ object SinggharaFolderManager {
             try { folder.mkdirs() } catch (_: Exception) {}
         }
         return folder
+    }
+
+    /**
+     * Folder My Singghara/Document - tempat hasil berkas PDF Tools disimpan otomatis.
+     */
+    fun getDocumentFolder(context: Context? = null): File {
+        val folder = File(getRootFolder(context), SUB_DOCUMENT)
+        if (!folder.exists()) {
+            try { folder.mkdirs() } catch (_: Exception) {}
+        }
+        return folder
+    }
+
+    /**
+     * Memetakan ekstensi berkas ke sub-folder di dalam My Singghara/Document dan
+     * membuatnya otomatis bila belum ada (mis. PDF, Word, Excel, PowerPoint, Gambar,
+     * Teks, Arsip). Ekstensi tak dikenal masuk ke "Lainnya".
+     */
+    fun getDocumentTypeFolder(context: Context? = null, ext: String): File {
+        val sub = when (ext.lowercase(Locale.getDefault()).removePrefix(".")) {
+            "pdf" -> "PDF"
+            "doc", "docx" -> "Word"
+            "xls", "xlsx" -> "Excel"
+            "ppt", "pptx" -> "PowerPoint"
+            "png", "jpg", "jpeg", "gif", "webp", "bmp" -> "Gambar"
+            "txt", "csv", "rtf" -> "Teks"
+            "zip", "rar", "7z" -> "Arsip"
+            else -> "Lainnya"
+        }
+        val folder = File(getDocumentFolder(context), sub)
+        if (!folder.exists()) {
+            try { folder.mkdirs() } catch (_: Exception) {}
+        }
+        return folder
+    }
+
+    /**
+     * Menyalin berkas hasil ke My Singghara/Document/<TIPE>/<nama> secara otomatis.
+     * Folder induk dibuat bila belum ada; bila nama sudah dipakai, ditambahkan (1), (2), ...
+     * agar tidak menimpa. Mengembalikan berkas target, atau null bila gagal.
+     */
+    fun saveFileToDocuments(context: Context, src: File, fileName: String): File? {
+        return try {
+            val ext = fileName.substringAfterLast('.', "")
+            val dir = getDocumentTypeFolder(context, ext)
+            if (!dir.exists()) dir.mkdirs()
+            val target = uniqueFileIn(dir, fileName)
+            src.inputStream().use { input ->
+                FileOutputStream(target).use { output -> input.copyTo(output) }
+            }
+            Log.d(TAG, "Berkas tersimpan di: ${target.absolutePath} (${target.length()} bytes)")
+            target
+        } catch (e: Exception) {
+            Log.e(TAG, "Gagal menyimpan ke folder Document: ${e.message}", e)
+            null
+        }
+    }
+
+    /** Menambahkan (1), (2), ... pada nama bila sudah ada berkas dengan nama sama. */
+    private fun uniqueFileIn(dir: File, fileName: String): File {
+        var candidate = File(dir, fileName)
+        if (!candidate.exists()) return candidate
+        val base = fileName.substringBeforeLast('.')
+        val ext = fileName.substringAfterLast('.', "")
+        var i = 1
+        while (candidate.exists() && i < 1000) {
+            val nm = if (ext.isEmpty()) "$base ($i)" else "$base ($i).$ext"
+            candidate = File(dir, nm)
+            i++
+        }
+        return candidate
     }
 
     /**

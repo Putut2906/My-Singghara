@@ -493,6 +493,29 @@ object PdfToolsWebScript {
             pdfRender();
         };
 
+        // Nama dasar berkas sumber (buang ekstensi, sisakan karakter aman).
+        function pdfBaseName(str) {
+            var s = String(str || '');
+            var d = s.lastIndexOf('.');
+            if (d > 0) s = s.substring(0, d);
+            var out = '';
+            for (var i = 0; i < s.length; i++) {
+                var ch = s.charAt(i);
+                if ((ch >= 'A' && ch <= 'Z') || (ch >= 'a' && ch <= 'z') || (ch >= '0' && ch <= '9') || ch === '_' || ch === '-') out += ch;
+                else out += '_';
+            }
+            while (out.charAt(0) === '_') out = out.substring(1);
+            while (out.length > 0 && out.charAt(out.length - 1) === '_') out = out.substring(0, out.length - 1);
+            return out || 'dokumen';
+        }
+        // Suffix alat per sub-menu (selaras dengan mobile).
+        function pdfSuffix(sub) {
+            var m = { merge: 'gabung', split: 'bagian', reorder: 'urut', delete: 'hapus', extract: 'ekstrak', rotate: 'putar',
+                edit: 'sunting', sign: 'ttd', watermark: 'watermark', pagenum: 'nomor', redact: 'hitam', overlay: 'overlay',
+                img2pdf: 'ke_pdf', pdf2img: 'ke_gambar', extractimg: 'gambar', web2pdf: 'web', create: 'baru',
+                compress: 'kompres', optimize: 'optimasi', protect: 'kunci', unlock: 'buka', ocr: 'ocr', compare: 'banding' };
+            return m[sub] || 'hasil';
+        }
         window.pdfDownload = async function (outId, name) {
             try {
                 const res = await fetch('/api/pdf/download?id=' + encodeURIComponent(outId));
@@ -806,12 +829,14 @@ object PdfToolsWebScript {
             if (s.results.length) {
                 html += '<div class="pdf-section">Hasil</div>';
                 s.results.forEach(function (oid, i) {
-                    let nm;
-                    if (s.sub === 'split') nm = 'bagian_' + (i + 1) + '.pdf';
-                    else if (s.sub === 'pdf2img') nm = 'halaman_gambar.zip';
-                    else if (s.sub === 'extractimg') nm = 'gambar_tertanam.zip';
-                    else if (s.sub === 'office' && s.officeDir === 'p2o') nm = 'hasil.' + (s.officeTarget || 'docx');
-                    else nm = meta.title.replace(/[^A-Za-z]+/g, '_').toLowerCase() + '.pdf';
+                    var base = pdfBaseName(doc ? doc.name : (s.officeName || ''));
+                    var nm;
+                    if (s.sub === 'split') nm = base + '_bagian_' + (i + 1) + '.pdf';
+                    else if (s.sub === 'pdf2img') nm = base + '_ke_gambar.zip';
+                    else if (s.sub === 'extractimg') nm = base + '_gambar.zip';
+                    else if (s.sub === 'office' && s.officeDir === 'p2o') { var tgt = s.officeTarget || 'docx'; nm = base + '_ke_' + tgt + '.' + tgt; }
+                    else if (s.sub === 'office' && s.officeDir === 'o2p') nm = pdfBaseName(s.officeName) + '_ke_pdf.pdf';
+                    else nm = base + '_' + pdfSuffix(s.sub) + '.pdf';
                     html += '<div class="pdf-result"><i class="bi bi-file-earmark-pdf" style="color:' + PDF_ACCENT + ';"></i>'
                         + '<span class="pdf-file-name">' + escapeHtml(nm) + '</span>'
                         + '<button class="pdf-btn pdf-btn-primary" style="padding:6px 12px;" onclick="pdfDownload(\'' + oid + '\',\'' + nm + '\')"><i class="bi bi-download"></i><span>Unduh</span></button></div>';
