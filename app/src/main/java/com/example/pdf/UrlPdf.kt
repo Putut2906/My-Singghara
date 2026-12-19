@@ -33,6 +33,11 @@ object UrlPdf {
     private const val TAG = "UrlPdf"
     private const val MAX_BYTES = 3_000_000
 
+    // Judul <title> dari HTML hasil fetch terakhir; dipakai untuk menamai berkas hasil.
+    @Volatile
+    var lastTitle: String = ""
+        private set
+
     fun render(context: Context, rawUrl: String, timeoutMs: Int = 20000): File {
         var url = rawUrl.trim()
         if (url.isEmpty()) throw IllegalArgumentException("URL kosong.")
@@ -41,6 +46,7 @@ object UrlPdf {
 
         val html = fetch(url, timeoutMs)
         val title = Regex("(?is)<title[^>]*>(.*?)</title>").find(html)?.groupValues?.get(1)?.trim() ?: ""
+        lastTitle = if (title.isNotEmpty()) title else urlFallbackName(url)
         val text = htmlToText(html)
         val out = File(context.cacheDir, "pdf_tools").let { if (!it.exists()) it.mkdirs(); File(it, "web_${System.currentTimeMillis()}.pdf") }
 
@@ -99,6 +105,16 @@ object UrlPdf {
     private fun charsetOf(ct: String?): String {
         val m = ct?.let { Regex("(?i)charset=([\\w-]+)").find(it)?.groupValues?.get(1) }
         return m ?: "UTF-8"
+    }
+
+    // Fallback nama bila halaman tidak punya <title>: pakai segmen path terakhir, jika kosong host.
+    private fun urlFallbackName(url: String): String {
+        var s = url.replace(Regex("^[A-Za-z]+://"), "")
+        s = s.substringBefore('#').substringBefore('?').trimEnd('/')
+        val seg = s.substringAfterLast('/', "")
+        val pick = if (seg.isNotEmpty()) seg else s.substringBefore('/')
+        val cleaned = pick.substringBeforeLast('.').replace(Regex("[^A-Za-z0-9_\\-]+"), "_").trim('_')
+        return cleaned
     }
 
     private fun htmlToText(html: String): String {

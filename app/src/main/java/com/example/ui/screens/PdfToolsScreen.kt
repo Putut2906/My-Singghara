@@ -1867,8 +1867,12 @@ private fun Web2PdfPanel(
     Text("HP akan memuat halaman ini lalu menyimpannya jadi PDF. Butuh koneksi internet.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
     Spacer(Modifier.height(12.dp))
     Button(onClick = {
-        setBase(pdfBaseFromUrl(url))
-        runTask("Memuat halaman & membuat PDF…") { UrlPdf.render(context, url) }
+        runTask("Memuat halaman & membuat PDF…") {
+            val f = UrlPdf.render(context, url)
+            val t = UrlPdf.lastTitle
+            setBase(if (t.isNotEmpty()) t else pdfBaseFromUrl(url))
+            f
+        }
     },
         enabled = !busy && url.isNotBlank(), modifier = Modifier.fillMaxWidth()) {
         Icon(Icons.Default.Language, null, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text("Simpan Halaman ke PDF")

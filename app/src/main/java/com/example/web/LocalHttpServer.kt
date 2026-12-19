@@ -2283,7 +2283,7 @@ class LocalHttpServer(
                         sendJsonResponse(output, JSONObject().put("success", true).put("outIds", JSONArray().put(pdfRegister(out))).toString())
                     } else if (tool == "web2pdf") {
                         val out = com.example.pdf.UrlPdf.render(context, o.optString("url"))
-                        sendJsonResponse(output, JSONObject().put("success", true).put("outIds", JSONArray().put(pdfRegister(out))).toString())
+                        sendJsonResponse(output, JSONObject().put("success", true).put("outIds", JSONArray().put(pdfRegister(out))).put("title", com.example.pdf.UrlPdf.lastTitle).toString())
                     } else if (tool == "create") {
                         val out = com.example.pdf.PdfToolsEngine.createPdf(context, o.optString("title"), o.optString("body"), o.optString("template", "kosong"))
                         sendJsonResponse(output, JSONObject().put("success", true).put("outIds", JSONArray().put(pdfRegister(out))).toString())

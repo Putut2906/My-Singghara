@@ -32,7 +32,7 @@ object PdfToolsWebScript {
                 wmText: '', wmSize: 48, wmAlpha: 0.25, wmRotate: 45, wmPos: 'center', wmAll: true, wmImg: '',
                 pnPos: 'bottom', pnAlign: 'center', pnFormat: 'N', pnStart: 1, pnSize: 12, pnMargin: 24,
                 imgs: [], imgName: '', officeId: '', officeName: '', officeExt: '', officeDir: 'o2p',
-                url: '', cTitle: '', cBody: '', cTpl: 'kosong', convFormat: 'png', convDpi: 150
+                url: '', webTitle: '', cTitle: '', cBody: '', cTpl: 'kosong', convFormat: 'png', convDpi: 150
             };
         }
 
@@ -73,7 +73,7 @@ object PdfToolsWebScript {
             s.page = 0; s.annots = []; s.selAnnot = -1; s.ovlDoc = null;
             s.signStrokes = []; s.signImg = '';
             s.wmImg = '';
-            s.imgs = []; s.imgName = ''; s.officeId = ''; s.officeName = ''; s.officeExt = ''; s.url = ''; s.cTitle = ''; s.cBody = '';
+            s.imgs = []; s.imgName = ''; s.officeId = ''; s.officeName = ''; s.officeExt = ''; s.url = ''; s.webTitle = ''; s.cTitle = ''; s.cBody = '';
             s.compQuality = 60; s.pUserPw = ''; s.pOwnerPw = ''; s.pPrint = true; s.pCopy = false; s.pModify = false;
             s.uPw = ''; s.ocrDpi = 200; s.cmpB = null; s.diff = null;
         }
@@ -481,7 +481,7 @@ object PdfToolsWebScript {
                     s.diff = data;
                     s.status = (data.changedCount || 0) + ' dari ' + (data.pages.length) + ' halaman berbeda.';
                 } else if (data && data.success) {
-                    s.results = data.outIds || [];
+                    s.results = data.outIds || []; s.webTitle = data.title || '';
                     s.status = 'Selesai. ' + s.results.length + ' berkas siap diunduh.';
                 } else {
                     s.status = 'Gagal: ' + ((data && data.message) || 'tidak diketahui');
@@ -501,8 +501,10 @@ object PdfToolsWebScript {
             var out = '';
             for (var i = 0; i < s.length; i++) {
                 var ch = s.charAt(i);
-                if ((ch >= 'A' && ch <= 'Z') || (ch >= 'a' && ch <= 'z') || (ch >= '0' && ch <= '9') || ch === '_' || ch === '-') out += ch;
-                else out += '_';
+                var ok = (ch >= 'A' && ch <= 'Z') || (ch >= 'a' && ch <= 'z') || (ch >= '0' && ch <= '9') || ch === '_' || ch === '-';
+                var add = ok ? ch : '_';
+                if (add === '_' && out.length > 0 && out.charAt(out.length - 1) === '_') continue;
+                out += add;
             }
             while (out.charAt(0) === '_') out = out.substring(1);
             while (out.length > 0 && out.charAt(out.length - 1) === '_') out = out.substring(0, out.length - 1);
@@ -840,7 +842,7 @@ object PdfToolsWebScript {
             if (s.results.length) {
                 html += '<div class="pdf-section">Hasil</div>';
                 s.results.forEach(function (oid, i) {
-                    var base = pdfBaseName(doc ? doc.name : (s.officeName || s.imgName || (s.sub === 'web2pdf' ? pdfBaseFromUrl(s.url) : '')));
+                    var base = pdfBaseName(doc ? doc.name : (s.officeName || s.imgName || (s.sub === 'web2pdf' ? (s.webTitle || pdfBaseFromUrl(s.url)) : '')));
                     var nm;
                     if (s.sub === 'split') nm = base + '_bagian_' + (i + 1) + '.pdf';
                     else if (s.sub === 'pdf2img') nm = base + '_ke_gambar.zip';
