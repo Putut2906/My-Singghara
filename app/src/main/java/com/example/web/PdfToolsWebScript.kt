@@ -31,7 +31,7 @@ object PdfToolsWebScript {
                 signStrokes: [], signImg: '',
                 wmText: '', wmSize: 48, wmAlpha: 0.25, wmRotate: 45, wmPos: 'center', wmAll: true, wmImg: '',
                 pnPos: 'bottom', pnAlign: 'center', pnFormat: 'N', pnStart: 1, pnSize: 12, pnMargin: 24,
-                imgs: [], officeId: '', officeName: '', officeExt: '', officeDir: 'o2p',
+                imgs: [], imgName: '', officeId: '', officeName: '', officeExt: '', officeDir: 'o2p',
                 url: '', cTitle: '', cBody: '', cTpl: 'kosong', convFormat: 'png', convDpi: 150
             };
         }
@@ -73,7 +73,7 @@ object PdfToolsWebScript {
             s.page = 0; s.annots = []; s.selAnnot = -1; s.ovlDoc = null;
             s.signStrokes = []; s.signImg = '';
             s.wmImg = '';
-            s.imgs = []; s.officeId = ''; s.officeName = ''; s.officeExt = ''; s.url = ''; s.cTitle = ''; s.cBody = '';
+            s.imgs = []; s.imgName = ''; s.officeId = ''; s.officeName = ''; s.officeExt = ''; s.url = ''; s.cTitle = ''; s.cBody = '';
             s.compQuality = 60; s.pUserPw = ''; s.pOwnerPw = ''; s.pPrint = true; s.pCopy = false; s.pModify = false;
             s.uPw = ''; s.ocrDpi = 200; s.cmpB = null; s.diff = null;
         }
@@ -354,7 +354,7 @@ object PdfToolsWebScript {
         window.pdfChooseImages = async function (input) {
             const files = Array.prototype.slice.call(input.files || []); if (!files.length) return;
             const s = window.pdf; s.busy = true; s.status = 'Mengunggah ' + files.length + ' gambar...'; pdfRender();
-            try { for (let i = 0; i < files.length; i++) { s.imgs.push(await pdfFileToB64(files[i])); } s.status = s.imgs.length + ' gambar siap.'; }
+            try { s.imgName = files[0].name || ''; for (let i = 0; i < files.length; i++) { s.imgs.push(await pdfFileToB64(files[i])); } s.status = s.imgs.length + ' gambar siap.'; }
             catch (e) { s.status = 'Gagal: ' + e.message; }
             s.busy = false; input.value = ''; pdfRender();
         };
@@ -515,6 +515,17 @@ object PdfToolsWebScript {
                 img2pdf: 'ke_pdf', pdf2img: 'ke_gambar', extractimg: 'gambar', web2pdf: 'web', create: 'baru',
                 compress: 'kompres', optimize: 'optimasi', protect: 'kunci', unlock: 'buka', ocr: 'ocr', compare: 'banding' };
             return m[sub] || 'hasil';
+        }
+        // Nama dasar dari URL: buang scheme, ambil segmen path terakhir, jika kosong pakai host.
+        function pdfBaseFromUrl(url) {
+            var s = String(url || '').replace(/^[A-Za-z]+:/, '').replace(/^\/\//, '');
+            var hi = s.indexOf('#'); if (hi >= 0) s = s.substring(0, hi);
+            var qm = s.indexOf('?'); if (qm >= 0) s = s.substring(0, qm);
+            while (s.length > 0 && s.charAt(s.length - 1) === '/') s = s.substring(0, s.length - 1);
+            var sl = s.lastIndexOf('/');
+            var pick = sl >= 0 ? s.substring(sl + 1) : s;
+            if (!pick) { var fs = s.indexOf('/'); pick = fs >= 0 ? s.substring(0, fs) : s; }
+            return pdfBaseName(pick);
         }
         window.pdfDownload = async function (outId, name) {
             try {
@@ -829,7 +840,7 @@ object PdfToolsWebScript {
             if (s.results.length) {
                 html += '<div class="pdf-section">Hasil</div>';
                 s.results.forEach(function (oid, i) {
-                    var base = pdfBaseName(doc ? doc.name : (s.officeName || ''));
+                    var base = pdfBaseName(doc ? doc.name : (s.officeName || s.imgName || (s.sub === 'web2pdf' ? pdfBaseFromUrl(s.url) : '')));
                     var nm;
                     if (s.sub === 'split') nm = base + '_bagian_' + (i + 1) + '.pdf';
                     else if (s.sub === 'pdf2img') nm = base + '_ke_gambar.zip';

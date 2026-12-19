@@ -170,6 +170,8 @@ fun PdfToolsScreen(tool: String) {
     var statusMsg by remember { mutableStateOf<String?>(null) }
     var resultFile by remember { mutableStateOf<File?>(null) }
     var resultFiles by remember { mutableStateOf<List<File>>(emptyList()) }
+    // Nama berkas sumber untuk alat non-PDF (Gambar/Office/Web) yang tidak memakai doc.
+    var resultBase by remember { mutableStateOf<String?>(null) }
 
     // Simpan otomatis ke My Singghara/Document/<TIPE>/ (folder dibuat bila belum ada).
     fun saveAs(file: File, name: String) {
@@ -263,11 +265,12 @@ fun PdfToolsScreen(tool: String) {
         if (!uris.isNullOrEmpty() && consumer != null) {
             busy = true; statusMsg = "Membaca gambar…"
             scope.launch {
+                val firstName = runCatching { PdfToolsEngine.displayName(context, uris[0]) }.getOrNull()
                 val list = withContext(Dispatchers.IO) {
                     uris.mapNotNull { u -> runCatching { readUriBytes(context, u) }.getOrNull() }.filter { it.isNotEmpty() }
                 }
                 busy = false
-                if (list.isEmpty()) statusMsg = "Gagal membaca gambar." else { statusMsg = "${list.size} gambar siap"; consumer(list) }
+                if (list.isEmpty()) statusMsg = "Gagal membaca gambar." else { resultBase = firstName; statusMsg = "${list.size} gambar siap"; consumer(list) }
             }
         }
     }
@@ -280,7 +283,7 @@ fun PdfToolsScreen(tool: String) {
                 val ext = name.substringAfterLast('.', "").lowercase()
                 val f = runCatching { withContext(Dispatchers.IO) { PdfToolsEngine.importUriToCacheExt(context, uri, ext) } }.getOrNull()
                 busy = false
-                if (f == null) statusMsg = "Gagal membuka berkas." else consumer(f, ext)
+                if (f == null) statusMsg = "Gagal membuka berkas." else { resultBase = name; consumer(f, ext) }
             }
         }
     }
@@ -519,6 +522,7 @@ fun PdfToolsScreen(tool: String) {
             )
             "pdf_web2pdf" -> Web2PdfPanel(
                 context = context, busy = busy,
+                setBase = { resultBase = it },
                 runTask = runTask
             )
             "pdf_create" -> CreatePdfPanel(
@@ -572,7 +576,7 @@ fun PdfToolsScreen(tool: String) {
 
         // Hasil tunggal.
         resultFile?.let { rf ->
-            val srcName = doc?.name ?: mergeDocs.firstOrNull()?.name
+            val srcName = doc?.name ?: mergeDocs.firstOrNull()?.name ?: resultBase
             Spacer(Modifier.height(16.dp))
             ResultCard(
                 name = suggestName(tool, srcName, rf),
@@ -1149,6 +1153,15 @@ private fun pdfBaseName(original: String?): String {
         .replace(Regex("[^A-Za-z0-9_\\-]+"), "_")
         .trim('_')
     return if (cleaned.isEmpty()) "dokumen" else cleaned
+}
+
+// Nama dasar dari URL: ambil segmen path terakhir, jika kosong pakai host.
+private fun pdfBaseFromUrl(url: String): String {
+    var s = url.trim().replace(Regex("^[A-Za-z]+://"), "")
+    s = s.substringBefore('#').substringBefore('?').trimEnd('/')
+    val seg = s.substringAfterLast('/', "")
+    val pick = if (seg.isNotEmpty()) seg else s.substringBefore('/')
+    return pdfBaseName(pick)
 }
 
 // Nama hasil = (nama_asli)_(alat).(ekstensi) - mis. laporan_kompres.pdf
@@ -1845,6 +1858,7 @@ private fun OfficePanel(
 @Composable
 private fun Web2PdfPanel(
     context: android.content.Context, busy: Boolean,
+    setBase: (String?) -> Unit,
     runTask: (String, suspend () -> File) -> Unit
 ) {
     var url by remember { mutableStateOf("") }
@@ -1852,7 +1866,10 @@ private fun Web2PdfPanel(
     Spacer(Modifier.height(6.dp))
     Text("HP akan memuat halaman ini lalu menyimpannya jadi PDF. Butuh koneksi internet.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
     Spacer(Modifier.height(12.dp))
-    Button(onClick = { runTask("Memuat halaman & membuat PDF…") { UrlPdf.render(context, url) } },
+    Button(onClick = {
+        setBase(pdfBaseFromUrl(url))
+        runTask("Memuat halaman & membuat PDF…") { UrlPdf.render(context, url) }
+    },
         enabled = !busy && url.isNotBlank(), modifier = Modifier.fillMaxWidth()) {
         Icon(Icons.Default.Language, null, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text("Simpan Halaman ke PDF")
     }
