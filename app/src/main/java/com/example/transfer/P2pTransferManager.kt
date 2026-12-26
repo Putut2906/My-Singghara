@@ -647,6 +647,46 @@ class P2pTransferManager private constructor(private val context: Context) {
         }
     }
 
+    /** Buat folder baru di penyimpanan peer. */
+    suspend fun peerMkdir(peer: P2pPeer, token: String, path: String, name: String): Boolean = withContext(Dispatchers.IO) {
+        try {
+            val url = "${peer.url}/api/browse?action=mkdir&path=${java.net.URLEncoder.encode(path, "UTF-8")}&name=${java.net.URLEncoder.encode(name, "UTF-8")}&token=${java.net.URLEncoder.encode(token, "UTF-8")}"
+            val req = Request.Builder().url(url).get().build()
+            api.newCall(req).execute().use { res ->
+                val j = JSONObject(res.body?.string() ?: "{}")
+                res.isSuccessful && j.optBoolean("success", false)
+            }
+        } catch (e: Exception) { Log.e(TAG, "peerMkdir gagal", e); false }
+    }
+
+    /** Salin / pindah / hapus item di penyimpanan peer. Mengembalikan jumlah yang diproses, atau -1 bila gagal/belum disetujui. */
+    suspend fun peerOp(peer: P2pPeer, token: String, action: String, items: List<String>, dst: String): Int = withContext(Dispatchers.IO) {
+        try {
+            val body = JSONObject().put("items", JSONArray(items)).put("dst", dst).toString()
+            val rb = RequestBody.create("application/json; charset=utf-8".toMediaTypeOrNull(), body)
+            val url = "${peer.url}/api/browse?action=${action}&token=${java.net.URLEncoder.encode(token, "UTF-8")}"
+            val req = Request.Builder().url(url).post(rb).build()
+            api.newCall(req).execute().use { res ->
+                val j = JSONObject(res.body?.string() ?: "{}")
+                if (res.code == 403) -1 else if (j.optBoolean("success", false)) j.optInt("count", 0) else -1
+            }
+        } catch (e: Exception) { Log.e(TAG, "peerOp gagal", e); -1 }
+    }
+
+    /** Unggah satu berkas (byte) ke folder penyimpanan peer. relName boleh berisi sub-path untuk unggah folder. */
+    suspend fun peerUploadBytes(peer: P2pPeer, token: String, path: String, relName: String, bytes: ByteArray): Boolean = withContext(Dispatchers.IO) {
+        try {
+            val rb = RequestBody.create("application/octet-stream".toMediaTypeOrNull(), bytes)
+            val url = "${peer.url}/api/browse?action=upload&path=${java.net.URLEncoder.encode(path, "UTF-8")}&token=${java.net.URLEncoder.encode(token, "UTF-8")}"
+            val req = Request.Builder().url(url)
+                .header("X-Filename", java.net.URLEncoder.encode(relName, "UTF-8"))
+                .post(rb).build()
+            http.newCall(req).execute().use { res ->
+                res.isSuccessful && JSONObject(res.body?.string() ?: "{}").optBoolean("success", false)
+            }
+        } catch (e: Exception) { Log.e(TAG, "peerUploadBytes gagal", e); false }
+    }
+
     /** Kirim satu URI (pemilih berkas) langsung ke HP tujuan, tanpa salinan ke folder share. */
     suspend fun sendUriToPeer(
         peer: P2pPeer,

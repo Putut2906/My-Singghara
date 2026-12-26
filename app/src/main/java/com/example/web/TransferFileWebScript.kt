@@ -1111,7 +1111,8 @@ object TransferFileWebScript {
                 body = `<div class="text-center text-muted py-4"><i class="bi bi-folder-x fs-3 d-block mb-2"></i>Folder kosong. Klik kanan untuk membuat folder / mengunggah.</div>`;
             } else if (st.view === 'grid') {
                 body = `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px;">` + st.entries.map(function (e, i) {
-                    const ic = e.dir ? 'bi-folder-fill text-warning fs-2' : 'bi-file-earmark-fill text-secondary fs-2';
+                    const ext = (e.name && e.name.indexOf('.') >= 0) ? e.name.split('.').pop() : '';
+                    const ic = e.dir ? 'bi-folder-fill text-warning fs-2' : (getTransferFileIcon(ext, '') + ' fs-2');
                     const on = sel.indexOf(e.path) >= 0;
                     return `<div class="browse-tile" style="border:1px solid ${dol}{on ? '#0d6efd' : 'rgba(0,0,0,.1)'};background:${dol}{on ? 'rgba(13,110,253,.08)' : 'transparent'};border-radius:12px;padding:12px 8px;text-align:center;cursor:pointer;" onclick="browseItemClick(${dol}{i},event)" ondblclick="browseItemOpen(${dol}{i})" oncontextmenu="browseCtx(event,${dol}{i})">
                         <i class="bi ${dol}{ic}"></i>
@@ -1121,7 +1122,8 @@ object TransferFileWebScript {
                 }).join('') + `</div>`;
             } else {
                 body = `<div class="table-responsive"><table class="table table-sm align-middle mb-0"><thead><tr><th></th><th>Nama</th><th class="text-end">Ukuran</th></tr></thead><tbody>` + st.entries.map(function (e, i) {
-                    const ic = e.dir ? 'bi-folder-fill text-warning' : 'bi-file-earmark-fill text-secondary';
+                    const ext = (e.name && e.name.indexOf('.') >= 0) ? e.name.split('.').pop() : '';
+                    const ic = e.dir ? 'bi-folder-fill text-warning' : getTransferFileIcon(ext, '');
                     const on = sel.indexOf(e.path) >= 0;
                     return `<tr style="cursor:pointer;${dol}{on ? 'background:rgba(13,110,253,.08);' : ''}" onclick="browseItemClick(${dol}{i},event)" ondblclick="browseItemOpen(${dol}{i})" oncontextmenu="browseCtx(event,${dol}{i})">
                         <td style="width:30px;"><i class="bi ${dol}{ic}"></i></td><td>${dol}{escapeHtml(e.name)}</td><td class="text-end text-muted small">${dol}{e.dir ? '' : browseFmtSize(e.size)}</td></tr>`;

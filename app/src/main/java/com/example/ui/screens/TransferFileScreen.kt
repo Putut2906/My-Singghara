@@ -12,6 +12,9 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -29,6 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
@@ -147,7 +151,7 @@ fun TransferFileScreen(viewModel: MainViewModel) {
                 }
                 Spacer(Modifier.width(10.dp))
                 Text(
-                    text = "Transfer File",
+                    text = sectionTitles.getOrElse(selectedTab) { "Transfer File" },
                     fontWeight = FontWeight.Bold,
                     fontSize = 16.sp,
                     modifier = Modifier.weight(1f)
@@ -475,7 +479,7 @@ fun ReceivedFromPcSection(
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
                                 Text(
-                                    text = "${item.formattedSize} • Diterima ${FileTransferManager.formatTimestamp(item.timestamp)}",
+                                    text = "${item.formattedSize} â€¢ Diterima ${FileTransferManager.formatTimestamp(item.timestamp)}",
                                     fontSize = 11.sp,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -759,7 +763,7 @@ fun FileItemCard(
 }
 
 // -----------------------------------------------------------------------------
-// TAB "HP ke HP" — dua HP My Singghara bertukar berkas 100% offline.
+// TAB "HP ke HP" â€” dua HP My Singghara bertukar berkas 100% offline.
 // Sisi terima tetap memakai LocalHttpServer yang sama; HP pengirim bertindak
 // sebagai klien HTTP (lihat P2pTransferManager).
 // -----------------------------------------------------------------------------
@@ -1419,14 +1423,14 @@ private fun P2pJobRow(job: com.example.transfer.P2pJob) {
         if (job.state == "error") {
             Text(job.message.ifBlank { "Gagal" }, fontSize = 10.sp, color = MaterialTheme.colorScheme.error)
         } else if (job.state == "done") {
-            Text("Selesai • ${FileTransferManager.formatFileSize(job.totalBytes)}", fontSize = 10.sp, color = MaterialTheme.colorScheme.primary)
+            Text("Selesai â€¢ ${FileTransferManager.formatFileSize(job.totalBytes)}", fontSize = 10.sp, color = MaterialTheme.colorScheme.primary)
         } else {
             LinearProgressIndicator(
                 progress = { if (job.totalBytes > 0) job.percent / 100f else 0f },
                 modifier = Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(3.dp))
             )
             Text(
-                text = "${job.percent}% • ${FileTransferManager.formatFileSize(job.doneBytes)} / ${FileTransferManager.formatFileSize(job.totalBytes)}",
+                text = "${job.percent}% â€¢ ${FileTransferManager.formatFileSize(job.doneBytes)} / ${FileTransferManager.formatFileSize(job.totalBytes)}",
                 fontSize = 10.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -1491,6 +1495,16 @@ private fun DeviceStorageSection(viewModel: MainViewModel) {
     var browsing by remember { mutableStateOf(false) }
     var browseErr by remember { mutableStateOf("") }
 
+    // State ala Google Drive (sama seperti Web Connect).
+    var gridView by remember { mutableStateOf(true) }
+    val sel = remember { mutableStateListOf<String>() }
+    var clip by remember { mutableStateOf<Pair<String, List<String>>?>(null) } // mode(copy/cut) -> paths
+    var ctxPath by remember { mutableStateOf<String?>(null) }
+    var showNewFolder by remember { mutableStateOf(false) }
+    var newFolderName by remember { mutableStateOf("") }
+
+
+
     val peer = peers.firstOrNull { it.id == selectedId }
 
     LaunchedEffect(Unit) {
@@ -1512,6 +1526,31 @@ private fun DeviceStorageSection(viewModel: MainViewModel) {
                 browseErr = e.message ?: "Gagal memuat folder."
             }
             browsing = false
+        }
+    }
+
+    val uploadLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenMultipleDocuments()
+    ) { uris ->
+        val pr = peer
+        if (!uris.isNullOrEmpty() && pr != null && token.isNotEmpty()) {
+            browsing = true
+            scope.launch {
+                var ok = 0
+                uris.forEach { u ->
+                    val bytes = runCatching { readUriBytes(context, u) }.getOrNull() ?: return@forEach
+                    val nm = runCatching {
+                        context.contentResolver.query(u, null, null, null, null)?.use { c ->
+                            val i = c.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
+                            if (i >= 0 && c.moveToFirst()) c.getString(i) else null
+                        }
+                    }.getOrNull() ?: "berkas_${System.currentTimeMillis()}"
+                    if (p2p.peerUploadBytes(pr, token, browsePath, nm, bytes)) ok++
+                }
+                browsing = false
+                Toast.makeText(context, "$ok berkas diunggah", Toast.LENGTH_SHORT).show()
+                loadDir(browsePath)
+            }
         }
     }
 
@@ -1582,7 +1621,7 @@ private fun DeviceStorageSection(viewModel: MainViewModel) {
                 }
                 "requesting" -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
-                    Text("Menghubungi HP tujuan…", fontSize = 13.sp)
+                    Text("Menghubungi HP tujuanâ€¦", fontSize = 13.sp)
                 }
                 "needPin" -> {
                     Card(
@@ -1628,61 +1667,229 @@ private fun DeviceStorageSection(viewModel: MainViewModel) {
             }
         }
 
-        // 3. Jelajah
+        // 3. Penyimpanan ala Google Drive (sama seperti Web Connect)
         if (peer != null && authState == "verified") {
             Spacer(Modifier.height(4.dp))
-            Text("3. Penyimpanan ${peer.label}", fontWeight = FontWeight.Bold, fontSize = 15.sp)
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                IconButton(onClick = { loadDir("") }, enabled = !browsing) { Icon(Icons.Default.Home, null) }
+            Text("Penyimpanan ${peer.label}", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+
+            // Toolbar
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                IconButton(onClick = { sel.clear(); loadDir("") }, enabled = !browsing) { Icon(Icons.Default.Home, null) }
                 IconButton(onClick = {
                     val cut = browsePath.lastIndexOf('/')
                     loadDir(if (cut > 0) browsePath.substring(0, cut) else "")
                 }, enabled = !browsing && browsePath.isNotEmpty()) { Icon(Icons.Default.ArrowUpward, null) }
-                Text("/${browsePath}", maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f), fontSize = 12.sp)
+                IconButton(onClick = { showNewFolder = true; newFolderName = "" }, enabled = !browsing) { Icon(Icons.Default.CreateNewFolder, null) }
+                IconButton(onClick = { uploadLauncher.launch(arrayOf("*/*")) }, enabled = !browsing) { Icon(Icons.Default.UploadFile, null) }
+                if (clip != null) {
+                    IconButton(onClick = {
+                        val c = clip ?: return@IconButton
+                        scope.launch {
+                            val n = p2p.peerOp(peer, token, if (c.first == "cut") "move" else "copy", c.second, browsePath)
+                            if (n >= 0) { if (c.first == "cut") clip = null; Toast.makeText(context, "$n item ditempel", Toast.LENGTH_SHORT).show(); loadDir(browsePath) }
+                            else Toast.makeText(context, "Gagal menempel / belum disetujui", Toast.LENGTH_SHORT).show()
+                        }
+                    }) { Icon(Icons.Default.ContentPaste, null, tint = TransferAccentDeep) }
+                }
                 IconButton(onClick = { loadDir(browsePath) }, enabled = !browsing) { Icon(Icons.Default.Refresh, null) }
             }
-            if (browseErr.isNotEmpty()) {
-                Text(browseErr, fontSize = 12.sp, color = MaterialTheme.colorScheme.error)
+
+            // Breadcrumb bisa diklik
+            Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("Penyimpanan", fontSize = 12.sp, color = if (browsePath.isEmpty()) MaterialTheme.colorScheme.onSurface else TransferAccentDeep,
+                    modifier = Modifier.clickable { sel.clear(); loadDir("") })
+                val segs = if (browsePath.isEmpty()) emptyList() else browsePath.split("/")
+                var acc = ""
+                segs.forEachIndexed { idx, seg ->
+                    acc = if (acc.isEmpty()) seg else "$acc/$seg"
+                    val target = acc
+                    Text("  /  ", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    val isLast = idx == segs.size - 1
+                    Text(seg, fontSize = 12.sp,
+                        color = if (isLast) MaterialTheme.colorScheme.onSurface else TransferAccentDeep,
+                        fontWeight = if (isLast) FontWeight.Bold else FontWeight.Normal,
+                        modifier = Modifier.clickable { if (!isLast) { sel.clear(); loadDir(target) } })
+                }
             }
+
+            // Bar saat ada yang dipilih
+            if (sel.isNotEmpty()) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth().background(TransferAccentSoft, RoundedCornerShape(10.dp)).padding(horizontal = 10.dp, vertical = 6.dp)) {
+                    Text("${sel.size} dipilih", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = TransferAccentDeep, modifier = Modifier.weight(1f))
+                    TextButton(onClick = { clip = "copy" to sel.toList() }) { Text("Salin", fontSize = 12.sp) }
+                    TextButton(onClick = { clip = "cut" to sel.toList() }) { Text("Potong", fontSize = 12.sp) }
+                    TextButton(onClick = {
+                        val items = sel.toList()
+                        scope.launch {
+                            val n = p2p.peerOp(peer, token, "delete", items, "")
+                            sel.clear()
+                            Toast.makeText(context, "$n item dihapus", Toast.LENGTH_SHORT).show()
+                            loadDir(browsePath)
+                        }
+                    }) { Text("Hapus", fontSize = 12.sp, color = MaterialTheme.colorScheme.error) }
+                    TextButton(onClick = { sel.clear() }) { Text("Batal", fontSize = 12.sp) }
+                }
+            }
+
+            if (browseErr.isNotEmpty()) Text(browseErr, fontSize = 12.sp, color = MaterialTheme.colorScheme.error)
+
             if (browsing) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
-                    Text("Memuat folder…", fontSize = 13.sp)
+                    Text("Memuat folderâ€¦", fontSize = 13.sp)
                 }
             } else if (entries.isEmpty() && browseErr.isEmpty()) {
-                Text("Folder kosong.", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Folder kosong. Sentuh lama berkas untuk menu.", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             } else {
-                entries.forEach { e ->
-                    Card(
-                        modifier = Modifier.fillMaxWidth().clickable {
-                            if (e.dir) loadDir(e.path)
-                            else scope.launch {
-                                val f = p2p.pullPeerFile(peer, token, e)
-                                Toast.makeText(
-                                    context,
-                                    if (f != null) "Diambil: ${f.name} (lihat bagian Diterima)" else "Gagal mengambil ${e.name}",
-                                    Toast.LENGTH_SHORT
-                                ).show()
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    FilterChip(selected = gridView, onClick = { gridView = true }, label = { Text("Grid", fontSize = 12.sp) })
+                    FilterChip(selected = !gridView, onClick = { gridView = false }, label = { Text("List", fontSize = 12.sp) })
+                }
+                if (gridView) {
+                    entries.chunked(3).forEach { rowItems ->
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            rowItems.forEach { e ->
+                                Box(Modifier.weight(1f)) {
+                                    DriveTile(e, e.path in sel,
+                                        onToggle = { if (e.path in sel) sel.remove(e.path) else sel.add(e.path) },
+                                        onOpen = { if (e.dir) { sel.clear(); loadDir(e.path) } else pullOne(peer, token, e, context, scope, p2p) },
+                                        onLong = { ctxPath = e.path },
+                                        ctxExpanded = ctxPath == e.path,
+                                        onDismissCtx = { ctxPath = null },
+                                        onCtx = { act ->
+                                            when (act) {
+                                                "open" -> if (e.dir) { sel.clear(); loadDir(e.path) } else pullOne(peer, token, e, context, scope, p2p)
+                                                "copy" -> { sel.clear(); sel.add(e.path); clip = "copy" to listOf(e.path) }
+                                                "cut" -> { sel.clear(); sel.add(e.path); clip = "cut" to listOf(e.path) }
+                                                "delete" -> scope.launch { p2p.peerOp(peer, token, "delete", listOf(e.path), ""); loadDir(browsePath) }
+                                            }
+                                            ctxPath = null
+                                        })
+                                }
                             }
-                        },
-                        shape = RoundedCornerShape(10.dp),
-                        colors = CardDefaults.cardColors(containerColor = transferPanelColor()),
-                        border = BorderStroke(1.dp, transferBorderColor())
-                    ) {
-                        Row(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Icon(
-                                if (e.dir) Icons.Default.Folder else Icons.Default.InsertDriveFile,
-                                null,
-                                tint = if (e.dir) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Text(e.name, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f), fontSize = 14.sp)
-                            if (!e.dir) Text(FileTransferManager.formatFileSize(e.size), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Icon(if (e.dir) Icons.Default.ChevronRight else Icons.Default.Download, null, modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                            repeat(3 - rowItems.size) { Spacer(Modifier.weight(1f)) }
                         }
+                    }
+                } else {
+                    entries.forEach { e ->
+                        DriveRow(e, e.path in sel,
+                            onToggle = { if (e.path in sel) sel.remove(e.path) else sel.add(e.path) },
+                            onOpen = { if (e.dir) { sel.clear(); loadDir(e.path) } else pullOne(peer, token, e, context, scope, p2p) },
+                            onLong = { ctxPath = e.path },
+                            ctxExpanded = ctxPath == e.path,
+                            onDismissCtx = { ctxPath = null },
+                            onCtx = { act ->
+                                when (act) {
+                                    "open" -> if (e.dir) { sel.clear(); loadDir(e.path) } else pullOne(peer, token, e, context, scope, p2p)
+                                    "copy" -> { sel.clear(); sel.add(e.path); clip = "copy" to listOf(e.path) }
+                                    "cut" -> { sel.clear(); sel.add(e.path); clip = "cut" to listOf(e.path) }
+                                    "delete" -> scope.launch { p2p.peerOp(peer, token, "delete", listOf(e.path), ""); loadDir(browsePath) }
+                                }
+                                ctxPath = null
+                            })
                     }
                 }
             }
             Spacer(Modifier.height(24.dp))
         }
+    }
+
+    // Dialog folder baru
+    if (showNewFolder) {
+        val pr = peer
+        AlertDialog(
+            onDismissRequest = { showNewFolder = false },
+            title = { Text("Folder baru") },
+            text = { OutlinedTextField(value = newFolderName, onValueChange = { newFolderName = it }, label = { Text("Nama folder") }, singleLine = true, modifier = Modifier.fillMaxWidth()) },
+            confirmButton = {
+                TextButton(onClick = {
+                    val nm = newFolderName.trim()
+                    showNewFolder = false
+                    if (nm.isNotEmpty() && pr != null && token.isNotEmpty()) scope.launch {
+                        if (p2p.peerMkdir(pr, token, browsePath, nm)) loadDir(browsePath) else Toast.makeText(context, "Gagal membuat folder", Toast.LENGTH_SHORT).show()
+                    }
+                }) { Text("Buat") }
+            },
+            dismissButton = { TextButton(onClick = { showNewFolder = false }) { Text("Batal") } }
+        )
+    }
+}
+
+private fun pullOne(peer: com.example.transfer.P2pPeer, token: String, e: com.example.transfer.P2pBrowseEntry, context: Context, scope: kotlinx.coroutines.CoroutineScope, p2p: com.example.transfer.P2pTransferManager) {
+    scope.launch {
+        val f = p2p.pullPeerFile(peer, token, e)
+        Toast.makeText(context, if (f != null) "Diambil: ${f.name}" else "Gagal mengambil ${e.name}", Toast.LENGTH_SHORT).show()
+    }
+}
+
+// Ikon berkas per tipe (meniru getTransferFileIcon di Web Connect).
+private fun browseFileIcon(name: String): Pair<ImageVector, Color> {
+    val ext = name.substringAfterLast('.', "").lowercase()
+    return when (ext) {
+        "pdf" -> Icons.Default.PictureAsPdf to Color(0xFFE53935)
+        "apk" -> Icons.Default.Android to Color(0xFF2E7D32)
+        "jpg", "jpeg", "png", "webp", "gif", "bmp" -> Icons.Default.Image to Color(0xFFF9A825)
+        "mp3", "wav", "m4a", "flac", "aac", "ogg" -> Icons.Default.Audiotrack to Color(0xFF00838F)
+        "mp4", "mkv", "avi", "mov", "webm" -> Icons.Default.Movie to Color(0xFF5E35B1)
+        "zip", "rar", "7z", "tar", "gz" -> Icons.Default.Archive to Color(0xFF6D4C41)
+        "doc", "docx", "xls", "xlsx", "ppt", "pptx", "txt", "csv", "rtf" -> Icons.Default.Description to Color(0xFF1565C0)
+        else -> Icons.Default.InsertDriveFile to Color(0xFF607D8B)
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun DriveTile(e: com.example.transfer.P2pBrowseEntry, selected: Boolean, onToggle: () -> Unit, onOpen: () -> Unit, onLong: () -> Unit, ctxExpanded: Boolean, onDismissCtx: () -> Unit, onCtx: (String) -> Unit) {
+    val (ic, tint) = browseFileIcon(e.name)
+    Box(Modifier.fillMaxWidth()) {
+        Card(
+            modifier = Modifier.fillMaxWidth().combinedClickable(onClick = onToggle, onDoubleTap = onOpen, onLongClick = onLong),
+            shape = RoundedCornerShape(12.dp),
+            colors = CardDefaults.cardColors(containerColor = if (selected) TransferAccentSoft else transferPanelColor()),
+            border = BorderStroke(1.dp, if (selected) TransferAccentDeep else transferBorderColor())
+        ) {
+            Column(Modifier.padding(vertical = 14.dp, horizontal = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Icon(if (e.dir) Icons.Default.Folder else ic, null, tint = if (e.dir) MaterialTheme.colorScheme.primary else tint, modifier = Modifier.size(36.dp))
+                Spacer(Modifier.height(6.dp))
+                Text(e.name, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 12.sp)
+                if (!e.dir) Text(FileTransferManager.formatFileSize(e.size), fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        DriveCtxMenu(ctxExpanded, onDismissCtx, e.dir, onCtx)
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun DriveRow(e: com.example.transfer.P2pBrowseEntry, selected: Boolean, onToggle: () -> Unit, onOpen: () -> Unit, onLong: () -> Unit, ctxExpanded: Boolean, onDismissCtx: () -> Unit, onCtx: (String) -> Unit) {
+    val (ic, tint) = browseFileIcon(e.name)
+    Box(Modifier.fillMaxWidth()) {
+        Card(
+            modifier = Modifier.fillMaxWidth().combinedClickable(onClick = onToggle, onDoubleTap = onOpen, onLongClick = onLong),
+            shape = RoundedCornerShape(10.dp),
+            colors = CardDefaults.cardColors(containerColor = if (selected) TransferAccentSoft else transferPanelColor()),
+            border = BorderStroke(1.dp, if (selected) TransferAccentDeep else transferBorderColor())
+        ) {
+            Row(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Icon(if (e.dir) Icons.Default.Folder else ic, null, tint = if (e.dir) MaterialTheme.colorScheme.primary else tint)
+                Text(e.name, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f), fontSize = 14.sp)
+                if (!e.dir) Text(FileTransferManager.formatFileSize(e.size), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        DriveCtxMenu(ctxExpanded, onDismissCtx, e.dir, onCtx)
+    }
+}
+
+@Composable
+private fun DriveCtxMenu(expanded: Boolean, onDismiss: () -> Unit, isDir: Boolean, onCtx: (String) -> Unit) {
+    DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
+        DropdownMenuItem(text = { Text(if (isDir) "Buka" else "Ambil") }, leadingIcon = { Icon(Icons.Default.FolderOpen, null) }, onClick = { onCtx("open") })
+        DropdownMenuItem(text = { Text("Salin") }, leadingIcon = { Icon(Icons.Default.ContentCopy, null) }, onClick = { onCtx("copy") })
+        DropdownMenuItem(text = { Text("Potong") }, leadingIcon = { Icon(Icons.Default.ContentCut, null) }, onClick = { onCtx("cut") })
+        DropdownMenuItem(text = { Text("Hapus", color = MaterialTheme.colorScheme.error) }, leadingIcon = { Icon(Icons.Default.Delete, null, tint = MaterialTheme.colorScheme.error) }, onClick = { onCtx("delete") })
     }
 }
