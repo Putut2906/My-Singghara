@@ -754,7 +754,7 @@ class LocalHttpServer(
                         handleTransferFileRoute(path, method, queryParams, body, output)
                     }
                     path.startsWith("/api/browse") -> {
-                        handleBrowseRoute(method, queryParams, body, output)
+                        handleBrowseRoute(method, queryParams, body, rangeHeader, output)
                     }
                     path.startsWith("/api/ht") || path.startsWith("/api/handy_talky") -> {
                         handleHandyTalkyRoute(path, method, queryParams, body, output)
@@ -4411,7 +4411,33 @@ class LocalHttpServer(
         }
     }
 
-    private suspend fun handleBrowseRoute(method: String, queryParams: Map<String, String>, body: String, output: OutputStream) {
+    private fun browseContentType(name: String): String {
+        val ext = name.substringAfterLast('.', "").lowercase()
+        return when (ext) {
+            "png" -> "image/png"
+            "jpg", "jpeg" -> "image/jpeg"
+            "gif" -> "image/gif"
+            "webp" -> "image/webp"
+            "bmp" -> "image/bmp"
+            "svg" -> "image/svg+xml"
+            "pdf" -> "application/pdf"
+            "mp3" -> "audio/mpeg"
+            "wav" -> "audio/wav"
+            "m4a" -> "audio/mp4"
+            "flac" -> "audio/flac"
+            "aac" -> "audio/aac"
+            "ogg", "oga", "opus" -> "audio/ogg"
+            "mp4", "m4v" -> "video/mp4"
+            "webm" -> "video/webm"
+            "mov" -> "video/quicktime"
+            "mkv" -> "video/x-matroska"
+            "ogv" -> "video/ogg"
+            "txt", "log", "md", "csv", "json", "xml", "html", "htm", "js", "css", "ini", "conf" -> "text/plain; charset=utf-8"
+            else -> "application/octet-stream"
+        }
+    }
+
+    private suspend fun handleBrowseRoute(method: String, queryParams: Map<String, String>, body: String, rangeHeader: String, output: OutputStream) {
         val token = queryParams["token"] ?: ""
         if (!isTokenVerified(token)) {
             sendJsonResponse(output, JSONObject().put("success", false).put("error", "unauthorized")
@@ -4462,6 +4488,66 @@ class LocalHttpServer(
                             val buffer = ByteArray(32768)
                             var read: Int
                             while (input.read(buffer).also { read = it } != -1) output.write(buffer, 0, read)
+                        }
+                        output.flush()
+                    }
+                } catch (e: Exception) {
+                    e.printStackTrace()
+                }
+            }
+            "view" -> {
+                if (!target.isFile) { sendResponse(output, 404, "Not Found", "text/plain", "Bukan berkas"); return }
+                try {
+                    val total = target.length()
+                    val mime = browseContentType(target.name)
+                    var start = 0L
+                    var end = total - 1
+                    var partial = false
+                    if (rangeHeader.isNotBlank()) {
+                        val value = rangeHeader.lowercase().substringAfter("bytes=", "").trim()
+                        val dash = value.indexOf('-')
+                        if (value.isNotEmpty() && dash >= 0 && !value.contains(",")) {
+                            val sText = value.substring(0, dash)
+                            val eText = value.substring(dash + 1)
+                            val parsedStart = if (sText.isEmpty()) {
+                                val suffix = eText.toLongOrNull() ?: 0L
+                                if (suffix > 0L) (total - suffix).coerceAtLeast(0L) else 0L
+                            } else {
+                                sText.toLongOrNull() ?: 0L
+                            }
+                            if (parsedStart >= total) {
+                                output.write(("HTTP/1.1 416 Range Not Satisfiable\r\nContent-Range: bytes */" + total + "\r\nContent-Length: 0\r\nConnection: close\r\n\r\n").toByteArray(Charsets.UTF_8))
+                                output.flush()
+                                return
+                            }
+                            start = parsedStart
+                            end = if (eText.isEmpty()) total - 1 else (eText.toLongOrNull() ?: (total - 1)).coerceIn(parsedStart, total - 1)
+                            partial = true
+                        }
+                    }
+                    val contentLength = (end - start + 1).coerceAtLeast(0L)
+                    var headers = if (partial) "HTTP/1.1 206 Partial Content\r\n" else "HTTP/1.1 200 OK\r\n"
+                    headers += "Content-Type: " + mime + "\r\n" +
+                            "Content-Length: " + contentLength + "\r\n" +
+                            "Accept-Ranges: bytes\r\n" +
+                            "Content-Disposition: inline\r\n" +
+                            "Access-Control-Allow-Origin: *\r\n" +
+                            "Cache-Control: no-store\r\n"
+                    if (partial) headers += "Content-Range: bytes " + start + "-" + end + "/" + total + "\r\n"
+                    headers += "Connection: close\r\n\r\n"
+                    output.write(headers.toByteArray(Charsets.UTF_8))
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        java.io.RandomAccessFile(target, "r").use { raf ->
+                            raf.seek(start)
+                            val buffer = ByteArray(32768)
+                            var remaining = contentLength
+                            while (remaining > 0L) {
+                                val toRead = minOf(remaining, buffer.size.toLong()).toInt()
+                                val read = raf.read(buffer, 0, toRead)
+                                if (read == -1) break
+                                output.write(buffer, 0, read)
+                                remaining -= read
+                            }
                         }
                         output.flush()
                     }

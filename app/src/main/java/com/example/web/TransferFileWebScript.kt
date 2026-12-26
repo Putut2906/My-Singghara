@@ -180,7 +180,7 @@ object TransferFileWebScript {
                 send_to_phone: { icon: 'bi-upload', label: 'Kirim File ke HP' },
                 files_from_phone: { icon: 'bi-download', label: 'Berkas dari HP' },
                 received_in_phone: { icon: 'bi-folder-check', label: 'Berkas Diterima di HP' },
-                phone_to_phone: { icon: 'bi-phones', label: 'HP ke HP' },
+                phone_to_phone: { icon: 'bi-arrow-left-right', label: 'HP ke HP' },
                 logs: { icon: 'bi-clock-history', label: 'Riwayat Transfer' },
                 phone_storage: { icon: 'bi-hdd', label: 'Penyimpanan HP' }
             };
@@ -860,7 +860,7 @@ object TransferFileWebScript {
                 <div class="card border-0 shadow-sm rounded-4 p-3 p-md-4 transfer-card">
                     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
                         <div>
-                            <h6 class="fw-bold mb-1"><i class="bi bi-phones text-primary me-2"></i>Transfer Antar HP (100% Offline)</h6>
+                            <h6 class="fw-bold mb-1"><i class="bi bi-arrow-left-right text-primary me-2"></i>Transfer Antar HP (100% Offline)</h6>
                             <div class="small text-muted">
                                 HP ini: <b>${dol}{escapeHtml(info.selfName || info.deviceName || 'HP Android')}</b>
                                 <span class="mx-1">•</span> ${dol}{myAddress}
@@ -1138,6 +1138,9 @@ object TransferFileWebScript {
                 <button class="btn btn-sm w-100 text-start" style="border-radius:7px;margin-bottom:2px;" onclick="document.getElementById('browseFileInput').click()"><i class="bi bi-upload me-2"></i>Unggah berkas</button>
                 <button class="btn btn-sm w-100 text-start" style="border-radius:7px;margin-bottom:2px;" onclick="document.getElementById('browseDirInput').click()"><i class="bi bi-folder-symlink me-2"></i>Unggah folder</button>
                 <hr style="margin:4px 0;">
+                <button class="btn btn-sm w-100 text-start" style="border-radius:7px;margin-bottom:2px;" onclick="browseOpenSel()"><i class="bi bi-eye me-2"></i>Buka / Pratinjau</button>
+                <button class="btn btn-sm w-100 text-start" style="border-radius:7px;margin-bottom:2px;" onclick="browseDownloadSel()"><i class="bi bi-download me-2"></i>Unduh</button>
+                <hr style="margin:4px 0;">
                 <button class="btn btn-sm w-100 text-start" style="border-radius:7px;margin-bottom:2px;" onclick="browseCopySel()"><i class="bi bi-copy me-2"></i>Salin (Ctrl+C)</button>
                 <button class="btn btn-sm w-100 text-start" style="border-radius:7px;margin-bottom:2px;" onclick="browseCutSel()"><i class="bi bi-scissors me-2"></i>Potong (Ctrl+X)</button>
                 <button class="btn btn-sm w-100 text-start" style="border-radius:7px;margin-bottom:2px;" onclick="browsePaste()"><i class="bi bi-clipboard me-2"></i>Tempel (Ctrl+V)</button>
@@ -1161,7 +1164,79 @@ object TransferFileWebScript {
 
         function browseItemOpen(i) {
             const st = window.transferStorage; const e = st.entries[i]; if (!e) return;
-            if (e.dir) fetchBrowseStorage(e.path); else browseDownload(e.path, e.name);
+            if (e.dir) fetchBrowseStorage(e.path); else browseOpenViewer(i);
+        }
+
+        function browseViewUrl(path) {
+            return '/api/browse?action=view&path=' + encodeURIComponent(path) + '&token=' + encodeURIComponent(browseToken());
+        }
+
+        function browseExt(name) {
+            return (name && name.indexOf('.') >= 0) ? name.split('.').pop().toLowerCase() : '';
+        }
+
+        function browseViewKind(ext) {
+            if (['png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp', 'svg'].indexOf(ext) >= 0) return 'image';
+            if (ext === 'pdf') return 'pdf';
+            if (['mp3', 'wav', 'm4a', 'flac', 'aac', 'ogg', 'oga', 'opus'].indexOf(ext) >= 0) return 'audio';
+            if (['mp4', 'webm', 'mov', 'm4v', 'mkv', 'ogv'].indexOf(ext) >= 0) return 'video';
+            if (['txt', 'log', 'md', 'csv', 'json', 'xml', 'html', 'htm', 'js', 'css', 'ini', 'conf'].indexOf(ext) >= 0) return 'text';
+            return 'other';
+        }
+
+        function browseOpenViewer(i) {
+            const st = window.transferStorage; const e = st.entries[i]; if (!e || e.dir) return;
+            window._browseViewPath = e.path; window._browseViewName = e.name;
+            const url = browseViewUrl(e.path);
+            const ext = browseExt(e.name);
+            const kind = browseViewKind(ext);
+            let inner = '';
+            if (kind === 'image') inner = '<div class="text-center"><img src="' + url + '" alt="" style="max-width:100%;max-height:70vh;border-radius:10px;"></div>';
+            else if (kind === 'pdf') inner = '<iframe src="' + url + '" style="width:100%;height:70vh;border:0;border-radius:10px;background:#fff;"></iframe>';
+            else if (kind === 'audio') inner = '<div class="text-center py-4"><i class="bi bi-music-note-beamed text-info" style="font-size:3rem;"></i><div class="my-3 small text-muted">' + escapeHtml(e.name) + '</div><audio controls autoplay src="' + url + '" style="width:100%;max-width:520px;"></audio></div>';
+            else if (kind === 'video') inner = '<div class="text-center"><video controls autoplay playsinline src="' + url + '" style="max-width:100%;max-height:70vh;border-radius:10px;background:#000;"></video></div>';
+            else if (kind === 'text') inner = '<div id="browseTextBody" style="max-height:70vh;overflow:auto;background:#0d1117;color:#e6edf3;padding:12px;border-radius:10px;white-space:pre-wrap;word-break:break-word;font-family:monospace;font-size:12px;">Memuat...</div>';
+            else inner = '<div class="text-center text-muted py-4"><i class="bi bi-file-earmark-arrow-down" style="font-size:3rem;"></i><div class="mt-2">Pratinjau tidak tersedia untuk tipe ini. Gunakan tombol Unduh.</div></div>';
+            const html = '<div id="browseViewer" style="position:fixed;left:0;top:0;right:0;bottom:0;background:rgba(0,0,0,.6);z-index:3000;display:flex;align-items:center;justify-content:center;padding:16px;" onclick="if(event.target===this)browseCloseViewer()">' +
+                '<div style="background:#fff;border-radius:16px;max-width:960px;width:100%;max-height:90vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.45);">' +
+                '<div class="d-flex align-items-center gap-2 px-3 py-2 border-bottom">' +
+                '<i class="bi ' + getTransferFileIcon(ext, '') + '"></i>' +
+                '<span class="fw-semibold text-truncate flex-grow-1">' + escapeHtml(e.name) + '</span>' +
+                '<button class="btn btn-sm btn-outline-secondary" onclick="browseDownload(window._browseViewPath, window._browseViewName)" title="Unduh"><i class="bi bi-download"></i></button>' +
+                '<button class="btn btn-sm btn-outline-secondary" onclick="browseCloseViewer()" title="Tutup"><i class="bi bi-x-lg"></i></button>' +
+                '</div>' +
+                '<div class="p-3 flex-grow-1" style="overflow:auto;">' + inner + '</div>' +
+                '</div>' +
+                '</div>';
+            let host = document.getElementById('browseViewerHost');
+            if (!host) { host = document.createElement('div'); host.id = 'browseViewerHost'; document.body.appendChild(host); }
+            host.innerHTML = html;
+            if (kind === 'text') {
+                fetch(url).then(function (r) { return r.text(); }).then(function (t) {
+                    const el = document.getElementById('browseTextBody');
+                    if (el) el.textContent = t.length > 200000 ? (t.slice(0, 200000) + '\n\n...(dipotong)...') : t;
+                }).catch(function () { const el = document.getElementById('browseTextBody'); if (el) el.textContent = 'Gagal memuat teks.'; });
+            }
+        }
+
+        function browseCloseViewer() { const h = document.getElementById('browseViewerHost'); if (h) h.innerHTML = ''; }
+
+        function browseOpenSel() {
+            hideBrowseCtx();
+            const st = window.transferStorage; if (!st || !st.sel.length) return;
+            const idx = st.entries.findIndex(function (x) { return x.path === st.sel[0]; });
+            if (idx < 0) return; const e = st.entries[idx];
+            if (e.dir) { fetchBrowseStorage(e.path); return; }
+            browseOpenViewer(idx);
+        }
+
+        function browseDownloadSel() {
+            hideBrowseCtx();
+            const st = window.transferStorage; if (!st || !st.sel.length) return;
+            const e = st.entries.find(function (x) { return x.path === st.sel[0]; });
+            if (!e) return;
+            if (e.dir) { showTransferNotification('Pilih berkas untuk diunduh.', 'error'); return; }
+            browseDownload(e.path, e.name);
         }
 
         function showBrowseCtx(x, y) {
