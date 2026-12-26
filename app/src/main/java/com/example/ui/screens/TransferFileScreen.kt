@@ -1,6 +1,7 @@
 package com.example.ui.screens
 
 import android.content.Context
+import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
 import android.widget.Toast
@@ -1756,14 +1757,15 @@ private fun DeviceStorageSection(viewModel: MainViewModel) {
                                 Box(Modifier.weight(1f)) {
                                     DriveTile(e, e.path in sel,
                                         onToggle = { if (e.path in sel) sel.remove(e.path) else sel.add(e.path) },
-                                        onOpen = { if (e.dir) { sel.clear(); loadDir(e.path) } else pullOne(peer, token, e, context, scope, p2p) },
+                                        onOpen = { if (e.dir) { sel.clear(); loadDir(e.path) } else openPeerByType(context, scope, p2p, peer, token, e) },
                                         onLong = { ctxPath = e.path },
                                         ctxExpanded = ctxPath == e.path,
                                         onDismissCtx = { ctxPath = null },
                                         onCtx = { act ->
                                             when (act) {
-                                                "open" -> if (e.dir) { sel.clear(); loadDir(e.path) } else pullOne(peer, token, e, context, scope, p2p)
-                                                "copy" -> { sel.clear(); sel.add(e.path); clip = "copy" to listOf(e.path) }
+                            "open" -> if (e.dir) { sel.clear(); loadDir(e.path) } else openPeerByType(context, scope, p2p, peer, token, e)
+                            "take" -> pullOne(peer, token, e, context, scope, p2p)
+                            "copy" -> { sel.clear(); sel.add(e.path); clip = "copy" to listOf(e.path) }
                                                 "cut" -> { sel.clear(); sel.add(e.path); clip = "cut" to listOf(e.path) }
                                                 "delete" -> scope.launch { p2p.peerOp(peer, token, "delete", listOf(e.path), ""); loadDir(browsePath) }
                                             }
@@ -1778,13 +1780,14 @@ private fun DeviceStorageSection(viewModel: MainViewModel) {
                     entries.forEach { e ->
                         DriveRow(e, e.path in sel,
                             onToggle = { if (e.path in sel) sel.remove(e.path) else sel.add(e.path) },
-                            onOpen = { if (e.dir) { sel.clear(); loadDir(e.path) } else pullOne(peer, token, e, context, scope, p2p) },
+                            onOpen = { if (e.dir) { sel.clear(); loadDir(e.path) } else openPeerByType(context, scope, p2p, peer, token, e) },
                             onLong = { ctxPath = e.path },
                             ctxExpanded = ctxPath == e.path,
                             onDismissCtx = { ctxPath = null },
                             onCtx = { act ->
                                 when (act) {
-                                    "open" -> if (e.dir) { sel.clear(); loadDir(e.path) } else pullOne(peer, token, e, context, scope, p2p)
+                                    "open" -> if (e.dir) { sel.clear(); loadDir(e.path) } else openPeerByType(context, scope, p2p, peer, token, e)
+                                    "take" -> pullOne(peer, token, e, context, scope, p2p)
                                     "copy" -> { sel.clear(); sel.add(e.path); clip = "copy" to listOf(e.path) }
                                     "cut" -> { sel.clear(); sel.add(e.path); clip = "cut" to listOf(e.path) }
                                     "delete" -> scope.launch { p2p.peerOp(peer, token, "delete", listOf(e.path), ""); loadDir(browsePath) }
@@ -1823,6 +1826,58 @@ private fun pullOne(peer: com.example.transfer.P2pPeer, token: String, e: com.ex
     scope.launch {
         val f = p2p.pullPeerFile(peer, token, e)
         Toast.makeText(context, if (f != null) "Diambil: ${f.name}" else "Gagal mengambil ${e.name}", Toast.LENGTH_SHORT).show()
+    }
+}
+
+// MIME per ekstensi untuk membuka berkas peer via aplikasi sistem (ACTION_VIEW).
+private fun peerMimeFor(name: String): String {
+    val ext = name.substringAfterLast('.', "").lowercase()
+    return when (ext) {
+        "png" -> "image/png"; "jpg", "jpeg" -> "image/jpeg"; "gif" -> "image/gif"
+        "webp" -> "image/webp"; "bmp" -> "image/bmp"; "svg" -> "image/svg+xml"
+        "pdf" -> "application/pdf"
+        "mp3" -> "audio/mpeg"; "wav" -> "audio/wav"; "m4a" -> "audio/mp4"; "flac" -> "audio/flac"
+        "aac" -> "audio/aac"; "ogg", "oga", "opus" -> "audio/ogg"
+        "mp4", "m4v" -> "video/mp4"; "webm" -> "video/webm"; "mov" -> "video/quicktime"
+        "mkv" -> "video/x-matroska"; "ogv" -> "video/ogg"
+        "txt", "log", "md", "csv", "json", "xml", "ini", "conf" -> "text/plain"
+        "html", "htm" -> "text/html"
+        "zip" -> "application/zip"; "apk" -> "application/vnd.android.package-archive"
+        "doc" -> "application/msword"
+        "docx" -> "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        "xls" -> "application/vnd.ms-excel"
+        "xlsx" -> "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        "ppt" -> "application/vnd.ms-powerpoint"
+        "pptx" -> "application/vnd.openxmlformats-officedocument.presentationml.presentation"
+        else -> "*/*"
+    }
+}
+
+// Double-klik berkas: buka sesuai tipe (image/pdf/audio/video/text) via aplikasi sistem, bukan unduh otomatis.
+private fun openPeerByType(context: Context, scope: kotlinx.coroutines.CoroutineScope, p2p: com.example.transfer.P2pTransferManager, peer: com.example.transfer.P2pPeer, token: String, e: com.example.transfer.P2pBrowseEntry) {
+    if (e.size > 80L * 1024 * 1024) {
+        Toast.makeText(context, "Berkas besar — gunakan \"Ambil\", lalu buka dari bagian Diterima.", Toast.LENGTH_SHORT).show()
+        return
+    }
+    val mime = peerMimeFor(e.name)
+    scope.launch {
+        val f = p2p.pullPeerToCache(peer, token, e)
+        if (f == null) {
+            Toast.makeText(context, "Gagal membuka ${e.name}", Toast.LENGTH_SHORT).show()
+            return@launch
+        }
+        try {
+            val authority = "${context.packageName}.fileprovider"
+            val uri = androidx.core.content.FileProvider.getUriForFile(context, authority, f)
+            val intent = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(uri, mime)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(intent)
+        } catch (ex: Exception) {
+            Toast.makeText(context, "Tidak ada aplikasi untuk membuka ${e.name}", Toast.LENGTH_SHORT).show()
+        }
     }
 }
 
@@ -1885,7 +1940,8 @@ private fun DriveRow(e: com.example.transfer.P2pBrowseEntry, selected: Boolean, 
 @Composable
 private fun DriveCtxMenu(expanded: Boolean, onDismiss: () -> Unit, isDir: Boolean, onCtx: (String) -> Unit) {
     DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
-        DropdownMenuItem(text = { Text(if (isDir) "Buka" else "Ambil") }, leadingIcon = { Icon(Icons.Default.FolderOpen, null) }, onClick = { onCtx("open") })
+        DropdownMenuItem(text = { Text("Buka") }, leadingIcon = { Icon(if (isDir) Icons.Default.FolderOpen else Icons.Default.Visibility, null) }, onClick = { onCtx("open") })
+        if (!isDir) DropdownMenuItem(text = { Text("Ambil") }, leadingIcon = { Icon(Icons.Default.Download, null) }, onClick = { onCtx("take") })
         DropdownMenuItem(text = { Text("Salin") }, leadingIcon = { Icon(Icons.Default.ContentCopy, null) }, onClick = { onCtx("copy") })
         DropdownMenuItem(text = { Text("Potong") }, leadingIcon = { Icon(Icons.Default.ContentCut, null) }, onClick = { onCtx("cut") })
         DropdownMenuItem(text = { Text("Hapus", color = MaterialTheme.colorScheme.error) }, leadingIcon = { Icon(Icons.Default.Delete, null, tint = MaterialTheme.colorScheme.error) }, onClick = { onCtx("delete") })

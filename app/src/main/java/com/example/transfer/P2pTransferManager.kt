@@ -647,6 +647,31 @@ class P2pTransferManager private constructor(private val context: Context) {
         }
     }
 
+    /** Unduh berkas peer ke cache (untuk membuka via aplikasi lain). Tidak masuk folder Diterima. */
+    suspend fun pullPeerToCache(peer: P2pPeer, token: String, entry: P2pBrowseEntry): File? = withContext(Dispatchers.IO) {
+        try {
+            val url = "${peer.url}/api/browse?action=file&path=${java.net.URLEncoder.encode(entry.path, "UTF-8")}&token=${java.net.URLEncoder.encode(token, "UTF-8")}"
+            val req = Request.Builder().url(url).get().build()
+            http.newCall(req).execute().use { res ->
+                if (res.code == 403) throw SecurityException("Perangkat belum disetujui di HP tujuan.")
+                if (!res.isSuccessful) throw java.io.IOException("HTTP ${res.code}")
+                val body = res.body ?: throw java.io.IOException("Body kosong")
+                val safe = entry.name.replace(Regex("[^A-Za-z0-9._-]"), "_")
+                val target = File(context.cacheDir, "p2p_view_${System.currentTimeMillis()}_$safe")
+                target.outputStream().use { out -> body.byteStream().copyTo(out) }
+                if (target.length() <= 0L) {
+                    try { target.delete() } catch (_: Exception) {}
+                    null
+                } else {
+                    target
+                }
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "pullPeerToCache gagal", e)
+            null
+        }
+    }
+
     /** Buat folder baru di penyimpanan peer. */
     suspend fun peerMkdir(peer: P2pPeer, token: String, path: String, name: String): Boolean = withContext(Dispatchers.IO) {
         try {
