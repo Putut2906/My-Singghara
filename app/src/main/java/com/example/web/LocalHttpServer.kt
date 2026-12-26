@@ -4403,7 +4403,7 @@ class LocalHttpServer(
         }
     }
 
-    private fun handleBrowseRoute(method: String, queryParams: Map<String, String>, output: OutputStream) {
+    private suspend fun handleBrowseRoute(method: String, queryParams: Map<String, String>, output: OutputStream) {
         val token = queryParams["token"] ?: ""
         if (!isTokenVerified(token)) {
             sendJsonResponse(output, JSONObject().put("success", false).put("error", "unauthorized")
@@ -4421,9 +4421,9 @@ class LocalHttpServer(
             "list" -> {
                 val arr = JSONArray()
                 if (target.isDirectory) {
-                    val children = target.listFiles()?.sortedWith(
+                    val children: List<java.io.File> = target.listFiles()?.sortedWith(
                         compareByDescending<java.io.File> { it.isDirectory }.thenBy { it.name.lowercase() }
-                    ) ?: emptyArray()
+                    ) ?: emptyList()
                     for (c in children) {
                         if (c.name.startsWith(".")) continue
                         arr.put(JSONObject().apply {
