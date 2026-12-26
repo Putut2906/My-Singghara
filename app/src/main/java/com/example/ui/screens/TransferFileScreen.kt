@@ -12,9 +12,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -33,6 +32,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
@@ -1841,13 +1841,12 @@ private fun browseFileIcon(name: String): Pair<ImageVector, Color> {
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun DriveTile(e: com.example.transfer.P2pBrowseEntry, selected: Boolean, onToggle: () -> Unit, onOpen: () -> Unit, onLong: () -> Unit, ctxExpanded: Boolean, onDismissCtx: () -> Unit, onCtx: (String) -> Unit) {
     val (ic, tint) = browseFileIcon(e.name)
     Box(Modifier.fillMaxWidth()) {
         Card(
-            modifier = Modifier.fillMaxWidth().combinedClickable(onClick = onToggle, onDoubleTap = onOpen, onLongClick = onLong),
+            modifier = Modifier.fillMaxWidth().pointerInput(Unit) { detectTapGestures(onTap = { onToggle() }, onDoubleTap = { onOpen() }, onLongPress = { onLong() }) },
             shape = RoundedCornerShape(12.dp),
             colors = CardDefaults.cardColors(containerColor = if (selected) TransferAccentSoft else transferPanelColor()),
             border = BorderStroke(1.dp, if (selected) TransferAccentDeep else transferBorderColor())
@@ -1863,13 +1862,12 @@ private fun DriveTile(e: com.example.transfer.P2pBrowseEntry, selected: Boolean,
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun DriveRow(e: com.example.transfer.P2pBrowseEntry, selected: Boolean, onToggle: () -> Unit, onOpen: () -> Unit, onLong: () -> Unit, ctxExpanded: Boolean, onDismissCtx: () -> Unit, onCtx: (String) -> Unit) {
     val (ic, tint) = browseFileIcon(e.name)
     Box(Modifier.fillMaxWidth()) {
         Card(
-            modifier = Modifier.fillMaxWidth().combinedClickable(onClick = onToggle, onDoubleTap = onOpen, onLongClick = onLong),
+            modifier = Modifier.fillMaxWidth().pointerInput(Unit) { detectTapGestures(onTap = { onToggle() }, onDoubleTap = { onOpen() }, onLongPress = { onLong() }) },
             shape = RoundedCornerShape(10.dp),
             colors = CardDefaults.cardColors(containerColor = if (selected) TransferAccentSoft else transferPanelColor()),
             border = BorderStroke(1.dp, if (selected) TransferAccentDeep else transferBorderColor())
@@ -1893,3 +1891,6 @@ private fun DriveCtxMenu(expanded: Boolean, onDismiss: () -> Unit, isDir: Boolea
         DropdownMenuItem(text = { Text("Hapus", color = MaterialTheme.colorScheme.error) }, leadingIcon = { Icon(Icons.Default.Delete, null, tint = MaterialTheme.colorScheme.error) }, onClick = { onCtx("delete") })
     }
 }
+
+private fun readUriBytes(context: Context, uri: Uri): ByteArray =
+    context.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: ByteArray(0)
