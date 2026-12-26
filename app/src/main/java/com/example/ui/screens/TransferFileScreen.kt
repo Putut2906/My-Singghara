@@ -104,13 +104,14 @@ fun TransferFileScreen(viewModel: MainViewModel) {
 
     // Top action bar layar ini sengaja tidak ada: MainActivity sudah menyediakan
     // global top bar (toggle drawer + notifikasi) untuk semua halaman.
-    Scaffold { paddingValues ->
+    Scaffold(contentWindowInsets = WindowInsets(0, 0, 0, 0)) { paddingValues ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(paddingValues)
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+                .padding(horizontal = 16.dp)
+                .padding(top = 4.dp, bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             // PEMILIH BAGIAN (dulu TabRow, kini menu titik-tiga agar rapi)
             val sectionTitles = listOf(
@@ -146,7 +147,7 @@ fun TransferFileScreen(viewModel: MainViewModel) {
                 }
                 Spacer(Modifier.width(10.dp))
                 Text(
-                    text = sectionTitles.getOrElse(selectedTab) { "Transfer File" },
+                    text = "Transfer File",
                     fontWeight = FontWeight.Bold,
                     fontSize = 16.sp,
                     modifier = Modifier.weight(1f)

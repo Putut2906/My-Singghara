@@ -26,7 +26,7 @@ object TransferFileWebScript {
         window.transferP2pBusy = false;
         window.transferP2pNotice = '';
         window.transferP2pRelayFile = null;
-        window.transferStorage = { path: '', entries: [], loading: false, error: '' };
+        window.transferStorage = { path: '', entries: [], loading: false, error: '', view: 'grid', sel: [], clip: null };
 
         async function loadTransferFile() {
             renderTransferFileUI();
@@ -156,8 +156,40 @@ object TransferFileWebScript {
 
         function setTransferTab(tab) {
             window.transferActiveTab = tab;
+            hideTransferMenu();
+            if (tab === 'phone_storage' && !(window.transferStorage && window.transferStorage.entries.length) && !(window.transferStorage && window.transferStorage.error)) {
+                fetchBrowseStorage('');
+            }
             renderTransferFileUI();
             if (tab === 'phone_to_phone') fetchP2pData(true);
+        }
+
+        function toggleTransferMenu(ev) {
+            if (ev) ev.stopPropagation();
+            const m = document.getElementById('transferMenu');
+            if (m) m.style.display = (m.style.display === 'none' || !m.style.display) ? 'block' : 'none';
+        }
+
+        function hideTransferMenu() {
+            const m = document.getElementById('transferMenu');
+            if (m) m.style.display = 'none';
+        }
+
+        function transferSectionMeta(k) {
+            const map = {
+                send_to_phone: { icon: 'bi-upload', label: 'Kirim File ke HP' },
+                files_from_phone: { icon: 'bi-download', label: 'Berkas dari HP' },
+                received_in_phone: { icon: 'bi-folder-check', label: 'Berkas Diterima di HP' },
+                phone_to_phone: { icon: 'bi-phones', label: 'HP ke HP' },
+                logs: { icon: 'bi-clock-history', label: 'Riwayat Transfer' },
+                phone_storage: { icon: 'bi-hdd', label: 'Penyimpanan HP' }
+            };
+            return map[k] || { icon: 'bi-arrow-left-right', label: 'Transfer File' };
+        }
+
+        if (!window._transferDocBound) {
+            window._transferDocBound = true;
+            document.addEventListener('click', function () { hideTransferMenu(); hideBrowseCtx(); });
         }
 
         function formatTransferFileSize(bytes) {
@@ -235,33 +267,24 @@ object TransferFileWebScript {
                         </div>
                     </div>
 
-                    <!-- SUB MENU TABS -->
-                    <div class="d-flex flex-wrap gap-2 pb-2 transfer-tabs-nav">
-                        <button class="btn btn-sm ${dol}{window.transferActiveTab === 'send_to_phone' ? 'btn-primary shadow-sm' : 'btn-outline-secondary'}" 
-                                onclick="setTransferTab('send_to_phone')">
-                            <i class="bi bi-upload me-1"></i> Kirim File ke HP
-                            ${dol}{window.transferPendingFiles.length > 0 ? `<span class="badge bg-danger ms-1">${dol}{window.transferPendingFiles.length}</span>` : ''}
-                        </button>
-                        <button class="btn btn-sm ${dol}{window.transferActiveTab === 'files_from_phone' ? 'btn-primary shadow-sm' : 'btn-outline-secondary'}" 
-                                onclick="setTransferTab('files_from_phone')">
-                            <i class="bi bi-download me-1"></i> Berkas dari HP <span id="transferCountShared">(${dol}{sharedCount})</span>
-                        </button>
-                        <button class="btn btn-sm ${dol}{window.transferActiveTab === 'received_in_phone' ? 'btn-primary shadow-sm' : 'btn-outline-secondary'}" 
-                                onclick="setTransferTab('received_in_phone')">
-                            <i class="bi bi-folder-check me-1"></i> Berkas Diterima di HP <span id="transferCountReceived">(${dol}{receivedCount})</span>
-                        </button>
-                        <button class="btn btn-sm ${dol}{window.transferActiveTab === 'phone_to_phone' ? 'btn-primary shadow-sm' : 'btn-outline-secondary'}" 
-                                onclick="setTransferTab('phone_to_phone')">
-                            <i class="bi bi-phones me-1"></i> HP ke HP <span id="transferCountP2p">(${dol}{(window.transferPeers || []).length})</span>
-                        </button>
-                        <button class="btn btn-sm ${dol}{window.transferActiveTab === 'logs' ? 'btn-primary shadow-sm' : 'btn-outline-secondary'}" 
-                                onclick="setTransferTab('logs')">
-                            <i class="bi bi-clock-history me-1"></i> Riwayat Transfer
-                        </button>
-                        <button class="btn btn-sm ${dol}{window.transferActiveTab === 'phone_storage' ? 'btn-primary shadow-sm' : 'btn-outline-secondary'}" 
-                                onclick="setTransferTab('phone_storage')">
-                            <i class="bi bi-hdd me-1"></i> Penyimpanan HP
-                        </button>
+                    <!-- PEMILIH BAGIAN: menu titik-tiga (rapi, bukan tab) -->
+                    <div class="d-flex align-items-center justify-content-between pb-2 transfer-tabs-nav">
+                        <span class="fw-semibold text-primary small"><i class="bi ${dol}{transferSectionMeta(window.transferActiveTab).icon} me-1"></i>${dol}{transferSectionMeta(window.transferActiveTab).label}</span>
+                        <div style="position: relative;">
+                            <button class="btn btn-sm btn-outline-secondary" onclick="toggleTransferMenu(event)" title="Bagian"><i class="bi bi-three-dots-vertical"></i></button>
+                            <div id="transferMenu" style="display:none; position:absolute; right:0; top:38px; z-index:1050; min-width:230px; background:var(--bs-body-bg,#fff); border:1px solid rgba(0,0,0,.12); border-radius:12px; box-shadow:0 10px 30px rgba(0,0,0,.18); padding:6px;">
+                                ${dol}{['send_to_phone','files_from_phone','received_in_phone','phone_to_phone','logs','phone_storage'].map(function (k) {
+                                    const mm = transferSectionMeta(k);
+                                    const on = window.transferActiveTab === k;
+                                    let badge = '';
+                                    if (k === 'send_to_phone' && window.transferPendingFiles.length) badge = '<span class="badge bg-danger ms-1">' + window.transferPendingFiles.length + '</span>';
+                                    if (k === 'files_from_phone') badge = '<span class="text-muted ms-1">(' + sharedCount + ')</span>';
+                                    if (k === 'received_in_phone') badge = '<span class="text-muted ms-1">(' + receivedCount + ')</span>';
+                                    if (k === 'phone_to_phone') badge = '<span class="text-muted ms-1">(' + ((window.transferPeers || []).length) + ')</span>';
+                                    return '<button class="btn btn-sm w-100 text-start d-flex align-items-center gap-2 ' + (on ? 'btn-primary' : 'btn-light') + '" style="border-radius:8px;margin-bottom:2px;" onclick="setTransferTab(\'' + k + '\')"><i class="bi ' + mm.icon + '"></i><span class="flex-grow-1">' + mm.label + '</span>' + badge + '</button>';
+                                }).join('')}
+                            </div>
+                        </div>
                     </div>
 
                     <!-- TAB CONTENT AREA -->
@@ -1078,62 +1101,194 @@ object TransferFileWebScript {
         }
 
         function renderPhoneStorageTab() {
-            const st = window.transferStorage || { path: '', entries: [], loading: false, error: '' };
+            const st = window.transferStorage || { path: '', entries: [], loading: false, error: '', view: 'grid', sel: [], clip: null };
+            if (!st.sel) st.sel = [];
+            if (!st.view) st.view = 'grid';
+            const sel = st.sel;
             let head = '';
             if (st.error === 'unauthorized') {
-                head = `
-                    <div class="alert alert-warning small mb-3">
-                        <i class="bi bi-shield-lock me-1"></i> Perangkat ini belum disetujui untuk menjelajahi penyimpanan.
-                        Buka notifikasi <b>permintaan akses Web Connect</b> di HP lalu setujui, kemudian klik <b>Muat ulang</b>.
-                    </div>`;
+                head = `<div class="alert alert-warning small mb-2"><i class="bi bi-shield-lock me-1"></i>Belum disetujui. Setujui permintaan akses Web Connect di HP, lalu <b>Muat ulang</b>.</div>`;
             } else if (st.error) {
-                head = `<div class="alert alert-danger small mb-3"><i class="bi bi-exclamation-triangle me-1"></i> ${dol}{escapeHtml(st.error)}</div>`;
+                head = `<div class="alert alert-danger small mb-2"><i class="bi bi-exclamation-triangle me-1"></i> ${dol}{escapeHtml(st.error)}</div>`;
             }
-            const crumbs = st.path ? st.path.split('/') : [];
-            const nav = `
+            const tool = `
                 <div class="d-flex align-items-center gap-2 mb-2 flex-wrap">
-                    <button class="btn btn-sm btn-outline-secondary" onclick="fetchBrowseStorage('')"><i class="bi bi-house-door"></i></button>
-                    <button class="btn btn-sm btn-outline-secondary" onclick="browseUp()" ${dol}{st.path ? '' : 'disabled'}><i class="bi bi-arrow-up"></i></button>
-                    <span class="small text-muted text-truncate">/${dol}{escapeHtml(st.path || '')}</span>
-                    <button class="btn btn-sm btn-outline-primary ms-auto" onclick="fetchBrowseStorage(window.transferStorage.path)"><i class="bi bi-arrow-clockwise"></i> Muat ulang</button>
-                </div>`;
+                    <button class="btn btn-sm btn-outline-secondary" onclick="fetchBrowseStorage('')" title="Beranda"><i class="bi bi-house-door"></i></button>
+                    <button class="btn btn-sm btn-outline-secondary" onclick="browseUp()" ${dol}{st.path ? '' : 'disabled'} title="Naik"><i class="bi bi-arrow-up"></i></button>
+                    <span class="small text-muted text-truncate" style="max-width:38%;">/${dol}{escapeHtml(st.path || '')}</span>
+                    <div class="btn-group btn-group-sm ms-auto" role="group">
+                        <button class="btn ${dol}{st.view === 'grid' ? 'btn-primary' : 'btn-outline-secondary'}" onclick="browseSetView('grid')" title="Grid"><i class="bi bi-grid-3x3-gap-fill"></i></button>
+                        <button class="btn ${dol}{st.view === 'list' ? 'btn-primary' : 'btn-outline-secondary'}" onclick="browseSetView('list')" title="List"><i class="bi bi-list-ul"></i></button>
+                    </div>
+                    <button class="btn btn-sm btn-outline-primary" onclick="browseNewFolder()"><i class="bi bi-folder-plus me-1"></i>Folder baru</button>
+                    <button class="btn btn-sm btn-outline-primary" onclick="document.getElementById('browseFileInput').click()"><i class="bi bi-upload me-1"></i>Unggah</button>
+                    <button class="btn btn-sm btn-outline-primary" onclick="document.getElementById('browseDirInput').click()"><i class="bi bi-folder-symlink me-1"></i>Unggah folder</button>
+                    <button class="btn btn-sm btn-outline-success" onclick="browsePaste()" ${dol}{st.clip ? '' : 'disabled'}><i class="bi bi-clipboard me-1"></i>Tempel</button>
+                    <button class="btn btn-sm btn-outline-secondary" onclick="fetchBrowseStorage(window.transferStorage.path)" title="Muat ulang"><i class="bi bi-arrow-clockwise"></i></button>
+                </div>
+                <input type="file" id="browseFileInput" multiple style="display:none" onchange="browseUploadFiles(this)">
+                <input type="file" id="browseDirInput" webkitdirectory multiple style="display:none" onchange="browseUploadFolder(this)">`;
+            const hint = `<div class="small text-muted mb-2"><i class="bi bi-info-circle me-1"></i>Klik=pilih • Ctrl+klik=pilih banyak • Klik-ganda=buka • Klik-kanan=menu • Ctrl+A/C/X/V. ${dol}{sel.length ? ('<b>' + sel.length + '</b> dipilih. ') : ''}${dol}{st.clip ? ('Clipboard: ' + (st.clip.mode === 'cut' ? 'Potong' : 'Salin') + ' ' + st.clip.items.length + ' item.') : ''}</div>`;
             let body = '';
             if (st.loading) {
-                body = `<div class="text-center text-muted py-4"><div class="spinner-border spinner-border-sm me-2"></div>Memuat folder...</div>`;
+                body = `<div class="text-center text-muted py-4"><div class="spinner-border spinner-border-sm me-2"></div>Memuat...</div>`;
             } else if (!st.entries.length && !st.error) {
-                body = `<div class="text-center text-muted py-4"><i class="bi bi-folder-x fs-3 d-block mb-2"></i>Folder kosong.</div>`;
+                body = `<div class="text-center text-muted py-4"><i class="bi bi-folder-x fs-3 d-block mb-2"></i>Folder kosong. Klik kanan untuk membuat folder / mengunggah.</div>`;
+            } else if (st.view === 'grid') {
+                body = `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px;">` + st.entries.map(function (e, i) {
+                    const ic = e.dir ? 'bi-folder-fill text-warning fs-2' : 'bi-file-earmark-fill text-secondary fs-2';
+                    const on = sel.indexOf(e.path) >= 0;
+                    return `<div class="browse-tile" style="border:1px solid ${dol}{on ? '#0d6efd' : 'rgba(0,0,0,.1)'};background:${dol}{on ? 'rgba(13,110,253,.08)' : 'transparent'};border-radius:12px;padding:12px 8px;text-align:center;cursor:pointer;" onclick="browseItemClick(${dol}{i},event)" ondblclick="browseItemOpen(${dol}{i})" oncontextmenu="browseCtx(event,${dol}{i})">
+                        <i class="bi ${dol}{ic}"></i>
+                        <div class="small text-truncate mt-1" title="${dol}{escapeHtml(e.name)}">${dol}{escapeHtml(e.name)}</div>
+                        <div class="text-muted" style="font-size:11px;">${dol}{e.dir ? '' : browseFmtSize(e.size)}</div>
+                    </div>`;
+                }).join('') + `</div>`;
             } else {
-                body = `<div class="table-responsive"><table class="table table-hover align-middle mb-0 transfer-table"><tbody>` +
-                    st.entries.map(function (e) {
-                        const icon = e.dir ? 'bi-folder-fill text-warning' : 'bi-file-earmark-fill text-secondary';
-                        const sub = e.dir ? '' : browseFmtSize(e.size);
-                        const click = e.dir
-                            ? `onclick="browseEnter('${dol}{encodeURIComponent(e.path)}')"`
-                            : `onclick="browseDownload('${dol}{encodeURIComponent(e.path)}', '${dol}{escapeHtml(e.name).replace(/'/g, "")}')"`;
-                        const act = e.dir
-                            ? '<i class="bi bi-chevron-right text-muted"></i>'
-                            : '<i class="bi bi-download text-primary"></i>';
-                        return `
-                            <tr class="transfer-row-click" ${dol}{click}>
-                                <td style="width:34px;"><i class="bi ${dol}{icon} fs-5"></i></td>
-                                <td class="text-truncate">${dol}{escapeHtml(e.name)}</td>
-                                <td class="text-muted small text-end" style="width:90px;">${dol}{sub}</td>
-                                <td style="width:34px;" class="text-end">${dol}{act}</td>
-                            </tr>`;
-                    }).join('') + `</tbody></table></div>`;
+                body = `<div class="table-responsive"><table class="table table-sm align-middle mb-0"><thead><tr><th></th><th>Nama</th><th class="text-end">Ukuran</th></tr></thead><tbody>` + st.entries.map(function (e, i) {
+                    const ic = e.dir ? 'bi-folder-fill text-warning' : 'bi-file-earmark-fill text-secondary';
+                    const on = sel.indexOf(e.path) >= 0;
+                    return `<tr style="cursor:pointer;${dol}{on ? 'background:rgba(13,110,253,.08);' : ''}" onclick="browseItemClick(${dol}{i},event)" ondblclick="browseItemOpen(${dol}{i})" oncontextmenu="browseCtx(event,${dol}{i})">
+                        <td style="width:30px;"><i class="bi ${dol}{ic}"></i></td><td>${dol}{escapeHtml(e.name)}</td><td class="text-end text-muted small">${dol}{e.dir ? '' : browseFmtSize(e.size)}</td></tr>`;
+                }).join('') + `</tbody></table></div>`;
             }
-            return `
-                <div class="card border-0 shadow-sm rounded-4 p-3 p-md-4 transfer-card">
-                    <div class="d-flex justify-content-between align-items-center mb-2">
-                        <div>
-                            <h6 class="fw-bold mb-1"><i class="bi bi-hdd text-primary me-2"></i>Penyimpanan HP</h6>
-                            <div class="small text-muted">Jelajahi folder HP dan unduh berkas. Hanya perangkat yang disetujui.</div>
-                        </div>
-                    </div>
-                    ${dol}{head}
-                    ${dol}{nav}
-                    ${dol}{body}
-                </div>`;
+            return `<div class="card border-0 shadow-sm rounded-4 p-3 p-md-4 transfer-card" oncontextmenu="browseCtxEmpty(event)">
+                <div class="mb-1"><h6 class="fw-bold mb-1"><i class="bi bi-hdd text-primary me-2"></i>Penyimpanan HP</h6><div class="small text-muted">Klik-kanan untuk menu. Hanya perangkat yang disetujui.</div></div>
+                ${dol}{head}${dol}{tool}${dol}{hint}${dol}{body}
+            </div>
+            <div id="browseCtx" style="display:none;position:fixed;z-index:2000;min-width:210px;background:#fff;border:1px solid rgba(0,0,0,.15);border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.2);padding:6px;">
+                <button class="btn btn-sm w-100 text-start" style="border-radius:7px;margin-bottom:2px;" onclick="browseNewFolder()"><i class="bi bi-folder-plus me-2"></i>Folder baru</button>
+                <button class="btn btn-sm w-100 text-start" style="border-radius:7px;margin-bottom:2px;" onclick="document.getElementById('browseFileInput').click()"><i class="bi bi-upload me-2"></i>Unggah berkas</button>
+                <button class="btn btn-sm w-100 text-start" style="border-radius:7px;margin-bottom:2px;" onclick="document.getElementById('browseDirInput').click()"><i class="bi bi-folder-symlink me-2"></i>Unggah folder</button>
+                <hr style="margin:4px 0;">
+                <button class="btn btn-sm w-100 text-start" style="border-radius:7px;margin-bottom:2px;" onclick="browseCopySel()"><i class="bi bi-copy me-2"></i>Salin (Ctrl+C)</button>
+                <button class="btn btn-sm w-100 text-start" style="border-radius:7px;margin-bottom:2px;" onclick="browseCutSel()"><i class="bi bi-scissors me-2"></i>Potong (Ctrl+X)</button>
+                <button class="btn btn-sm w-100 text-start" style="border-radius:7px;margin-bottom:2px;" onclick="browsePaste()"><i class="bi bi-clipboard me-2"></i>Tempel (Ctrl+V)</button>
+                <hr style="margin:4px 0;">
+                <button class="btn btn-sm w-100 text-start text-danger" style="border-radius:7px;" onclick="browseDeleteSel()"><i class="bi bi-trash me-2"></i>Hapus</button>
+            </div>`;
+        }
+
+        function browseSetView(v) { window.transferStorage.view = v; renderTransferFileUI(); }
+
+        function browseItemClick(i, ev) {
+            const st = window.transferStorage; const e = st.entries[i]; if (!e) return;
+            if (ev && (ev.ctrlKey || ev.metaKey)) {
+                const k = st.sel.indexOf(e.path);
+                if (k >= 0) st.sel.splice(k, 1); else st.sel.push(e.path);
+            } else {
+                st.sel = [e.path];
+            }
+            renderTransferFileUI();
+        }
+
+        function browseItemOpen(i) {
+            const st = window.transferStorage; const e = st.entries[i]; if (!e) return;
+            if (e.dir) fetchBrowseStorage(e.path); else browseDownload(e.path, e.name);
+        }
+
+        function showBrowseCtx(x, y) {
+            const m = document.getElementById('browseCtx'); if (!m) return;
+            m.style.display = 'block';
+            const w = m.offsetWidth, h = m.offsetHeight;
+            if (x + w > window.innerWidth) x = window.innerWidth - w - 6;
+            if (y + h > window.innerHeight) y = window.innerHeight - h - 6;
+            m.style.left = Math.max(4, x) + 'px'; m.style.top = Math.max(4, y) + 'px';
+        }
+
+        function hideBrowseCtx() { const m = document.getElementById('browseCtx'); if (m) m.style.display = 'none'; }
+
+        function browseCtx(ev, i) {
+            if (ev) { ev.preventDefault(); ev.stopPropagation(); }
+            const st = window.transferStorage; const e = st.entries[i]; if (!e) return;
+            if (st.sel.indexOf(e.path) < 0) st.sel = [e.path];
+            renderTransferFileUI();
+            showBrowseCtx(ev.clientX, ev.clientY);
+        }
+
+        function browseCtxEmpty(ev) {
+            if (ev && ev.target && (ev.target.closest && ev.target.closest('.browse-tile'))) return;
+            if (ev) ev.preventDefault();
+            const st = window.transferStorage; if (st) st.sel = [];
+            showBrowseCtx(ev ? ev.clientX : 10, ev ? ev.clientY : 10);
+        }
+
+        async function browseOp(action, items, dst) {
+            const url = '/api/browse?action=' + action + '&token=' + encodeURIComponent(browseToken());
+            const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ items: items, dst: dst || '' }) });
+            return await res.json().catch(function () { return {}; });
+        }
+
+        async function browseNewFolder() {
+            const st = window.transferStorage;
+            const name = window.prompt('Nama folder baru:', '');
+            if (!name) return;
+            const url = '/api/browse?action=mkdir&path=' + encodeURIComponent(st.path || '') + '&name=' + encodeURIComponent(name) + '&token=' + encodeURIComponent(browseToken());
+            const res = await fetch(url, { cache: 'no-store' });
+            const d = await res.json().catch(function () { return {}; });
+            if (d && d.success) { showTransferNotification('Folder dibuat: ' + name); fetchBrowseStorage(st.path); }
+            else showTransferNotification((d && d.message) || 'Gagal membuat folder.', 'error');
+        }
+
+        async function browsePostFile(relPath, file) {
+            const st = window.transferStorage;
+            const url = '/api/browse?action=upload&path=' + encodeURIComponent(st.path || '') + '&token=' + encodeURIComponent(browseToken());
+            await fetch(url, { method: 'POST', headers: { 'X-Filename': encodeURIComponent(relPath), 'Content-Type': 'application/octet-stream' }, body: file });
+        }
+
+        async function browseUploadFiles(input) {
+            const files = Array.prototype.slice.call(input.files || []); if (!files.length) return;
+            window.transferStorage.loading = true; renderTransferFileUI();
+            for (let i = 0; i < files.length; i++) { try { await browsePostFile(files[i].name, files[i]); } catch (e) {} }
+            showTransferNotification(files.length + ' berkas diunggah.');
+            input.value = ''; fetchBrowseStorage(window.transferStorage.path);
+        }
+
+        async function browseUploadFolder(input) {
+            const files = Array.prototype.slice.call(input.files || []); if (!files.length) return;
+            window.transferStorage.loading = true; renderTransferFileUI();
+            for (let i = 0; i < files.length; i++) { const rel = files[i].webkitRelativePath || files[i].name; try { await browsePostFile(rel, files[i]); } catch (e) {} }
+            showTransferNotification(files.length + ' berkas diunggah (folder).');
+            input.value = ''; fetchBrowseStorage(window.transferStorage.path);
+        }
+
+        function browseCopySel() { const st = window.transferStorage; if (st.sel.length) { st.clip = { mode: 'copy', items: st.sel.slice() }; showTransferNotification('Disalin: ' + st.sel.length + ' item.'); } hideBrowseCtx(); renderTransferFileUI(); }
+        function browseCutSel() { const st = window.transferStorage; if (st.sel.length) { st.clip = { mode: 'cut', items: st.sel.slice() }; showTransferNotification('Dipotong: ' + st.sel.length + ' item.'); } hideBrowseCtx(); renderTransferFileUI(); }
+
+        async function browsePaste() {
+            const st = window.transferStorage; if (!st.clip || !st.clip.items.length) { showTransferNotification('Clipboard kosong.', 'error'); return; }
+            hideBrowseCtx();
+            const action = st.clip.mode === 'cut' ? 'move' : 'copy';
+            const d = await browseOp(action, st.clip.items, st.path);
+            if (d && d.success) { if (st.clip.mode === 'cut') st.clip = null; showTransferNotification((d.count || 0) + ' item ditempel.'); fetchBrowseStorage(st.path); }
+            else showTransferNotification((d && d.message) || 'Gagal menempel.', 'error');
+        }
+
+        async function browseDeleteSel() {
+            const st = window.transferStorage; if (!st.sel.length) { hideBrowseCtx(); return; }
+            hideBrowseCtx();
+            if (!window.confirm('Hapus ' + st.sel.length + ' item terpilih?')) return;
+            const d = await browseOp('delete', st.sel, '');
+            if (d && d.success) { st.sel = []; showTransferNotification((d.count || 0) + ' item dihapus.'); fetchBrowseStorage(st.path); }
+            else showTransferNotification((d && d.message) || 'Gagal menghapus.', 'error');
+        }
+
+        function browseSelectAll() { const st = window.transferStorage; st.sel = st.entries.map(function (e) { return e.path; }); renderTransferFileUI(); }
+
+        if (!window._browseKeys) {
+            window._browseKeys = true;
+            document.addEventListener('keydown', function (ev) {
+                if (window.transferActiveTab !== 'phone_storage') return;
+                const tag = (document.activeElement && document.activeElement.tagName) || '';
+                if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+                const ctrl = ev.ctrlKey || ev.metaKey;
+                if (ctrl && (ev.key === 'a' || ev.key === 'A')) { ev.preventDefault(); browseSelectAll(); }
+                else if (ctrl && (ev.key === 'c' || ev.key === 'C')) { ev.preventDefault(); browseCopySel(); }
+                else if (ctrl && (ev.key === 'x' || ev.key === 'X')) { ev.preventDefault(); browseCutSel(); }
+                else if (ctrl && (ev.key === 'v' || ev.key === 'V')) { ev.preventDefault(); browsePaste(); }
+                else if (ev.key === 'Delete') { ev.preventDefault(); browseDeleteSel(); }
+                else if (ev.key === 'Escape') { hideBrowseCtx(); }
+            });
         }
 
         function showTransferNotification(msg, type = 'success') {

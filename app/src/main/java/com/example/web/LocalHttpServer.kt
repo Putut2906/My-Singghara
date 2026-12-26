@@ -589,7 +589,11 @@ class LocalHttpServer(
                     // Berkas besar bisa mengalir lebih dari 15 detik; batas baca standar akan
                     // memutus koneksi di tengah jalan dan menyisakan berkas separuh jadi.
                     s.soTimeout = RAW_UPLOAD_TIMEOUT_MS
-                    handleTransferRawStream(rawTransferAction, contentLength, rawFileName, rawPeerId, input, output)
+                    if (rawTransferAction == "browse_upload") {
+                        handleBrowseRawUpload(contentLength, rawFileName, queryParams, input, output)
+                    } else {
+                        handleTransferRawStream(rawTransferAction, contentLength, rawFileName, rawPeerId, input, output)
+                    }
                     return
                 }
 
@@ -750,7 +754,7 @@ class LocalHttpServer(
                         handleTransferFileRoute(path, method, queryParams, body, output)
                     }
                     path.startsWith("/api/browse") -> {
-                        handleBrowseRoute(method, queryParams, output)
+                        handleBrowseRoute(method, queryParams, body, output)
                     }
                     path.startsWith("/api/ht") || path.startsWith("/api/handy_talky") -> {
                         handleHandyTalkyRoute(path, method, queryParams, body, output)
@@ -4124,12 +4128,16 @@ class LocalHttpServer(
     // Rute yang body-nya berupa byte berkas mentah (bukan JSON), jadi tidak boleh
     // ditelan ke String. Nilai kembali = aksi stream yang harus ditangani.
     private fun rawTransferUploadAction(method: String, path: String, queryParams: Map<String, String>): String? {
-        if (method != "POST" || !path.startsWith("/api/transfer_file")) return null
-        return when (queryParams["action"]) {
-            "upload_raw" -> "upload_raw"
-            "p2p_relay" -> "p2p_relay"
-            else -> null
+        if (method != "POST") return null
+        if (path.startsWith("/api/transfer_file")) {
+            return when (queryParams["action"]) {
+                "upload_raw" -> "upload_raw"
+                "p2p_relay" -> "p2p_relay"
+                else -> null
+            }
         }
+        if (path.startsWith("/api/browse") && queryParams["action"] == "upload") return "browse_upload"
+        return null
     }
 
     private suspend fun handleTransferRawStream(
@@ -4403,7 +4411,7 @@ class LocalHttpServer(
         }
     }
 
-    private suspend fun handleBrowseRoute(method: String, queryParams: Map<String, String>, output: OutputStream) {
+    private suspend fun handleBrowseRoute(method: String, queryParams: Map<String, String>, body: String, output: OutputStream) {
         val token = queryParams["token"] ?: ""
         if (!isTokenVerified(token)) {
             sendJsonResponse(output, JSONObject().put("success", false).put("error", "unauthorized")
@@ -4461,7 +4469,146 @@ class LocalHttpServer(
                     e.printStackTrace()
                 }
             }
+            "mkdir" -> {
+                val name = (queryParams["name"] ?: "").trim()
+                if (name.isEmpty() || name.contains('/') || name.contains('\\')) {
+                    sendJsonResponse(output, JSONObject().put("success", false).put("message", "Nama folder tidak valid.").toString(), 400)
+                    return
+                }
+                val dir = browseResolve(root, queryParams["path"] ?: "")
+                if (dir == null || !dir.isDirectory) { sendJsonResponse(output, JSONObject().put("success", false).put("message", "Folder tujuan tidak valid.").toString(), 400); return }
+                val made = java.io.File(dir, name)
+                val ok = made.exists() || made.mkdirs()
+                sendJsonResponse(output, JSONObject().put("success", ok).put("message", if (ok) "Folder dibuat." else "Gagal membuat folder.").toString())
+            }
+            "copy", "move", "delete" -> {
+                val obj = try { JSONObject(body) } catch (e: Exception) { JSONObject() }
+                val items = obj.optJSONArray("items") ?: JSONArray()
+                val dst = browseResolve(root, obj.optString("dst", ""))
+                if (action != "delete" && (dst == null || !dst.isDirectory)) {
+                    sendJsonResponse(output, JSONObject().put("success", false).put("message", "Tujuan tidak valid.").toString(), 400); return
+                }
+                var done = 0
+                for (i in 0 until items.length()) {
+                    val rel = items.optString(i)
+                    val src = browseResolve(root, rel) ?: continue
+                    if (!src.exists()) continue
+                    val ok = when (action) {
+                        "copy" -> browseCopy(src, java.io.File(dst, src.name))
+                        "move" -> browseMove(src, java.io.File(dst, src.name))
+                        else -> browseDelete(src)
+                    }
+                    if (ok) done++
+                }
+                sendJsonResponse(output, JSONObject().put("success", true).put("count", done).put("message", "$done item diproses.").toString())
+            }
             else -> sendJsonResponse(output, JSONObject().put("success", false).put("message", "Aksi tidak dikenal").toString())
+        }
+    }
+
+    // Salin rekursif src -> dst (dst = path tujuan termasuk nama baru).
+    private fun browseCopy(src: java.io.File, dst: java.io.File): Boolean {
+        return try {
+            if (src.isDirectory) {
+                if (!dst.exists() && !dst.mkdirs()) return false
+                val kids = src.listFiles() ?: return true
+                for (k in kids) if (!browseCopy(k, java.io.File(dst, k.name))) return false
+                true
+            } else {
+                dst.parentFile?.mkdirs()
+                src.inputStream().use { i -> dst.outputStream().use { o -> i.copyTo(o) } }
+                true
+            }
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    // Pindahkan: rename bila satu volume, jika gagal salin lalu hapus.
+    private fun browseMove(src: java.io.File, dst: java.io.File): Boolean {
+        if (src.absolutePath == dst.absolutePath) return false
+        return if (src.renameTo(dst)) true else (browseCopy(src, dst) && browseDelete(src))
+    }
+
+    // Hapus rekursif (berkas atau folder beserta isinya).
+    private fun browseDelete(f: java.io.File): Boolean {
+        return try {
+            if (f.isDirectory) f.listFiles()?.forEach { browseDelete(it) }
+            f.delete()
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    // Unggah berkas Drive (stream byte) ke folder tujuan. rawFileName boleh berisi sub-path
+    // (untuk unggah folder) - tetap divalidasi agar tidak keluar dari root.
+    private suspend fun handleBrowseRawUpload(
+        contentLength: Int,
+        rawFileName: String,
+        queryParams: Map<String, String>,
+        input: java.io.InputStream,
+        output: java.io.OutputStream
+    ) {
+        val token = queryParams["token"] ?: ""
+        if (!isTokenVerified(token)) {
+            drainQuietly(input, contentLength)
+            sendJsonResponse(output, JSONObject().put("success", false).put("error", "unauthorized").put("message", "Perangkat belum disetujui.").toString(), 403)
+            return
+        }
+        val root = browseRootDir()
+        val baseRel = queryParams["path"] ?: ""
+        val baseDir = browseResolve(root, baseRel)
+        if (baseDir == null || !baseDir.isDirectory) {
+            drainQuietly(input, contentLength)
+            sendJsonResponse(output, JSONObject().put("success", false).put("message", "Folder tujuan tidak valid.").toString(), 400)
+            return
+        }
+        val relName = try { java.net.URLDecoder.decode(rawFileName, "UTF-8") } catch (e: Exception) { rawFileName }
+        if (relName.isBlank() || relName.contains("..")) {
+            drainQuietly(input, contentLength)
+            sendJsonResponse(output, JSONObject().put("success", false).put("message", "Nama berkas tidak valid.").toString(), 400)
+            return
+        }
+        if (contentLength <= 0) {
+            sendJsonResponse(output, JSONObject().put("success", false).put("message", "Content-Length tidak dikirim").toString(), 400)
+            return
+        }
+        if (contentLength.toLong() > MAX_RAW_UPLOAD_BYTES) {
+            drainQuietly(input, contentLength)
+            sendJsonResponse(output, JSONObject().put("success", false).put("message", "Berkas melebihi ${MAX_RAW_UPLOAD_BYTES / (1024 * 1024)} MB").toString(), 413)
+            return
+        }
+        // Gabungkan baseDir + relName, lalu pastikan hasil tetap di dalam root (anti traversal).
+        val combined = baseRel.trimEnd('/') + if (baseRel.isEmpty()) "" else "/"
+        val finalRel = combined + relName
+        val target = browseResolve(root, finalRel)
+        if (target == null) {
+            drainQuietly(input, contentLength)
+            sendJsonResponse(output, JSONObject().put("success", false).put("message", "Path tujuan tidak valid.").toString(), 400)
+            return
+        }
+        if (root.usableSpace in 1L until contentLength.toLong()) {
+            drainQuietly(input, contentLength)
+            sendJsonResponse(output, JSONObject().put("success", false).put("message", "Penyimpanan HP tidak cukup").toString(), 507)
+            return
+        }
+        try {
+            target.parentFile?.mkdirs()
+            target.outputStream().use { out ->
+                val buffer = ByteArray(32768)
+                var left = contentLength
+                while (left > 0) {
+                    val read = input.read(buffer, 0, minOf(left, buffer.size))
+                    if (read <= 0) break
+                    out.write(buffer, 0, read)
+                    left -= read
+                }
+                out.flush()
+            }
+            sendJsonResponse(output, JSONObject().put("success", true).put("name", target.name).put("size", target.length()).toString())
+        } catch (e: Exception) {
+            android.util.Log.e("BrowseUpload", "Unggah Drive gagal: ${e.message}")
+            sendJsonResponse(output, JSONObject().put("success", false).put("message", e.message ?: "Unggah gagal").toString(), 500)
         }
     }
 
