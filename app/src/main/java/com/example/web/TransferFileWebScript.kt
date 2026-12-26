@@ -218,54 +218,11 @@ object TransferFileWebScript {
             const container = document.getElementById('tab-content') || document.getElementById('main-content');
             if (!container) return;
 
-            const info = window.transferInfo || { deviceName: 'HP Android', ip: '127.0.0.1', port: 8080 };
             const sharedCount = (window.transferSharedFiles || []).length;
             const receivedCount = (window.transferReceivedFiles || []).length;
 
             container.innerHTML = `
                 <div class="d-flex flex-column gap-3 p-1 p-md-3" style="max-width: 1100px; margin: 0 auto;">
-                    
-                    <!-- SUB-MENU SWITCHER (Share Cloud vs Transfer File) -->
-                    <div class="d-flex p-1 rounded-3 transfer-sub-menu-bar mb-1" style="max-width: 420px;">
-                        <button class="btn btn-sm flex-fill fw-medium transfer-sub-btn-inactive" style="border-radius: 8px;" onclick="switchTabByName('share')">
-                            <i class="bi bi-share me-1"></i> Share (Cloud)
-                        </button>
-                        <button class="btn btn-sm flex-fill fw-bold shadow-sm transfer-sub-btn-active" style="border-radius: 8px;">
-                            <i class="bi bi-arrow-left-right me-1"></i> Transfer File (Offline)
-                        </button>
-                    </div>
-
-                    <!-- HEADER STATUS KONEKSI OFFLINE -->
-                    <div class="card border-0 shadow-sm rounded-4 overflow-hidden transfer-header-card">
-                        <div class="card-body p-3 p-md-4">
-                            <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
-                                <div class="d-flex align-items-center gap-3">
-                                    <div class="rounded-circle d-flex align-items-center justify-content-center bg-white bg-opacity-20 shadow-sm" style="width: 52px; height: 52px;">
-                                        <i class="bi bi-arrow-left-right fs-2 text-white"></i>
-                                    </div>
-                                    <div>
-                                        <div class="d-flex align-items-center gap-2">
-                                            <h5 class="fw-bold mb-0 text-white">Transfer File (HP & PC)</h5>
-                                            <span class="badge transfer-badge-offline fw-bold" style="font-size: 11px;">100% Offline</span>
-                                        </div>
-                                        <div class="small text-white text-opacity-90 mt-1">
-                                            <i class="bi bi-phone me-1"></i> ${dol}{escapeHtml(info.deviceName || 'HP Android')} 
-                                            <span class="mx-1">•</span>
-                                            <i class="bi bi-wifi me-1"></i> Jaringan Lokal Wi-Fi / Hotspot (${dol}{escapeHtml(info.ip)}:${dol}{info.port || 8080})
-                                        </div>
-                                    </div>
-                                </div>
-                                <div class="d-flex align-items-center gap-2">
-                                    <span class="small d-none d-md-inline-flex align-items-center gap-1 text-white text-opacity-75">
-                                        <i class="bi bi-broadcast-pin"></i> Sinkron langsung aktif
-                                    </span>
-                                    <button class="btn btn-sm fw-semibold shadow-sm d-flex align-items-center gap-1 transfer-btn-refresh" onclick="fetchTransferData(); startTransferAutoSync();">
-                                        <i class="bi bi-arrow-clockwise"></i> Segarkan
-                                    </button>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
 
                     <!-- PEMILIH BAGIAN: menu titik-tiga (rapi, bukan tab) -->
                     <div class="d-flex align-items-center justify-content-between pb-2 transfer-tabs-nav">
@@ -1086,6 +1043,11 @@ object TransferFileWebScript {
 
         function browseEnter(path) { fetchBrowseStorage(path); }
 
+        function browseCrumb(idx) {
+            const paths = window._browseCrumbPaths || [];
+            if (idx >= 0 && idx < paths.length) fetchBrowseStorage(paths[idx]);
+        }
+
         function browseUp() {
             const cur = window.transferStorage.path || '';
             if (!cur) return;
@@ -1111,24 +1073,37 @@ object TransferFileWebScript {
             } else if (st.error) {
                 head = `<div class="alert alert-danger small mb-2"><i class="bi bi-exclamation-triangle me-1"></i> ${dol}{escapeHtml(st.error)}</div>`;
             }
+            const crumbPaths = [''];
+            let accPath = '';
+            (st.path ? st.path.split('/') : []).forEach(function (seg) {
+                if (!seg) return;
+                accPath = accPath ? (accPath + '/' + seg) : seg;
+                crumbPaths.push(accPath);
+            });
+            window._browseCrumbPaths = crumbPaths;
+            let crumbHtml = '';
+            crumbPaths.forEach(function (p, idx) {
+                const label = idx === 0 ? 'Penyimpanan' : p.split('/').pop();
+                if (idx > 0) crumbHtml += '<span class="text-muted mx-1">/</span>';
+                const last = idx === crumbPaths.length - 1;
+                crumbHtml += last
+                    ? '<span class="fw-semibold">' + escapeHtml(label) + '</span>'
+                    : '<a href="#" class="text-decoration-none" onclick="browseCrumb(' + idx + ');return false;">' + escapeHtml(label) + '</a>';
+            });
             const tool = `
                 <div class="d-flex align-items-center gap-2 mb-2 flex-wrap">
                     <button class="btn btn-sm btn-outline-secondary" onclick="fetchBrowseStorage('')" title="Beranda"><i class="bi bi-house-door"></i></button>
                     <button class="btn btn-sm btn-outline-secondary" onclick="browseUp()" ${dol}{st.path ? '' : 'disabled'} title="Naik"><i class="bi bi-arrow-up"></i></button>
-                    <span class="small text-muted text-truncate" style="max-width:38%;">/${dol}{escapeHtml(st.path || '')}</span>
+                    <span class="small text-truncate" style="max-width:55%;">${dol}{crumbHtml}</span>
                     <div class="btn-group btn-group-sm ms-auto" role="group">
                         <button class="btn ${dol}{st.view === 'grid' ? 'btn-primary' : 'btn-outline-secondary'}" onclick="browseSetView('grid')" title="Grid"><i class="bi bi-grid-3x3-gap-fill"></i></button>
                         <button class="btn ${dol}{st.view === 'list' ? 'btn-primary' : 'btn-outline-secondary'}" onclick="browseSetView('list')" title="List"><i class="bi bi-list-ul"></i></button>
                     </div>
-                    <button class="btn btn-sm btn-outline-primary" onclick="browseNewFolder()"><i class="bi bi-folder-plus me-1"></i>Folder baru</button>
-                    <button class="btn btn-sm btn-outline-primary" onclick="document.getElementById('browseFileInput').click()"><i class="bi bi-upload me-1"></i>Unggah</button>
-                    <button class="btn btn-sm btn-outline-primary" onclick="document.getElementById('browseDirInput').click()"><i class="bi bi-folder-symlink me-1"></i>Unggah folder</button>
-                    <button class="btn btn-sm btn-outline-success" onclick="browsePaste()" ${dol}{st.clip ? '' : 'disabled'}><i class="bi bi-clipboard me-1"></i>Tempel</button>
                     <button class="btn btn-sm btn-outline-secondary" onclick="fetchBrowseStorage(window.transferStorage.path)" title="Muat ulang"><i class="bi bi-arrow-clockwise"></i></button>
                 </div>
                 <input type="file" id="browseFileInput" multiple style="display:none" onchange="browseUploadFiles(this)">
                 <input type="file" id="browseDirInput" webkitdirectory multiple style="display:none" onchange="browseUploadFolder(this)">`;
-            const hint = `<div class="small text-muted mb-2"><i class="bi bi-info-circle me-1"></i>Klik=pilih • Ctrl+klik=pilih banyak • Klik-ganda=buka • Klik-kanan=menu • Ctrl+A/C/X/V. ${dol}{sel.length ? ('<b>' + sel.length + '</b> dipilih. ') : ''}${dol}{st.clip ? ('Clipboard: ' + (st.clip.mode === 'cut' ? 'Potong' : 'Salin') + ' ' + st.clip.items.length + ' item.') : ''}</div>`;
+            const hint = '';
             let body = '';
             if (st.loading) {
                 body = `<div class="text-center text-muted py-4"><div class="spinner-border spinner-border-sm me-2"></div>Memuat...</div>`;
@@ -1153,7 +1128,7 @@ object TransferFileWebScript {
                 }).join('') + `</tbody></table></div>`;
             }
             return `<div class="card border-0 shadow-sm rounded-4 p-3 p-md-4 transfer-card" oncontextmenu="browseCtxEmpty(event)">
-                <div class="mb-1"><h6 class="fw-bold mb-1"><i class="bi bi-hdd text-primary me-2"></i>Penyimpanan HP</h6><div class="small text-muted">Klik-kanan untuk menu. Hanya perangkat yang disetujui.</div></div>
+                <div class="mb-1"><h6 class="fw-bold mb-0"><i class="bi bi-hdd text-primary me-2"></i>Penyimpanan HP</h6></div>
                 ${dol}{head}${dol}{tool}${dol}{hint}${dol}{body}
             </div>
             <div id="browseCtx" style="display:none;position:fixed;z-index:2000;min-width:210px;background:#fff;border:1px solid rgba(0,0,0,.15);border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.2);padding:6px;">
