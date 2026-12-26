@@ -63,6 +63,14 @@ data class P2pRemoteFile(
     val isSelfApk: Boolean = false
 )
 
+/** Entri folder/berkas hasil jelajah penyimpanan peer (lewat /api/browse). */
+data class P2pBrowseEntry(
+    val name: String,
+    val dir: Boolean,
+    val size: Long,
+    val path: String
+)
+
 data class P2pJob(
     val id: String,
     val fileName: String,
@@ -521,6 +529,119 @@ class P2pTransferManager private constructor(private val context: Context) {
             }
         } catch (e: Exception) {
             Log.e(TAG, "Ambil berkas gagal", e)
+            finishJob(job.copy(state = "error", message = e.message ?: "Gagal"), onProgress)
+            null
+        }
+    }
+
+    /**
+     * Mulai handshake izin Web Connect ke peer: daftar sebagai perangkat, dapat token+PIN,
+     * dan memicu notifikasi permintaan akses di HP tujuan.
+     */
+    suspend fun peerAuthStart(peer: P2pPeer): Pair<String, String> = withContext(Dispatchers.IO) {
+        var tk = ""; var pn = ""
+        try {
+            val req = Request.Builder().url("${peer.url}/api/auth").get().build()
+            api.newCall(req).execute().use { res ->
+                if (res.isSuccessful) {
+                    val j = JSONObject(res.body?.string() ?: "{}")
+                    tk = j.optString("token"); pn = j.optString("pin")
+                }
+            }
+        } catch (e: Exception) { Log.e(TAG, "peerAuthStart gagal", e) }
+        tk to pn
+    }
+
+    /** Verifikasi PIN yang tampil di HP tujuan agar token menjadi ter-approve. */
+    suspend fun peerVerifyPin(peer: P2pPeer, token: String, pin: String): Boolean = withContext(Dispatchers.IO) {
+        try {
+            val json = JSONObject().put("action", "verify_pin").put("token", token).put("pin", pin).toString()
+            val rb = RequestBody.create("application/json; charset=utf-8".toMediaTypeOrNull(), json)
+            val req = Request.Builder().url("${peer.url}/api/auth").post(rb).build()
+            api.newCall(req).execute().use { res ->
+                val j = JSONObject(res.body?.string() ?: "{}")
+                res.isSuccessful && j.optBoolean("authenticated", false)
+            }
+        } catch (e: Exception) { Log.e(TAG, "peerVerifyPin gagal", e); false }
+    }
+
+    /** Cek apakah token sudah ter-approve di peer (mis. setelah pengguna menyetujui lewat notifikasi). */
+    suspend fun peerIsVerified(peer: P2pPeer, token: String): Boolean = withContext(Dispatchers.IO) {
+        try {
+            val req = Request.Builder().url("${peer.url}/api/auth?token=${java.net.URLEncoder.encode(token, "UTF-8")}").get().build()
+            api.newCall(req).execute().use { res ->
+                val j = JSONObject(res.body?.string() ?: "{}")
+                res.isSuccessful && j.optBoolean("authenticated", false)
+            }
+        } catch (e: Exception) { false }
+    }
+
+    /** Jelajahi satu folder penyimpanan peer. Melempar SecurityException bila belum disetujui. */
+    suspend fun browsePeer(peer: P2pPeer, token: String, path: String): Pair<String, List<P2pBrowseEntry>> = withContext(Dispatchers.IO) {
+        val list = mutableListOf<P2pBrowseEntry>()
+        var cur = path
+        var unauthorized = false
+        try {
+            val url = "${peer.url}/api/browse?action=list&path=${java.net.URLEncoder.encode(path, "UTF-8")}&token=${java.net.URLEncoder.encode(token, "UTF-8")}"
+            val req = Request.Builder().url(url).get().build()
+            api.newCall(req).execute().use { res ->
+                if (res.code == 403) unauthorized = true
+                else if (res.isSuccessful) {
+                    val j = JSONObject(res.body?.string() ?: "{}")
+                    cur = j.optString("path", path)
+                    val arr = j.optJSONArray("entries") ?: JSONArray()
+                    for (i in 0 until arr.length()) {
+                        val o = arr.optJSONObject(i) ?: continue
+                        list.add(P2pBrowseEntry(o.optString("name"), o.optBoolean("dir"), o.optLong("size"), o.optString("path")))
+                    }
+                }
+            }
+        } catch (e: Exception) { Log.e(TAG, "browsePeer gagal", e) }
+        if (unauthorized) throw SecurityException("Perangkat belum disetujui di HP tujuan.")
+        cur to list
+    }
+
+    /** Unduh satu berkas dari penyimpanan peer ke folder terima HP ini (streaming). */
+    suspend fun pullPeerFile(
+        peer: P2pPeer,
+        token: String,
+        entry: P2pBrowseEntry,
+        onProgress: (P2pJob) -> Unit = {}
+    ): File? = withContext(Dispatchers.IO) {
+        val manager = FileTransferManager.getInstance(context)
+        val jobId = "browse_${peer.id}_${entry.path}"
+        var job = P2pJob(id = jobId, fileName = entry.name, peerLabel = peer.label, direction = "in", totalBytes = entry.size)
+        emitJob(job, onProgress)
+        try {
+            val url = "${peer.url}/api/browse?action=file&path=${java.net.URLEncoder.encode(entry.path, "UTF-8")}&token=${java.net.URLEncoder.encode(token, "UTF-8")}"
+            val req = Request.Builder().url(url).get().build()
+            http.newCall(req).execute().use { res ->
+                if (res.code == 403) throw SecurityException("Perangkat belum disetujui di HP tujuan.")
+                if (!res.isSuccessful) throw java.io.IOException("HTTP ${res.code}")
+                val body = res.body ?: throw java.io.IOException("Body kosong")
+                val total = if (body.contentLength() > 0L) body.contentLength() else entry.size
+                job = job.copy(totalBytes = if (total > 0) total else job.totalBytes)
+                val target = uniqueTarget(manager.receivedDir, entry.name)
+                val written = target.outputStream().use { out ->
+                    copyThrottled(body.byteStream(), out) { done ->
+                        job = job.copy(doneBytes = done)
+                        updateJobSnapshot(job)
+                        onProgress(job)
+                    }
+                }
+                if (written <= 0L) throw java.io.IOException("Berkas kosong")
+                manager.refreshReceivedFiles()
+                manager.logActivity(
+                    title = "Diambil dari penyimpanan HP ${peer.label}: ${target.name}",
+                    desc = "${FileTransferManager.formatFileSize(target.length())} • Jelajah penyimpanan (offline)",
+                    isIncoming = true,
+                    channel = "HP"
+                )
+                finishJob(job.copy(state = "done", doneBytes = target.length()), onProgress)
+                target
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "pullPeerFile gagal", e)
             finishJob(job.copy(state = "error", message = e.message ?: "Gagal"), onProgress)
             null
         }

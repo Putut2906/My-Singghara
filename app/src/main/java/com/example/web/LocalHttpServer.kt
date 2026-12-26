@@ -749,6 +749,9 @@ class LocalHttpServer(
                     path.startsWith("/api/transfer_file") -> {
                         handleTransferFileRoute(path, method, queryParams, body, output)
                     }
+                    path.startsWith("/api/browse") -> {
+                        handleBrowseRoute(method, queryParams, output)
+                    }
                     path.startsWith("/api/ht") || path.startsWith("/api/handy_talky") -> {
                         handleHandyTalkyRoute(path, method, queryParams, body, output)
                     }
@@ -4369,6 +4372,97 @@ class LocalHttpServer(
             }
         }
         return false
+    }
+
+    // ---- Penjelajahan penyimpanan perangkat (khusus klien Web Connect yang sudah disetujui) ----
+    private fun browseRootDir(): java.io.File {
+        val ext = android.os.Environment.getExternalStorageDirectory()
+        if (ext != null && ext.exists() && ext.canRead()) return ext
+        val appExt = context.getExternalFilesDir(null)
+        if (appExt != null && appExt.exists()) return appExt
+        return context.filesDir
+    }
+
+    // Jalur relatif dari root (untuk dikirim ke klien), selalu memakai '/' dan tanpa awalan '/'.
+    private fun browseRel(root: java.io.File, f: java.io.File): String {
+        val rp = root.absolutePath.trimEnd('/')
+        val fp = f.absolutePath
+        return if (fp.length > rp.length && fp.startsWith(rp)) fp.substring(rp.length + 1) else ""
+    }
+
+    // Menyelesaikan jalur relatif menjadi File dan memastikan tidak keluar dari root (anti '../').
+    private fun browseResolve(root: java.io.File, rel: String): java.io.File? {
+        return try {
+            val clean = rel.replace('\\', '/').trimStart('/')
+            val candidate = if (clean.isEmpty()) root else java.io.File(root, clean)
+            val cPath = candidate.canonicalPath
+            val rPath = root.canonicalPath
+            if (cPath == rPath || cPath.startsWith(rPath + java.io.File.separator)) candidate else null
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    private fun handleBrowseRoute(method: String, queryParams: Map<String, String>, output: OutputStream) {
+        val token = queryParams["token"] ?: ""
+        if (!isTokenVerified(token)) {
+            sendJsonResponse(output, JSONObject().put("success", false).put("error", "unauthorized")
+                .put("message", "Perangkat belum disetujui. Setujui permintaan akses Web Connect di HP terlebih dahulu.").toString(), 403)
+            return
+        }
+        val action = queryParams["action"] ?: "list"
+        val root = browseRootDir()
+        val target = browseResolve(root, queryParams["path"] ?: "")
+        if (target == null) {
+            sendJsonResponse(output, JSONObject().put("success", false).put("message", "Path tidak valid.").toString(), 400)
+            return
+        }
+        when (action) {
+            "list" -> {
+                val arr = JSONArray()
+                if (target.isDirectory) {
+                    val children = target.listFiles()?.sortedWith(
+                        compareByDescending<java.io.File> { it.isDirectory }.thenBy { it.name.lowercase() }
+                    ) ?: emptyArray()
+                    for (c in children) {
+                        if (c.name.startsWith(".")) continue
+                        arr.put(JSONObject().apply {
+                            put("name", c.name)
+                            put("dir", c.isDirectory)
+                            put("size", if (c.isFile) c.length() else 0L)
+                            put("mtime", c.lastModified())
+                            put("path", browseRel(root, c))
+                        })
+                    }
+                }
+                sendJsonResponse(output, JSONObject().put("success", true).put("path", browseRel(root, target)).put("entries", arr).toString())
+            }
+            "file" -> {
+                if (!target.isFile) { sendResponse(output, 404, "Not Found", "text/plain", "Bukan berkas"); return }
+                try {
+                    val len = target.length()
+                    val safeName = target.name.replace("\"", "")
+                    val headers = "HTTP/1.1 200 OK\r\n" +
+                            "Content-Type: application/octet-stream\r\n" +
+                            "Content-Length: " + len + "\r\n" +
+                            "Content-Disposition: attachment; filename=\"" + safeName + "\"\r\n" +
+                            "Access-Control-Allow-Origin: *\r\n" +
+                            "Connection: close\r\n\r\n"
+                    output.write(headers.toByteArray(Charsets.UTF_8))
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        target.inputStream().use { input ->
+                            val buffer = ByteArray(32768)
+                            var read: Int
+                            while (input.read(buffer).also { read = it } != -1) output.write(buffer, 0, read)
+                        }
+                        output.flush()
+                    }
+                } catch (e: Exception) {
+                    e.printStackTrace()
+                }
+            }
+            else -> sendJsonResponse(output, JSONObject().put("success", false).put("message", "Aksi tidak dikenal").toString())
+        }
     }
 
     private suspend fun handleTransferFileRoute(path: String, method: String, queryParams: Map<String, String>, body: String, output: OutputStream) {

@@ -26,6 +26,7 @@ object TransferFileWebScript {
         window.transferP2pBusy = false;
         window.transferP2pNotice = '';
         window.transferP2pRelayFile = null;
+        window.transferStorage = { path: '', entries: [], loading: false, error: '' };
 
         async function loadTransferFile() {
             renderTransferFileUI();
@@ -257,6 +258,10 @@ object TransferFileWebScript {
                                 onclick="setTransferTab('logs')">
                             <i class="bi bi-clock-history me-1"></i> Riwayat Transfer
                         </button>
+                        <button class="btn btn-sm ${dol}{window.transferActiveTab === 'phone_storage' ? 'btn-primary shadow-sm' : 'btn-outline-secondary'}" 
+                                onclick="setTransferTab('phone_storage')">
+                            <i class="bi bi-hdd me-1"></i> Penyimpanan HP
+                        </button>
                     </div>
 
                     <!-- TAB CONTENT AREA -->
@@ -282,6 +287,8 @@ object TransferFileWebScript {
                     return renderPhoneToPhoneTab();
                 case 'logs':
                     return renderTransferLogsTab();
+                case 'phone_storage':
+                    return renderPhoneStorageTab();
                 default:
                     return renderSendToPhoneTab();
             }
@@ -1016,6 +1023,117 @@ object TransferFileWebScript {
                     ` : ''}
                 </div>
             `;
+        }
+
+        function browseToken() {
+            try { return localStorage.getItem('singghara_auth_token') || (typeof activeAuthToken !== 'undefined' ? activeAuthToken : ''); }
+            catch (e) { return (typeof activeAuthToken !== 'undefined' ? activeAuthToken : ''); }
+        }
+
+        function browseFmtSize(n) {
+            if (!n || n <= 0) return '';
+            if (n < 1024) return n + ' B';
+            if (n < 1048576) return (n / 1024).toFixed(1) + ' KB';
+            if (n < 1073741824) return (n / 1048576).toFixed(1) + ' MB';
+            return (n / 1073741824).toFixed(2) + ' GB';
+        }
+
+        async function fetchBrowseStorage(path) {
+            const st = window.transferStorage;
+            st.loading = true; st.error = '';
+            renderTransferFileUI();
+            try {
+                const url = '/api/browse?action=list&path=' + encodeURIComponent(path || '') + '&token=' + encodeURIComponent(browseToken());
+                const res = await fetch(url, { cache: 'no-store' });
+                const data = await res.json().catch(function () { return {}; });
+                if (res.status === 403 || (data && data.error === 'unauthorized')) {
+                    st.error = 'unauthorized';
+                } else if (data && data.success) {
+                    st.path = data.path || '';
+                    st.entries = data.entries || [];
+                } else {
+                    st.error = (data && data.message) || 'Gagal memuat folder.';
+                }
+            } catch (e) {
+                st.error = 'Gagal: ' + e.message;
+            }
+            st.loading = false;
+            renderTransferFileUI();
+        }
+
+        function browseEnter(path) { fetchBrowseStorage(path); }
+
+        function browseUp() {
+            const cur = window.transferStorage.path || '';
+            if (!cur) return;
+            const cut = cur.lastIndexOf('/');
+            fetchBrowseStorage(cut > 0 ? cur.substring(0, cut) : '');
+        }
+
+        function browseDownload(path, name) {
+            const url = '/api/browse?action=file&path=' + encodeURIComponent(path) + '&token=' + encodeURIComponent(browseToken());
+            const a = document.createElement('a');
+            a.href = url; a.download = name || ''; document.body.appendChild(a); a.click();
+            setTimeout(function () { try { a.remove(); } catch (e) {} }, 1000);
+        }
+
+        function renderPhoneStorageTab() {
+            const st = window.transferStorage || { path: '', entries: [], loading: false, error: '' };
+            let head = '';
+            if (st.error === 'unauthorized') {
+                head = `
+                    <div class="alert alert-warning small mb-3">
+                        <i class="bi bi-shield-lock me-1"></i> Perangkat ini belum disetujui untuk menjelajahi penyimpanan.
+                        Buka notifikasi <b>permintaan akses Web Connect</b> di HP lalu setujui, kemudian klik <b>Muat ulang</b>.
+                    </div>`;
+            } else if (st.error) {
+                head = `<div class="alert alert-danger small mb-3"><i class="bi bi-exclamation-triangle me-1"></i> ${dol}{escapeHtml(st.error)}</div>`;
+            }
+            const crumbs = st.path ? st.path.split('/') : [];
+            const nav = `
+                <div class="d-flex align-items-center gap-2 mb-2 flex-wrap">
+                    <button class="btn btn-sm btn-outline-secondary" onclick="fetchBrowseStorage('')"><i class="bi bi-house-door"></i></button>
+                    <button class="btn btn-sm btn-outline-secondary" onclick="browseUp()" ${dol}{st.path ? '' : 'disabled'}><i class="bi bi-arrow-up"></i></button>
+                    <span class="small text-muted text-truncate">/${dol}{escapeHtml(st.path || '')}</span>
+                    <button class="btn btn-sm btn-outline-primary ms-auto" onclick="fetchBrowseStorage(window.transferStorage.path)"><i class="bi bi-arrow-clockwise"></i> Muat ulang</button>
+                </div>`;
+            let body = '';
+            if (st.loading) {
+                body = `<div class="text-center text-muted py-4"><div class="spinner-border spinner-border-sm me-2"></div>Memuat folder...</div>`;
+            } else if (!st.entries.length && !st.error) {
+                body = `<div class="text-center text-muted py-4"><i class="bi bi-folder-x fs-3 d-block mb-2"></i>Folder kosong.</div>`;
+            } else {
+                body = `<div class="table-responsive"><table class="table table-hover align-middle mb-0 transfer-table"><tbody>` +
+                    st.entries.map(function (e) {
+                        const icon = e.dir ? 'bi-folder-fill text-warning' : 'bi-file-earmark-fill text-secondary';
+                        const sub = e.dir ? '' : browseFmtSize(e.size);
+                        const click = e.dir
+                            ? `onclick="browseEnter('${dol}{encodeURIComponent(e.path)}')"`
+                            : `onclick="browseDownload('${dol}{encodeURIComponent(e.path)}', '${dol}{escapeHtml(e.name).replace(/'/g, "")}')"`;
+                        const act = e.dir
+                            ? '<i class="bi bi-chevron-right text-muted"></i>'
+                            : '<i class="bi bi-download text-primary"></i>';
+                        return `
+                            <tr class="transfer-row-click" ${dol}{click}>
+                                <td style="width:34px;"><i class="bi ${dol}{icon} fs-5"></i></td>
+                                <td class="text-truncate">${dol}{escapeHtml(e.name)}</td>
+                                <td class="text-muted small text-end" style="width:90px;">${dol}{sub}</td>
+                                <td style="width:34px;" class="text-end">${dol}{act}</td>
+                            </tr>`;
+                    }).join('') + `</tbody></table></div>`;
+            }
+            return `
+                <div class="card border-0 shadow-sm rounded-4 p-3 p-md-4 transfer-card">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <div>
+                            <h6 class="fw-bold mb-1"><i class="bi bi-hdd text-primary me-2"></i>Penyimpanan HP</h6>
+                            <div class="small text-muted">Jelajahi folder HP dan unduh berkas. Hanya perangkat yang disetujui.</div>
+                        </div>
+                    </div>
+                    ${dol}{head}
+                    ${dol}{nav}
+                    ${dol}{body}
+                </div>`;
         }
 
         function showTransferNotification(msg, type = 'success') {

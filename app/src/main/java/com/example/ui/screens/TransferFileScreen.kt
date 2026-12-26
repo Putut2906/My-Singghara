@@ -82,7 +82,8 @@ fun TransferFileScreen(viewModel: MainViewModel) {
     val receivedFiles by transferManager.receivedFromPc.collectAsState()
     val activityLogs by transferManager.activityLogs.collectAsState()
 
-    var selectedTab by remember { mutableStateOf(0) } // 0: Kirim ke PC, 1: Diterima, 2: HP ke HP, 3: Riwayat
+    var selectedTab by remember { mutableStateOf(0) } // 0: Kirim ke PC, 1: Diterima, 2: HP ke HP, 3: Riwayat, 4: Akses Penyimpanan
+    var menuOpen by remember { mutableStateOf(false) }
     var itemToDelete by remember { mutableStateOf<LocalTransferItem?>(null) }
     var isPickingFiles by remember { mutableStateOf(false) }
 
@@ -111,60 +112,67 @@ fun TransferFileScreen(viewModel: MainViewModel) {
                 .padding(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // TAB ROWS (Kirim ke PC, Diterima, HP ke HP, Riwayat)
-            TabRow(
-                selectedTabIndex = selectedTab,
-                containerColor = Color.Transparent,
-                divider = { HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)) }
+            // PEMILIH BAGIAN (dulu TabRow, kini menu titik-tiga agar rapi)
+            val sectionTitles = listOf(
+                "Kirim ke PC (${sharedFiles.size})",
+                "Diterima (${receivedFiles.size})",
+                "HP ke HP",
+                "Riwayat",
+                "Akses Penyimpanan"
+            )
+            val sectionIcons = listOf(
+                Icons.Default.UploadFile,
+                Icons.Default.FolderZip,
+                Icons.Default.PhoneAndroid,
+                Icons.Default.History,
+                Icons.Default.FolderOpen
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Tab(
-                    selected = selectedTab == 0,
-                    onClick = { selectedTab = 0 },
-                    text = {
-                        Text(
-                            text = "Kirim ke PC (${sharedFiles.size})",
-                            fontSize = 12.sp,
-                            fontWeight = if (selectedTab == 0) FontWeight.Bold else FontWeight.Normal
-                        )
-                    },
-                    icon = { Icon(Icons.Default.UploadFile, contentDescription = null, modifier = Modifier.size(18.dp)) }
+                Box(
+                    modifier = Modifier
+                        .size(38.dp)
+                        .background(TransferAccentSoft, RoundedCornerShape(10.dp)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        sectionIcons.getOrElse(selectedTab) { Icons.Default.FolderOpen },
+                        contentDescription = null,
+                        tint = TransferAccentDeep,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    text = sectionTitles.getOrElse(selectedTab) { "Transfer File" },
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 16.sp,
+                    modifier = Modifier.weight(1f)
                 )
-                Tab(
-                    selected = selectedTab == 1,
-                    onClick = { selectedTab = 1 },
-                    text = {
-                        Text(
-                            text = "Diterima (${receivedFiles.size})",
-                            fontSize = 12.sp,
-                            fontWeight = if (selectedTab == 1) FontWeight.Bold else FontWeight.Normal
-                        )
-                    },
-                    icon = { Icon(Icons.Default.FolderZip, contentDescription = null, modifier = Modifier.size(18.dp)) }
-                )
-                Tab(
-                    selected = selectedTab == 2,
-                    onClick = { selectedTab = 2 },
-                    text = {
-                        Text(
-                            text = "HP ke HP",
-                            fontSize = 12.sp,
-                            fontWeight = if (selectedTab == 2) FontWeight.Bold else FontWeight.Normal
-                        )
-                    },
-                    icon = { Icon(Icons.Default.PhoneAndroid, contentDescription = null, modifier = Modifier.size(18.dp)) }
-                )
-                Tab(
-                    selected = selectedTab == 3,
-                    onClick = { selectedTab = 3 },
-                    text = {
-                        Text(
-                            text = "Riwayat",
-                            fontSize = 12.sp,
-                            fontWeight = if (selectedTab == 3) FontWeight.Bold else FontWeight.Normal
-                        )
-                    },
-                    icon = { Icon(Icons.Default.History, contentDescription = null, modifier = Modifier.size(18.dp)) }
-                )
+                Box {
+                    IconButton(onClick = { menuOpen = true }) {
+                        Icon(Icons.Default.MoreVert, contentDescription = "Pilih bagian")
+                    }
+                    DropdownMenu(
+                        expanded = menuOpen,
+                        onDismissRequest = { menuOpen = false }
+                    ) {
+                        sectionTitles.forEachIndexed { idx, label ->
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        label,
+                                        fontWeight = if (idx == selectedTab) FontWeight.Bold else FontWeight.Normal
+                                    )
+                                },
+                                leadingIcon = { Icon(sectionIcons[idx], contentDescription = null) },
+                                onClick = { selectedTab = idx; menuOpen = false }
+                            )
+                        }
+                    }
+                }
             }
 
             // ISI TAB
@@ -200,6 +208,7 @@ fun TransferFileScreen(viewModel: MainViewModel) {
                     logs = activityLogs,
                     onClearLogs = { transferManager.clearLogs() }
                 )
+                4 -> DeviceStorageSection(viewModel = viewModel)
             }
         }
     }
@@ -1456,5 +1465,223 @@ fun getFileIconVector(ext: String): androidx.compose.ui.graphics.vector.ImageVec
         "ZIP", "RAR", "7Z", "TAR" -> Icons.Default.FolderZip
         "DOC", "DOCX", "XLS", "XLSX", "PPT", "PPTX", "TXT" -> Icons.Default.Description
         else -> Icons.Default.InsertDriveFile
+    }
+}
+
+// ---------------------------------------------------------------------------
+// BAGIAN "AKSES PENYIMPANAN" - menjelajahi penyimpanan HP peer lain (100% offline).
+// Gerbang izin memakai alur Web Connect: HP tujuan harus menyetujui (PIN/notifikasi).
+// ---------------------------------------------------------------------------
+@Composable
+private fun DeviceStorageSection(viewModel: MainViewModel) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val p2p = remember { com.example.transfer.P2pTransferManager.getInstance(context) }
+    val peers by p2p.peers.collectAsState()
+
+    var selectedId by remember { mutableStateOf<String?>(null) }
+    var token by remember { mutableStateOf("") }
+    var authState by remember { mutableStateOf("idle") } // idle | requesting | needPin | verified | denied
+    var authMsg by remember { mutableStateOf("") }
+    var pinInput by remember { mutableStateOf("") }
+
+    var browsePath by remember { mutableStateOf("") }
+    var entries by remember { mutableStateOf<List<com.example.transfer.P2pBrowseEntry>>(emptyList()) }
+    var browsing by remember { mutableStateOf(false) }
+    var browseErr by remember { mutableStateOf("") }
+
+    val peer = peers.firstOrNull { it.id == selectedId }
+
+    LaunchedEffect(Unit) {
+        p2p.startResponder()
+        if (peers.isEmpty()) p2p.scan()
+    }
+
+    fun loadDir(path: String) {
+        val pr = peer ?: return
+        if (token.isEmpty()) return
+        browsing = true; browseErr = ""
+        scope.launch {
+            try {
+                val (cur, list) = p2p.browsePeer(pr, token, path)
+                browsePath = cur; entries = list
+            } catch (se: SecurityException) {
+                authState = "denied"; browseErr = se.message ?: "Belum disetujui."
+            } catch (e: Exception) {
+                browseErr = e.message ?: "Gagal memuat folder."
+            }
+            browsing = false
+        }
+    }
+
+    Column(
+        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        // 1. Pilih HP tujuan
+        Text("1. Pilih HP tujuan", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+        if (peers.isEmpty()) {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(14.dp),
+                colors = CardDefaults.cardColors(containerColor = transferPanelColor()),
+                border = BorderStroke(1.dp, transferBorderColor()),
+                elevation = CardDefaults.cardElevation(defaultElevation = transferCardElevation())
+            ) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Belum ada HP My Singghara terdeteksi di jaringan yang sama.", fontSize = 13.sp)
+                    Text("Pastikan HP tujuan membuka Transfer File (bagian HP ke HP) dengan Web Connect aktif, lalu cari ulang.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Button(onClick = { scope.launch { p2p.scan() } }) {
+                        Icon(Icons.Default.Refresh, null, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Cari HP Terdekat")
+                    }
+                }
+            }
+        } else {
+            peers.forEach { pr ->
+                val sel = pr.id == selectedId
+                Card(
+                    modifier = Modifier.fillMaxWidth().clickable {
+                        selectedId = pr.id; token = ""; authState = "idle"; authMsg = ""; pinInput = ""
+                        entries = emptyList(); browsePath = ""; browseErr = ""
+                    },
+                    shape = RoundedCornerShape(12.dp),
+                    colors = CardDefaults.cardColors(containerColor = if (sel) TransferAccentSoft else transferPanelColor()),
+                    border = BorderStroke(1.dp, if (sel) TransferAccentBorder else transferBorderColor()),
+                    elevation = CardDefaults.cardElevation(defaultElevation = transferCardElevation())
+                ) {
+                    Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Icon(Icons.Default.PhoneAndroid, null, tint = if (sel) TransferAccentDeep else MaterialTheme.colorScheme.onSurfaceVariant)
+                        Column(Modifier.weight(1f)) {
+                            Text(pr.label, fontWeight = if (sel) FontWeight.Bold else FontWeight.Medium, fontSize = 14.sp)
+                            Text("${pr.ip}:${pr.port}", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        if (sel) Icon(Icons.Default.CheckCircle, null, tint = TransferAccentDeep)
+                    }
+                }
+            }
+        }
+
+        // 2. Izin akses
+        if (peer != null) {
+            Spacer(Modifier.height(4.dp))
+            Text("2. Izin akses ke ${peer.label}", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+            when (authState) {
+                "idle" -> {
+                    Text("Menjelajahi penyimpanan butuh persetujuan dari HP tujuan.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Button(onClick = {
+                        authState = "requesting"
+                        scope.launch {
+                            val (tk, pn) = p2p.peerAuthStart(peer)
+                            if (tk.isEmpty()) { authState = "idle"; authMsg = "Gagal menghubungi HP tujuan." }
+                            else { token = tk; authState = "needPin"; authMsg = pn }
+                        }
+                    }) {
+                        Icon(Icons.Default.Key, null, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Minta Izin Akses")
+                    }
+                }
+                "requesting" -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                    Text("Menghubungi HP tujuan…", fontSize = 13.sp)
+                }
+                "needPin" -> {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = CardDefaults.cardColors(containerColor = transferPanelColor()),
+                        border = BorderStroke(1.dp, transferBorderColor())
+                    ) {
+                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("Permintaan terkirim ke ${peer.label}.", fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                            if (authMsg.isNotEmpty()) {
+                                Text("PIN HP tujuan: ${authMsg}", fontSize = 13.sp, color = TransferAccentDeep, fontWeight = FontWeight.Bold)
+                            }
+                            Text("Masukkan PIN yang tampil di HP tujuan, atau setujui lewat notifikasi permintaan akses di sana.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            OutlinedTextField(
+                                value = pinInput,
+                                onValueChange = { pinInput = it },
+                                label = { Text("PIN dari HP tujuan") },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Button(onClick = {
+                                    scope.launch {
+                                        if (p2p.peerVerifyPin(peer, token, pinInput)) { authState = "verified"; loadDir("") }
+                                        else authMsg = "PIN salah, coba lagi."
+                                    }
+                                }) { Text("Verifikasi PIN") }
+                                OutlinedButton(onClick = {
+                                    scope.launch {
+                                        if (p2p.peerIsVerified(peer, token)) { authState = "verified"; loadDir("") }
+                                        else authMsg = "Belum disetujui. Setujui di HP tujuan."
+                                    }
+                                }) { Text("Sudah disetujui") }
+                            }
+                        }
+                    }
+                }
+                "denied" -> {
+                    Text(browseErr.ifEmpty { "Akses ditolak / belum disetujui." }, fontSize = 13.sp, color = MaterialTheme.colorScheme.error)
+                    OutlinedButton(onClick = { authState = "idle"; browseErr = "" }) { Text("Coba lagi") }
+                }
+            }
+        }
+
+        // 3. Jelajah
+        if (peer != null && authState == "verified") {
+            Spacer(Modifier.height(4.dp))
+            Text("3. Penyimpanan ${peer.label}", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                IconButton(onClick = { loadDir("") }, enabled = !browsing) { Icon(Icons.Default.Home, null) }
+                IconButton(onClick = {
+                    val cut = browsePath.lastIndexOf('/')
+                    loadDir(if (cut > 0) browsePath.substring(0, cut) else "")
+                }, enabled = !browsing && browsePath.isNotEmpty()) { Icon(Icons.Default.ArrowUpward, null) }
+                Text("/${browsePath}", maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f), fontSize = 12.sp)
+                IconButton(onClick = { loadDir(browsePath) }, enabled = !browsing) { Icon(Icons.Default.Refresh, null) }
+            }
+            if (browseErr.isNotEmpty()) {
+                Text(browseErr, fontSize = 12.sp, color = MaterialTheme.colorScheme.error)
+            }
+            if (browsing) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                    Text("Memuat folder…", fontSize = 13.sp)
+                }
+            } else if (entries.isEmpty() && browseErr.isEmpty()) {
+                Text("Folder kosong.", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            } else {
+                entries.forEach { e ->
+                    Card(
+                        modifier = Modifier.fillMaxWidth().clickable {
+                            if (e.dir) loadDir(e.path)
+                            else scope.launch {
+                                val f = p2p.pullPeerFile(peer, token, e)
+                                Toast.makeText(
+                                    context,
+                                    if (f != null) "Diambil: ${f.name} (lihat bagian Diterima)" else "Gagal mengambil ${e.name}",
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                            }
+                        },
+                        shape = RoundedCornerShape(10.dp),
+                        colors = CardDefaults.cardColors(containerColor = transferPanelColor()),
+                        border = BorderStroke(1.dp, transferBorderColor())
+                    ) {
+                        Row(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Icon(
+                                if (e.dir) Icons.Default.Folder else Icons.Default.InsertDriveFile,
+                                null,
+                                tint = if (e.dir) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Text(e.name, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f), fontSize = 14.sp)
+                            if (!e.dir) Text(FileTransferManager.formatFileSize(e.size), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Icon(if (e.dir) Icons.Default.ChevronRight else Icons.Default.Download, null, modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
+            }
+            Spacer(Modifier.height(24.dp))
+        }
     }
 }
