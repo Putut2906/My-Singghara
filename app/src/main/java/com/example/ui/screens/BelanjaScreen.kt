@@ -66,8 +66,7 @@ private fun belanjaBorderColor(): Color =
     if (belanjaIsLight()) BelanjaHairline else MaterialTheme.colorScheme.outlineVariant
 
 @Composable
-private fun belanjaCardElevation(): Dp =
-    if (belanjaIsLight()) 2.dp else 0.dp
+private fun belanjaCardElevation(): Dp = 0.dp
 
 // Category Free Vector Icon Mapping Helper
 fun getCategoryIcon(jenis: String): androidx.compose.ui.graphics.vector.ImageVector {
@@ -236,7 +235,7 @@ fun BelanjaScreen(viewModel: MainViewModel) {
                         1.dp,
                         if (heroIsLight) BelanjaAccentBorder else Color.Transparent
                     ),
-                    elevation = CardDefaults.cardElevation(defaultElevation = if (heroIsLight) 3.dp else 2.dp)
+                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                 ) {
                     Column(
                         modifier = Modifier.padding(20.dp)
@@ -804,6 +803,7 @@ fun BelanjaScreen(viewModel: MainViewModel) {
                     Spacer(modifier = Modifier.height(16.dp))
 
                     Card(
+                        elevation = CardDefaults.cardElevation(0.dp),
                         colors = CardDefaults.cardColors(
                             containerColor = if (belanjaIsLight()) BelanjaAccentSoft
                             else MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.25f)
