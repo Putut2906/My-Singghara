@@ -724,5 +724,5 @@ private fun printAdjustedTrialBalance(
             printManager.print(jobName, printAdapter, printAttributes)
         }
     }
-    webView.loadDataWithBaseURL(null, htmlBuilder.toString(), "text/html", "UTF-8", null)
+    webView.loadDataWithBaseURL(null, laporanPrintHtml("Neraca Saldo Disesuaikan", "Rekapitulasi Neraca Saldo Disesuaikan", extractTableHtml(htmlBuilder.toString())), "text/html", "UTF-8", null)
 }

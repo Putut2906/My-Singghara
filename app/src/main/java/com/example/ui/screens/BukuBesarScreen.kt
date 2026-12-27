@@ -758,5 +758,5 @@ private fun printBukuBesar(
             printManager.print(jobName, printAdapter, printAttributes)
         }
     }
-    webView.loadDataWithBaseURL(null, htmlBuilder.toString(), "text/html", "UTF-8", null)
+    webView.loadDataWithBaseURL(null, laporanPrintHtml("Buku Besar Akun", "Rekapitulasi Buku Besar Per Akun", extractTableHtml(htmlBuilder.toString())), "text/html", "UTF-8", null)
 }

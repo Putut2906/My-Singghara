@@ -1089,5 +1089,5 @@ private fun printJurnal(
             printManager.print(jobName, printAdapter, printAttributes)
         }
     }
-    webView.loadDataWithBaseURL(null, htmlBuilder.toString(), "text/html", "UTF-8", null)
+    webView.loadDataWithBaseURL(null, laporanPrintHtml("Buku Jurnal Umum", "Rekapitulasi Jurnal Umum Transaksi", extractTableHtml(htmlBuilder.toString())), "text/html", "UTF-8", null)
 }

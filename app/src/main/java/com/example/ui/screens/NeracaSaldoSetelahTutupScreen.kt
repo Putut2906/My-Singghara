@@ -616,5 +616,5 @@ private fun printPostClosingTrialBalance(
             printManager.print(jobName, printAdapter, printAttributes)
         }
     }
-    webView.loadDataWithBaseURL(null, htmlBuilder.toString(), "text/html", "UTF-8", null)
+    webView.loadDataWithBaseURL(null, laporanPrintHtml("Neraca Saldo Setelah Penutupan", "Rekapitulasi Neraca Saldo Setelah Tutup Buku", extractTableHtml(htmlBuilder.toString())), "text/html", "UTF-8", null)
 }

@@ -1321,7 +1321,7 @@ private fun printJurnalPenyesuaian(context: Context, entries: List<AdjustmentEnt
             printManager.print(jobName, printAdapter, printAttributes)
         }
     }
-    webView.loadDataWithBaseURL(null, htmlBuilder.toString(), "text/html", "UTF-8", null)
+    webView.loadDataWithBaseURL(null, laporanPrintHtml("Jurnal Penyesuaian", "Rekapitulasi Jurnal Penyesuaian", extractTableHtml(htmlBuilder.toString())), "text/html", "UTF-8", null)
 }
 
 private fun printNeracaSetelahPenyesuaian(context: Context, rows: List<Any>) {
@@ -1457,5 +1457,5 @@ private fun printNeracaSetelahPenyesuaian(context: Context, rows: List<Any>) {
             printManager.print(jobName, printAdapter, printAttributes)
         }
     }
-    webView.loadDataWithBaseURL(null, htmlBuilder.toString(), "text/html", "UTF-8", null)
+    webView.loadDataWithBaseURL(null, laporanPrintHtml("Neraca Saldo Setelah Penyesuaian", "Rekapitulasi Neraca Saldo Setelah Penyesuaian", extractTableHtml(htmlBuilder.toString())), "text/html", "UTF-8", null)
 }
