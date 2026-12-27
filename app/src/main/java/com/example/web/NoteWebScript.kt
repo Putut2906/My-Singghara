@@ -57,15 +57,21 @@ object NoteWebScript {
 
         // --- KATEGORI JADWAL (PERSIS CategoryConfig DI JadwalHarianScreen.kt) ---
         const JADWAL_CATEGORIES = [
-            { name: "Rutinitas Pagi", color: "#FBC02D", icon: "bi-brightness-high-fill" },
-            { name: "Kesehatan", color: "#E53935", icon: "bi-heart-fill" },
-            { name: "Persiapan Diri", color: "#0288D1", icon: "bi-person-fill" },
-            { name: "Energi", color: "#FF9800", icon: "bi-lightning-charge-fill" },
-            { name: "Kebersihan", color: "#00ACC1", icon: "bi-droplet-fill" },
-            { name: "Produktivitas", color: "#43A047", icon: "bi-pencil-fill" },
-            { name: "Istirahat", color: "#5E35B1", icon: "bi-moon-stars-fill" },
-            { name: "Me Time", color: "#D81B60", icon: "bi-emoji-smile-fill" },
-            { name: "Evaluasi", color: "#757575", icon: "bi-info-circle-fill" }
+            { name: "Rumah Tangga & Kebersihan", color: "#00ACC1", icon: "bi-house-heart-fill", activities: ["Menyapu", "Mengepel", "Mencuci pakaian", "Menyetrika pakaian", "Mencuci piring", "Membersihkan kamar mandi", "Membuang sampah", "Merawat tanaman", "Memberi makan hewan", "Merapikan rumah"] },
+            { name: "Perawatan Diri", color: "#0288D1", icon: "bi-person-fill", activities: ["Mandi", "Menyikat gigi", "Mencuci muka", "Keramas", "Bercukur", "Menggunakan skincare", "Merias wajah", "Berpakaian", "Merapikan rambut"] },
+            { name: "Makan & Minum", color: "#FB8C00", icon: "bi-cup-hot-fill", activities: ["Memasak", "Membuat kopi", "Membuat teh", "Minum air putih", "Sarapan", "Makan siang", "Makan malam", "Ngemil"] },
+            { name: "Ibadah & Spiritual", color: "#7E57C2", icon: "bi-stars", activities: ["Salat wajib", "Salat sunah", "Berdoa", "Mengaji", "Berzikir", "Bersedekah", "Mengunjungi tempat ibadah", "Membaca kitab suci"] },
+            { name: "Sekolah & Pendidikan", color: "#3949AB", icon: "bi-mortarboard-fill", activities: ["Mengikuti kelas", "Mengikuti kuliah", "Belajar mandiri", "Mencatat materi", "Membaca buku", "Mengerjakan tugas", "Mengerjakan PR", "Kerja kelompok", "Mengikuti ujian", "Mengikuti kursus"] },
+            { name: "Pekerjaan & Karier", color: "#43A047", icon: "bi-briefcase-fill", activities: ["Bekerja", "Mengikuti rapat", "Membalas email kerja", "Menyusun laporan", "Melakukan presentasi", "Riset", "Mengevaluasi pekerjaan"] },
+            { name: "Usaha & Bisnis", color: "#8D6E63", icon: "bi-shop", activities: ["Melayani pelanggan", "Mengatur stok barang", "Mengemas pesanan", "Mengirim pesanan", "Melakukan promosi", "Mencatat pembukuan", "Bernegosiasi"] },
+            { name: "Keuangan & Administrasi", color: "#00897B", icon: "bi-cash-stack", activities: ["Mencatat pemasukan", "Mencatat pengeluaran", "Membayar tagihan", "Transfer uang", "Menabung", "Mengecek saldo", "Mengurus dokumen"] },
+            { name: "Kesehatan & Olahraga", color: "#E53935", icon: "bi-heart-pulse-fill", activities: ["Lari / jogging", "Jalan kaki", "Bersepeda", "Senam", "Yoga", "Angkat beban", "Peregangan (stretching)", "Minum vitamin", "Minum obat", "Memeriksakan kesehatan"] },
+            { name: "Belanja & Kebutuhan", color: "#D81B60", icon: "bi-cart3", activities: ["Belanja bulanan", "Membeli sayur", "Membeli bahan makanan", "Belanja online", "Membeli kebutuhan rumah"] },
+            { name: "Transportasi & Perjalanan", color: "#5E35B1", icon: "bi-car-front-fill", activities: ["Berangkat kerja", "Pulang kerja", "Berangkat sekolah", "Pulang sekolah", "Mengemudi mobil", "Mengendarai motor", "Naik transportasi umum", "Mengantar / menjemput", "Mengisi BBM"] },
+            { name: "Sosial & Keluarga", color: "#FBC02D", icon: "bi-people-fill", activities: ["Mengobrol dengan keluarga", "Mengasuh anak", "Berkumpul dengan teman", "Menelepon", "Video call", "Mengunjungi kerabat", "Menghadiri acara"] },
+            { name: "Hiburan & Media", color: "#5C6BC0", icon: "bi-play-btn-fill", activities: ["Menonton TV", "Menonton film", "Menonton drama", "Mendengarkan musik", "Mendengarkan podcast", "Bermain game", "Membaca berita", "Menggunakan media sosial"] },
+            { name: "Hobi & Kreativitas", color: "#AB47BC", icon: "bi-palette-fill", activities: ["Menulis", "Menggambar / melukis", "Fotografi", "Mengedit foto", "Mengedit video", "Bermain alat musik", "Berkebun", "Membuat kerajinan tangan"] },
+            { name: "Istirahat & Tidur", color: "#455A64", icon: "bi-moon-stars-fill", activities: ["Bangun tidur", "Tidur siang", "Tidur malam", "Bersantai", "Rebahan"] }
         ];
 
         function getJadwalCatConfig(catName) {
@@ -1453,17 +1459,73 @@ object NoteWebScript {
 
         function openAddJadwalModal() {
             window.jadwalItemToEdit = null;
-            showJadwalFormModal("Tambah Jadwal Baru", "07.00 - 08.00", "", "Rutinitas Pagi");
+            showJadwalFormModal("Tambah Jadwal Baru", "07:00", "08:00", "", JADWAL_CATEGORIES[0].name, true);
         }
 
         function openEditJadwalModal(jadwalId) {
             const found = (window.jadwalData || []).find(j => j.id === jadwalId);
             if (!found) return;
             window.jadwalItemToEdit = found;
-            showJadwalFormModal("Edit Jadwal Kegiatan", found.waktu || "07.00 - 08.00", found.kegiatan || "", found.kategori || "Rutinitas Pagi");
+            const parts = (found.waktu || "07.00 - 08.00").split(" - ");
+            const startT = jadwalToColonTime(parts[0] || "07.00");
+            const endT = jadwalToColonTime(parts[1] || "08.00");
+            showJadwalFormModal("Edit Jadwal Kegiatan", startT, endT, found.kegiatan || "", found.kategori || JADWAL_CATEGORIES[0].name, false);
         }
 
-        function showJadwalFormModal(modalTitle, defaultWaktu, defaultKegiatan, defaultKategori) {
+        function jadwalToColonTime(dotStr) {
+            let v = (dotStr || '').trim();
+            if (v === '24.00') return '00:00';
+            return v.replace('.', ':');
+        }
+
+        function jadwalToDotTime(colonStr, isEnd) {
+            let v = (colonStr || '').trim();
+            if (isEnd && v === '00:00') return '24.00';
+            return v.replace(':', '.');
+        }
+
+        function jadwalFindCat(name) {
+            return JADWAL_CATEGORIES.find(c => c.name === name) || JADWAL_CATEGORIES[0];
+        }
+
+        function jadwalRenderActivityChips(catName) {
+            const wrap = document.getElementById('jadwalActivityChips');
+            if (!wrap) return;
+            const catIdx = Math.max(0, JADWAL_CATEGORIES.findIndex(c => c.name === catName));
+            const cat = JADWAL_CATEGORIES[catIdx];
+            const acts = (cat && cat.activities) || [];
+            if (!acts.length) { wrap.innerHTML = ''; return; }
+            let html = '<div class="small fw-bold text-secondary mb-1">Saran aktivitas:</div><div class="d-flex flex-wrap gap-1">';
+            for (let i = 0; i < acts.length; i++) {
+                html += '<button type="button" class="btn btn-sm btn-outline-success rounded-pill py-0 px-2" style="font-size:12px;" onclick="jadwalPickCat(' + catIdx + ',' + i + ')">';
+                html += acts[i] + '</button>';
+            }
+            html += '</div>';
+            wrap.innerHTML = html;
+        }
+
+        function jadwalPickCat(catIdx, actIdx) {
+            const cat = JADWAL_CATEGORIES[catIdx];
+            if (cat && cat.activities && cat.activities[actIdx] != null) {
+                const inp = document.getElementById('jadwalInputKegiatan');
+                if (inp) inp.value = cat.activities[actIdx];
+            }
+        }
+
+        function jadwalOnCategoryChange(autoFill) {
+            const sel = document.getElementById('jadwalInputKategori');
+            const catName = sel ? sel.value : '';
+            jadwalRenderActivityChips(catName);
+            if (autoFill) {
+                const cat = jadwalFindCat(catName);
+                if (cat.activities && cat.activities.length) {
+                    const inp = document.getElementById('jadwalInputKegiatan');
+                    if (inp) inp.value = cat.activities[0];
+                }
+            }
+        }
+
+        function showJadwalFormModal(modalTitle, defaultStart, defaultEnd, defaultKegiatan, defaultKategori, autoFillFirst) {
             let modalEl = document.getElementById('jadwalFormModal');
             if (!modalEl) {
                 const mDiv = document.createElement('div');
@@ -1478,43 +1540,34 @@ object NoteWebScript {
                                 <button type="button" class="btn-close btn-close-custom" data-bs-dismiss="modal"></button>
                             </div>
                             <div class="modal-body pt-2">
-                                <!-- Quick Presets Chip Buttons -->
-                                <div class="mb-3">
-                                    <label class="form-label small fw-bold text-secondary">Pilihan Jam Cepat</label>
-                                    <div class="d-flex flex-wrap gap-1">
-                                        <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill py-0 px-2" onclick="setJadwalTimePreset('06.00 - 07.00')">06.00 - 07.00</button>
-                                        <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill py-0 px-2" onclick="setJadwalTimePreset('07.00 - 08.00')">07.00 - 08.00</button>
-                                        <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill py-0 px-2" onclick="setJadwalTimePreset('08.00 - 09.00')">08.00 - 09.00</button>
-                                        <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill py-0 px-2" onclick="setJadwalTimePreset('12.00 - 13.00')">12.00 - 13.00</button>
-                                        <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill py-0 px-2" onclick="setJadwalTimePreset('16.00 - 17.00')">16.00 - 17.00</button>
-                                        <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill py-0 px-2" onclick="setJadwalTimePreset('19.00 - 20.00')">19.00 - 20.00</button>
-                                        <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill py-0 px-2" onclick="setJadwalTimePreset('21.00 - 22.00')">21.00 - 22.00</button>
-                                    </div>
-                                </div>
-
-                                <!-- Waktu Input -->
                                 <div class="mb-3">
                                     <label class="form-label small fw-bold">Waktu Pelaksanaan</label>
-                                    <div class="input-group">
-                                        <span class="input-group-text bg-body text-success"><i class="bi bi-clock"></i></span>
-                                        <input type="text" class="form-control" id="jadwalInputWaktu" placeholder="Contoh: 07.00 - 08.00">
+                                    <div class="d-flex align-items-center gap-2">
+                                        <div class="input-group">
+                                            <span class="input-group-text bg-body text-success"><i class="bi bi-clock"></i></span>
+                                            <input type="time" class="form-control" id="jadwalInputMulai">
+                                        </div>
+                                        <span class="fw-bold text-secondary">-</span>
+                                        <div class="input-group">
+                                            <span class="input-group-text bg-body text-success"><i class="bi bi-clock"></i></span>
+                                            <input type="time" class="form-control" id="jadwalInputSelesai">
+                                        </div>
                                     </div>
                                 </div>
 
-                                <!-- Nama Kegiatan Input -->
-                                <div class="mb-3">
-                                    <label class="form-label small fw-bold">Nama Kegiatan / Aktivitas</label>
-                                    <input type="text" class="form-control" id="jadwalInputKegiatan" placeholder="Contoh: Senam pagi & sarapan sehat...">
-                                </div>
-
-                                <!-- Kategori Dropdown Selection -->
-                                <div class="mb-3">
+                                <div class="mb-2">
                                     <label class="form-label small fw-bold">Kategori Aktivitas</label>
-                                    <select class="form-select" id="jadwalInputKategori">
+                                    <select class="form-select" id="jadwalInputKategori" onchange="jadwalOnCategoryChange(true)">
                                         ${dol}{JADWAL_CATEGORIES.map(c => `
                                             <option value="${dol}{c.name}">${dol}{c.name}</option>
                                         `).join('')}
                                     </select>
+                                </div>
+
+                                <div class="mb-3">
+                                    <label class="form-label small fw-bold">Nama Kegiatan / Aktivitas</label>
+                                    <input type="text" class="form-control" id="jadwalInputKegiatan" placeholder="Pilih kategori atau tulis kegiatan...">
+                                    <div id="jadwalActivityChips" class="mt-2"></div>
                                 </div>
                             </div>
                             <div class="modal-footer border-top-0 pt-0">
@@ -1531,25 +1584,28 @@ object NoteWebScript {
             }
 
             document.getElementById('jadwalModalTitle').innerText = modalTitle;
-            document.getElementById('jadwalInputWaktu').value = defaultWaktu;
-            document.getElementById('jadwalInputKegiatan').value = defaultKegiatan;
-            document.getElementById('jadwalInputKategori').value = defaultKategori;
+            document.getElementById('jadwalInputMulai').value = defaultStart || '07:00';
+            document.getElementById('jadwalInputSelesai').value = defaultEnd || '08:00';
+            document.getElementById('jadwalInputKegiatan').value = defaultKegiatan || '';
+            document.getElementById('jadwalInputKategori').value = defaultKategori || JADWAL_CATEGORIES[0].name;
+            jadwalRenderActivityChips(document.getElementById('jadwalInputKategori').value);
+            if (autoFillFirst && !(defaultKegiatan || '').trim()) {
+                jadwalOnCategoryChange(true);
+            }
 
             new bootstrap.Modal(modalEl).show();
         }
 
-        function setJadwalTimePreset(preset) {
-            const input = document.getElementById('jadwalInputWaktu');
-            if (input) input.value = preset;
-        }
-
         async function saveJadwalForm() {
-            const waktu = (document.getElementById('jadwalInputWaktu')?.value || '').trim();
+            const mulai = (document.getElementById('jadwalInputMulai')?.value || '').trim();
+            const selesai = (document.getElementById('jadwalInputSelesai')?.value || '').trim();
             const kegiatan = (document.getElementById('jadwalInputKegiatan')?.value || '').trim();
-            const kategori = (document.getElementById('jadwalInputKategori')?.value || '').trim() || 'Rutinitas Pagi';
+            const kategori = (document.getElementById('jadwalInputKategori')?.value || '').trim() || JADWAL_CATEGORIES[0].name;
 
-            if (!waktu) return alert('Waktu jadwal wajib diisi!');
+            if (!mulai || !selesai) return alert('Waktu mulai dan selesai wajib diisi!');
             if (!kegiatan) return alert('Nama kegiatan wajib diisi!');
+
+            const waktu = jadwalToDotTime(mulai, false) + ' - ' + jadwalToDotTime(selesai, true);
 
             // Check duplicate check matching Android
             const currentItem = window.jadwalItemToEdit;

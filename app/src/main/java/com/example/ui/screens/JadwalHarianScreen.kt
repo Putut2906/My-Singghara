@@ -52,6 +52,22 @@ private data class CategoryConfig(val name: String, val color: Color, val icon: 
 
 private fun getCategoryConfig(category: String): CategoryConfig {
     return when (category.lowercase()) {
+        "rumah tangga & kebersihan" -> CategoryConfig("Rumah Tangga & Kebersihan", Color(0xFF00ACC1), Icons.Default.CleaningServices)
+        "perawatan diri" -> CategoryConfig("Perawatan Diri", Color(0xFF0288D1), Icons.Default.Face)
+        "makan & minum" -> CategoryConfig("Makan & Minum", Color(0xFFFB8C00), Icons.Default.Restaurant)
+        "ibadah & spiritual" -> CategoryConfig("Ibadah & Spiritual", Color(0xFF7E57C2), Icons.Default.SelfImprovement)
+        "sekolah & pendidikan" -> CategoryConfig("Sekolah & Pendidikan", Color(0xFF3949AB), Icons.Default.School)
+        "pekerjaan & karier" -> CategoryConfig("Pekerjaan & Karier", Color(0xFF43A047), Icons.Default.Work)
+        "usaha & bisnis" -> CategoryConfig("Usaha & Bisnis", Color(0xFF8D6E63), Icons.Default.Storefront)
+        "keuangan & administrasi" -> CategoryConfig("Keuangan & Administrasi", Color(0xFF00897B), Icons.Default.AccountBalanceWallet)
+        "kesehatan & olahraga" -> CategoryConfig("Kesehatan & Olahraga", Color(0xFFE53935), Icons.Default.Favorite)
+        "belanja & kebutuhan" -> CategoryConfig("Belanja & Kebutuhan", Color(0xFFD81B60), Icons.Default.ShoppingCart)
+        "transportasi & perjalanan" -> CategoryConfig("Transportasi & Perjalanan", Color(0xFF5E35B1), Icons.Default.DirectionsCar)
+        "sosial & keluarga" -> CategoryConfig("Sosial & Keluarga", Color(0xFFFBC02D), Icons.Default.Groups)
+        "hiburan & media" -> CategoryConfig("Hiburan & Media", Color(0xFF5C6BC0), Icons.Default.Movie)
+        "hobi & kreativitas" -> CategoryConfig("Hobi & Kreativitas", Color(0xFFAB47BC), Icons.Default.Palette)
+        "istirahat & tidur" -> CategoryConfig("Istirahat & Tidur", Color(0xFF455A64), Icons.Default.NightsStay)
+        // --- Alias kategori lama (agar jadwal lama tetap tampil rapi) ---
         "rutinitas pagi" -> CategoryConfig("Rutinitas Pagi", Color(0xFFFBC02D), Icons.Default.WbSunny)
         "kesehatan" -> CategoryConfig("Kesehatan", Color(0xFFE53935), Icons.Default.Favorite)
         "persiapan diri" -> CategoryConfig("Persiapan Diri", Color(0xFF0288D1), Icons.Default.Person)
@@ -64,6 +80,28 @@ private fun getCategoryConfig(category: String): CategoryConfig {
         else -> CategoryConfig(category, Color(0xFF9E9E9E), Icons.Default.Schedule)
     }
 }
+
+// Saran aktivitas per kategori (nama kategori => daftar kegiatan). Kunci dicocokkan lowercase.
+private val JADWAL_CATEGORY_ACTIVITIES: Map<String, List<String>> = mapOf(
+    "rumah tangga & kebersihan" to listOf("Menyapu", "Mengepel", "Mencuci pakaian", "Menyetrika pakaian", "Mencuci piring", "Membersihkan kamar mandi", "Membuang sampah", "Merawat tanaman", "Memberi makan hewan", "Merapikan rumah"),
+    "perawatan diri" to listOf("Mandi", "Menyikat gigi", "Mencuci muka", "Keramas", "Bercukur", "Menggunakan skincare", "Merias wajah", "Berpakaian", "Merapikan rambut"),
+    "makan & minum" to listOf("Memasak", "Membuat kopi", "Membuat teh", "Minum air putih", "Sarapan", "Makan siang", "Makan malam", "Ngemil"),
+    "ibadah & spiritual" to listOf("Salat wajib", "Salat sunah", "Berdoa", "Mengaji", "Berzikir", "Bersedekah", "Mengunjungi tempat ibadah", "Membaca kitab suci"),
+    "sekolah & pendidikan" to listOf("Mengikuti kelas", "Mengikuti kuliah", "Belajar mandiri", "Mencatat materi", "Membaca buku", "Mengerjakan tugas", "Mengerjakan PR", "Kerja kelompok", "Mengikuti ujian", "Mengikuti kursus"),
+    "pekerjaan & karier" to listOf("Bekerja", "Mengikuti rapat", "Membalas email kerja", "Menyusun laporan", "Melakukan presentasi", "Riset", "Mengevaluasi pekerjaan"),
+    "usaha & bisnis" to listOf("Melayani pelanggan", "Mengatur stok barang", "Mengemas pesanan", "Mengirim pesanan", "Melakukan promosi", "Mencatat pembukuan", "Bernegosiasi"),
+    "keuangan & administrasi" to listOf("Mencatat pemasukan", "Mencatat pengeluaran", "Membayar tagihan", "Transfer uang", "Menabung", "Mengecek saldo", "Mengurus dokumen"),
+    "kesehatan & olahraga" to listOf("Lari / jogging", "Jalan kaki", "Bersepeda", "Senam", "Yoga", "Angkat beban", "Peregangan (stretching)", "Minum vitamin", "Minum obat", "Memeriksakan kesehatan"),
+    "belanja & kebutuhan" to listOf("Belanja bulanan", "Membeli sayur", "Membeli bahan makanan", "Belanja online", "Membeli kebutuhan rumah"),
+    "transportasi & perjalanan" to listOf("Berangkat kerja", "Pulang kerja", "Berangkat sekolah", "Pulang sekolah", "Mengemudi mobil", "Mengendarai motor", "Naik transportasi umum", "Mengantar / menjemput", "Mengisi BBM"),
+    "sosial & keluarga" to listOf("Mengobrol dengan keluarga", "Mengasuh anak", "Berkumpul dengan teman", "Menelepon", "Video call", "Mengunjungi kerabat", "Menghadiri acara"),
+    "hiburan & media" to listOf("Menonton TV", "Menonton film", "Menonton drama", "Mendengarkan musik", "Mendengarkan podcast", "Bermain game", "Membaca berita", "Menggunakan media sosial"),
+    "hobi & kreativitas" to listOf("Menulis", "Menggambar / melukis", "Fotografi", "Mengedit foto", "Mengedit video", "Bermain alat musik", "Berkebun", "Membuat kerajinan tangan"),
+    "istirahat & tidur" to listOf("Bangun tidur", "Tidur siang", "Tidur malam", "Bersantai", "Rebahan")
+)
+
+private fun categoryActivities(category: String): List<String> =
+    JADWAL_CATEGORY_ACTIVITIES[category.lowercase()] ?: emptyList()
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -747,15 +785,21 @@ fun AddJadwalDialog(
 
     // Categories list
     val categories = listOf(
-        "rutinitas pagi",
-        "kesehatan",
-        "persiapan diri",
-        "energi",
-        "kebersihan",
-        "produktivitas",
-        "istirahat",
-        "me time",
-        "evaluasi"
+        "Rumah Tangga & Kebersihan",
+        "Perawatan Diri",
+        "Makan & Minum",
+        "Ibadah & Spiritual",
+        "Sekolah & Pendidikan",
+        "Pekerjaan & Karier",
+        "Usaha & Bisnis",
+        "Keuangan & Administrasi",
+        "Kesehatan & Olahraga",
+        "Belanja & Kebutuhan",
+        "Transportasi & Perjalanan",
+        "Sosial & Keluarga",
+        "Hiburan & Media",
+        "Hobi & Kreativitas",
+        "Istirahat & Tidur"
     )
     var selectedCategory by remember { mutableStateOf(initialJadwal?.kategori ?: categories[0]) }
     var categoryDropdownExpanded by remember { mutableStateOf(false) }
@@ -899,6 +943,43 @@ fun AddJadwalDialog(
                     maxLines = 2
                 )
 
+                val suggActs = categoryActivities(selectedCategory)
+                if (suggActs.isNotEmpty()) {
+                    Text(
+                        text = "Saran aktivitas:",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(bottom = 4.dp)
+                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState())
+                            .padding(bottom = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        suggActs.forEach { act ->
+                            val active = activityName == act
+                            Surface(
+                                onClick = { activityName = act },
+                                shape = RoundedCornerShape(20.dp),
+                                color = if (active) MaterialTheme.colorScheme.primaryContainer
+                                        else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = if (active) 0.6f else 0.15f))
+                            ) {
+                                Text(
+                                    text = act,
+                                    fontSize = 11.sp,
+                                    fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+
                 // 3. SELECT KATEGORI
                 Text(
                     text = "Kategori Kegiatan",
@@ -978,6 +1059,8 @@ fun AddJadwalDialog(
                                 },
                                 onClick = {
                                     selectedCategory = category
+                                    val acts = categoryActivities(category)
+                                    if (acts.isNotEmpty()) activityName = acts[0]
                                     categoryDropdownExpanded = false
                                 }
                             )
