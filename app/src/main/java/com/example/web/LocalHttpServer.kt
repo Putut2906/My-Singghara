@@ -12951,10 +12951,6 @@ class LocalHttpServer(
                             <i class="bi bi-arrow-repeat fs-5" style="color: #8338EC;"></i>
                             <span class="nav-text">Spinner</span>
                         </div>
-                        <div class="nav-link-item" onclick="switchTab('notes', this)" data-title="Catatan">
-                            <i class="bi bi-journal-text fs-5" style="color: #6366F1;"></i>
-                            <span class="nav-text">Catatan</span>
-                        </div>
                         <div class="nav-link-item" onclick="switchTab('jadwal', this)" data-title="Jadwal Harian">
                             <i class="bi bi-clock-history fs-5" style="color: #43A047;"></i>
                             <span class="nav-text">Jadwal Harian</span>
@@ -13222,21 +13218,25 @@ class LocalHttpServer(
                         <div class="sidebar-popover-title d-none fw-bold text-uppercase px-2 py-1 mb-2 border-bottom border-secondary border-opacity-25 small text-success">
                             <i class="bi bi-wallet2 me-1"></i> Manajemen Mandiri
                         </div>
-                        <div class="nav-link-item" onclick="switchTab('kasir', this)" data-title="Kasir">
-                            <i class="bi bi-shop fs-5"></i>
-                            <span class="nav-text">Kasir</span>
+                        <div class="nav-link-item" onclick="switchTab('savings', this)" data-title="Tabungan Mandiri">
+                            <i class="bi bi-wallet2 fs-5"></i>
+                            <span class="nav-text">Tabungan Mandiri</span>
                         </div>
                         <div class="nav-link-item" onclick="switchTab('shopping', this)" data-title="Daftar Belanja">
                             <i class="bi bi-cart3 fs-5"></i>
                             <span class="nav-text">Daftar Belanja</span>
                         </div>
-                        <div class="nav-link-item" onclick="switchTab('savings', this)" data-title="Catatan Tabungan">
-                            <i class="bi bi-wallet2 fs-5"></i>
-                            <span class="nav-text">Catatan Tabungan</span>
+                        <div class="nav-link-item" onclick="switchTab('notes', this)" data-title="Catatan Penting">
+                            <i class="bi bi-journal-text fs-5" style="color: #6366F1;"></i>
+                            <span class="nav-text">Catatan Penting</span>
                         </div>
                         <div class="nav-link-item" onclick="switchTab('note_keuangan', this)" data-title="Note Keuangan">
                             <i class="bi bi-pencil-square fs-5"></i>
                             <span class="nav-text">Note Keuangan</span>
+                        </div>
+                        <div class="nav-link-item" onclick="switchTab('kasir', this)" data-title="Kasir">
+                            <i class="bi bi-shop fs-5"></i>
+                            <span class="nav-text">Kasir</span>
                         </div>
                     </div>
                 </div>

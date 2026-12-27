@@ -96,26 +96,8 @@ object KeuanganWebScript {
         }
 
         function renderKeuanganSubNav(activeKey) {
-            const tabs = [
-                { key: 'jurnal_umum', label: 'Jurnal Umum', icon: 'bi-journal-text' },
-                { key: 'buku_besar', label: 'Buku Besar', icon: 'bi-book' },
-                { key: 'neraca_saldo', label: 'Neraca Saldo', icon: 'bi-calculator' },
-                { key: 'jurnal_penyesuaian', label: 'Jurnal Penyesuaian', icon: 'bi-pencil-square' },
-                { key: 'neraca_saldo_disesuaikan', label: 'Neraca S. Disesuaikan', icon: 'bi-table' },
-                { key: 'laba_rugi', label: 'Laba Rugi', icon: 'bi-graph-up' },
-                { key: 'jurnal_penutup', label: 'Jurnal Penutup', icon: 'bi-lock-fill' },
-                { key: 'neraca_saldo_setelah_tutup', label: 'Neraca Setelah Tutup', icon: 'bi-file-earmark-ruled' }
-            ];
-
-            let html = '<div class="d-flex flex-wrap gap-1 p-1 mb-4 rounded-3" style="background: var(--table-hover); border: 1px solid var(--border-color);">';
-            tabs.forEach(t => {
-                const isAct = (t.key === activeKey);
-                html += `<button class="btn btn-sm ${dol}{isAct ? 'btn-brand text-white shadow-sm' : 'btn-outline-secondary border-0 text-body'} fw-bold d-flex align-items-center gap-1 py-1 px-3 rounded-2" onclick="switchTabByName('${dol}{t.key}')" style="font-size: 13px;">
-                    <i class="bi ${dol}{t.icon}"></i> <span>${dol}{t.label}</span>
-                </button>`;
-            });
-            html += '</div>';
-            return html;
+            // Kartu tab-menu laporan keuangan sengaja dihilangkan (navigasi lewat sidebar).
+            return '';
         }
 
         function openKeuanganAccountPicker(targetInputId, fieldTitle) {
