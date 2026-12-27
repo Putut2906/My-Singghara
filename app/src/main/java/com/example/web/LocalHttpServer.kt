@@ -2,6 +2,7 @@ package com.example.web
 
 import android.content.Context
 import com.example.data.AgendaItem
+import com.example.util.CalendarExportHelper
 import com.example.data.AnggotaItem
 import com.example.data.BelanjaPasarItem
 import com.example.data.BelanjaOnlineItem
@@ -755,6 +756,9 @@ class LocalHttpServer(
                     }
                     path.startsWith("/api/browse") -> {
                         handleBrowseRoute(method, queryParams, body, rangeHeader, output)
+                    }
+                    path.startsWith("/api/calendar/export") -> {
+                        handleCalendarExportRoute(queryParams, output)
                     }
                     path.startsWith("/api/ht") || path.startsWith("/api/handy_talky") -> {
                         handleHandyTalkyRoute(path, method, queryParams, body, output)
@@ -4439,6 +4443,58 @@ class LocalHttpServer(
             "ogv" -> "video/ogg"
             "txt", "log", "md", "csv", "json", "xml", "html", "htm", "js", "css", "ini", "conf" -> "text/plain; charset=utf-8"
             else -> "application/octet-stream"
+        }
+    }
+
+    private suspend fun handleCalendarExportRoute(queryParams: Map<String, String>, output: OutputStream) {
+        val now = java.util.Calendar.getInstance()
+        val year = queryParams["year"]?.toIntOrNull() ?: now.get(java.util.Calendar.YEAR)
+        val month = (queryParams["month"]?.toIntOrNull() ?: (now.get(java.util.Calendar.MONTH) + 1)).coerceIn(1, 12)
+        val format = when (queryParams["format"]?.uppercase(java.util.Locale.US)) {
+            "PNG" -> "PNG"; "JPG" -> "JPG"; "JPEG" -> "JPG"; else -> "PDF"
+        }
+        val scope = if (queryParams["scope"] == "1_MONTH") "1_MONTH" else "12_MONTHS"
+        val paperType = when (queryParams["paper"]) {
+            "atm" -> "Kartu ATM / IC Card (Ukuran Dompet 85.6 x 54 mm)"
+            "art_carton" -> "Art Carton (190\u2013260 gsm)"
+            else -> "Art Paper (120\u2013150 gsm)"
+        }
+        val hijriOffset = context.getSharedPreferences("mysingghara_prefs", Context.MODE_PRIVATE).getInt("hijri_offset", -1)
+        val agendas = repository.allAgendas.first()
+        val result = CalendarExportHelper.exportCalendar(
+            context = context,
+            year = year,
+            month = month,
+            hijriOffset = hijriOffset,
+            holidays = emptyMap(),
+            agendas = agendas,
+            format = format,
+            paperType = paperType,
+            scope = scope
+        )
+        result.onSuccess { file ->
+            val mime = when {
+                file.name.endsWith(".pdf", true) -> "application/pdf"
+                file.name.endsWith(".png", true) -> "image/png"
+                file.name.endsWith(".jpg", true) || file.name.endsWith(".jpeg", true) -> "image/jpeg"
+                else -> "application/octet-stream"
+            }
+            try {
+                val bytes = file.readBytes()
+                val safeName = file.name.replace("\"", "")
+                val headers = "HTTP/1.1 200 OK\r\n" +
+                    "Content-Type: $mime\r\n" +
+                    "Content-Length: ${bytes.size}\r\n" +
+                    "Content-Disposition: attachment; filename=\"$safeName\"\r\n" +
+                    "Cache-Control: no-store\r\n\r\n"
+                output.write(headers.toByteArray(Charsets.UTF_8))
+                output.write(bytes)
+                output.flush()
+            } catch (e: Exception) {
+                sendJsonResponse(output, JSONObject().put("success", false).put("message", "Gagal membaca file kalender: " + (e.message ?: "")).toString(), 500)
+            }
+        }.onFailure { err ->
+            sendJsonResponse(output, JSONObject().put("success", false).put("message", err.message ?: "Gagal membuat kalender").toString(), 500)
         }
     }
 

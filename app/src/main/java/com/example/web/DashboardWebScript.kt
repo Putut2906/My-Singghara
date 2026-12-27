@@ -2489,135 +2489,31 @@ object DashboardWebScript {
             var btn = document.getElementById('mpPrintBtnLabel');
             if (btn) btn.textContent = (mpState.scope === '12_MONTHS' ? 'Unduh Kalender 12 Bulan (' + mpState.format + ')' : 'Unduh Kalender 1 Bulan (' + mpState.format + ')');
         }
-        function mpBuildGrid(m, y, mini){
-            var first = new Date(y, m, 1).getDay();
-            var total = new Date(y, m + 1, 0).getDate();
-            var today = new Date();
-            var isCur = (today.getFullYear() === y && today.getMonth() === m);
-            var curDay = today.getDate();
-            var dn = ['MINGGU','SENIN','SELASA','RABU','KAMIS','JUMAT','SABTU'];
-            var head = '<tr>'; dn.forEach(function(d){ head += '<th class="' + (d === 'MINGGU' ? 'sun' : '') + '">' + d + '</th>'; }); head += '</tr>';
-            var cells = ''; var col = 0;
-            for (var i = 0; i < first; i++){ cells += '<td class="cell empty"></td>'; col++; }
-            for (var day = 1; day <= total; day++){
-                if (col % 7 === 0) cells += '</tr><tr>';
-                var isToday = isCur && (day === curDay);
-                var isSunday = (col % 7 === 0);
-                var jData = getJavaneseDate(y, m + 1, day);
-                var holiday = getHolidayForDate(y, m + 1, day);
-                var observance = getObservanceForDate(m + 1, day);
-                var dateKey = y + '-' + mpPad(m + 1) + '-' + mpPad(day);
-                var ags = (window.dashboardState.allAgendas || []).filter(function(a){ return a.tanggal === dateKey; });
-                var cls = 'cell';
-                if (holiday) cls += ' holiday';
-                else if (observance || ags.length) cls += ' obs';
-                if (isToday) cls += ' today';
-                if (isSunday) cls += ' sun';
-                var dots = '';
-                if (holiday) dots += '<span class="dot d-red"></span>';
-                else if (observance) dots += '<span class="dot d-green"></span>';
-                if (ags.length) dots += '<span class="dot d-agenda"></span>';
-                var pas = mini ? '' : ('<div class="pas">' + (jData.dina || '') + ' ' + (jData.pasaran || '') + '</div>');
-                var hij = '';
-                if (!mini){ try { var h = getHijriDate(y, m + 1, day); var parts = String(h).split(' '); hij = '<div class="hij">' + parts.slice(0,2).join(' ') + '</div>'; } catch(e){} }
-                var agTxt = ''; if (!mini) ags.forEach(function(a){ agTxt += '<div class="cag">' + escPrint(a.judul) + '</div>'; });
-                cells += '<td class="' + cls + '"><div class="num">' + day + '</div><div class="dots">' + dots + '</div>' + pas + hij + agTxt + '</td>';
-                col++;
-            }
-            while (col % 7 !== 0){ cells += '<td class="cell empty"></td>'; col++; }
-            return '<table class="cal"><thead>' + head + '</thead><tbody><tr>' + cells + '</tr></tbody></table>';
-        }
-        function mpSections(m, y){
-            var total = new Date(y, m + 1, 0).getDate();
-            var mn = INDO_MONTHS[m];
-            var holidays = [], obs = [];
-            for (var d = 1; d <= total; d++){
-                var h = getHolidayForDate(y, m + 1, d); if (h) holidays.push({ d: d, n: h });
-                var o = getObservanceForDate(m + 1, d); if (o) obs.push({ d: d, n: o });
-            }
-            var prefix = y + '-' + mpPad(m + 1) + '-';
-            var ags = (window.dashboardState.allAgendas || []).filter(function(a){ return (a.tanggal || '').indexOf(prefix) === 0; }).sort(function(a,b){ return (a.tanggal||'').localeCompare(b.tanggal||''); });
-            var html = '';
-            if (holidays.length){
-                html += '<div class="sec sec-red"><div class="sec-t">HARI LIBUR NASIONAL &amp; CUTI BERSAMA (SKB 3 MENTERI)</div>';
-                holidays.forEach(function(x){ html += '<div class="sec-i"><b class="red">' + x.d + ' ' + mn + ' :</b> ' + escPrint(x.n) + '</div>'; });
-                html += '</div>';
-            }
-            if (obs.length){
-                html += '<div class="sec sec-green"><div class="sec-t">HARI PERINGATAN &amp; HARI BESAR NASIONAL</div>';
-                obs.slice(0,8).forEach(function(x){ html += '<div class="sec-i"><b class="green">' + x.d + ' ' + mn + ' :</b> ' + escPrint(x.n) + '</div>'; });
-                html += '</div>';
-            }
-            if (ags.length){
-                html += '<div class="sec sec-slate"><div class="sec-t">AGENDA BULAN INI</div>';
-                ags.slice(0,6).forEach(function(a){ html += '<div class="sec-i"><b>' + escPrint(a.tanggal) + ' : ' + escPrint(a.judul) + '</b></div>'; });
-                html += '</div>';
-            }
-            return html;
-        }
         function mpPrint(){
             var m = window.dashboardState.viewCalendarMonth, y = window.dashboardState.viewCalendarYear;
-            var css = '*{box-sizing:border-box}'
-                + 'body{font-family:Arial,Helvetica,sans-serif;color:#0F172A;margin:0;padding:16px;background:#e5e7eb}'
-                + '.sheet{background:#fff;border:3px solid #E2E8F0;border-radius:16px;padding:28px 30px;max-width:820px;margin:0 auto 18px}'
-                + '.s-head h1{margin:0;font-size:30px;letter-spacing:1px;color:#0F172A;text-transform:uppercase}'
-                + '.s-sub{color:#475569;font-size:14px;margin-top:4px}'
-                + '.accent{height:6px;background:#0F766E;border-radius:3px;margin:10px 0 16px}'
-                + 'table.cal{width:100%;border-collapse:separate;border-spacing:3px;table-layout:fixed}'
-                + 'table.cal th{background:#F1F5F9;color:#334155;font-size:11px;padding:6px 2px;border-radius:6px;text-transform:uppercase}'
-                + 'table.cal th.sun{color:#DC2626}'
-                + 'td.cell{background:#FAFAFA;border:1px solid #E2E8F0;border-radius:8px;height:92px;padding:4px 6px;vertical-align:top;position:relative}'
-                + 'td.cell.empty{background:#fff;border-color:#f1f5f9}'
-                + 'td.cell.holiday{background:#FEF2F2;border-color:#FCA5A5}'
-                + 'td.cell.obs{background:#F0FDF4;border-color:#86EFAC}'
-                + 'td.cell.today{box-shadow:inset 0 0 0 2px #0F766E}'
-                + '.num{font-size:22px;font-weight:bold;line-height:1;color:#0F172A}'
-                + '.cell.sun .num,.cell.holiday .num{color:#DC2626}.cell.obs .num{color:#16A34A}'
-                + '.dots{position:absolute;top:5px;right:6px}'
-                + '.dot{display:inline-block;width:6px;height:6px;border-radius:50%;margin-left:2px}'
-                + '.d-red{background:#DC2626}.d-green{background:#16A34A}.d-agenda{background:#059669}'
-                + '.pas{font-size:10px;color:#64748B;margin-top:2px}.hij{font-size:9px;color:#94A3B8}'
-                + '.cag{font-size:8px;color:#059669;margin-top:1px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'
-                + '.sec{border-radius:10px;padding:9px 14px;margin-top:10px;border:1.5px solid transparent}'
-                + '.sec-red{background:#FEF2F2;border-color:#FCA5A5}.sec-green{background:#F0FDF4;border-color:#86EFAC}.sec-slate{background:#F8FAFC;border-color:#CBD5E1}'
-                + '.sec-t{font-weight:bold;font-size:13px;margin-bottom:4px}.sec-red .sec-t{color:#DC2626}.sec-green .sec-t{color:#16A34A}.sec-slate .sec-t{color:#334155}'
-                + '.sec-i{font-size:12px;color:#334155;padding:1px 0}.sec-i .red{color:#B91C1C}.sec-i .green{color:#15803D}'
-                + '.legend{display:flex;gap:16px;flex-wrap:wrap;margin-top:12px;font-size:11px;color:#475569}'
-                + '.legend i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:4px}'
-                + '.footer{text-align:center;color:#94A3B8;font-size:12px;margin-top:14px}'
-                + '.panels{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}'
-                + '.panel{border:1px solid #E2E8F0;border-radius:10px;padding:8px}'
-                + '.panel h3{margin:0 0 6px;font-size:14px;text-align:center;color:#0F172A;text-transform:uppercase}'
-                + '.panel td.cell{height:34px;padding:2px 3px;border-radius:5px}'
-                + '.panel .num{font-size:12px}.panel table.cal th{font-size:8px;padding:3px 1px;border-radius:4px}'
-                + '@media print{body{background:#fff;padding:0}.sheet{border:none;max-width:none;margin:0 auto;page-break-after:always;border-radius:0}.sheet:last-child{page-break-after:auto}@page{size:A4;margin:10mm}}';
-            var body = '';
-            if (mpState.scope === '12_MONTHS'){
-                var panels = '';
-                for (var mm = 0; mm < 12; mm++){ panels += '<div class="panel"><h3>' + INDO_MONTHS[mm] + '</h3>' + mpBuildGrid(mm, y, true) + '</div>'; }
-                body = '<div class="sheet">'
-                    + '<div class="s-head"><h1>Kalender Tahun ' + y + '</h1><div class="s-sub">My Singghara &bull; Lengkap Penanggalan Nasional, Pasaran Jawa &amp; Hijriah</div></div><div class="accent"></div>'
-                    + '<div class="panels">' + panels + '</div>'
-                    + '<div class="footer">Dokumen Kalender Resmi &bull; Dibuat Otomatis oleh My Singghara</div>'
-                    + '</div>';
-            } else {
-                body = '<div class="sheet">'
-                    + '<div class="s-head"><h1>' + INDO_MONTHS[m] + ' ' + y + '</h1><div class="s-sub">My Singghara &bull; Kalender Nasional, Jawa &amp; Hijriah</div></div><div class="accent"></div>'
-                    + mpBuildGrid(m, y, false)
-                    + mpSections(m, y)
-                    + '<div class="legend"><span><i style="background:#DC2626"></i>Hari Libur / Minggu</span><span><i style="background:#16A34A"></i>Peringatan / Agenda</span><span><i style="background:#0F766E;box-shadow:0 0 0 1px #0F766E"></i>Hari Ini</span></div>'
-                    + '<div class="footer">Dokumen Kalender Resmi &bull; Dibuat Otomatis oleh My Singghara</div>'
-                    + '</div>';
-            }
-            var doc = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>Kalender ' + (mpState.scope === '12_MONTHS' ? y : (INDO_MONTHS[m] + ' ' + y)) + '</title><style>' + css + '</style></head><body>' + body + '</body></html>';
-            var iframe = document.createElement('iframe');
-            iframe.setAttribute('aria-hidden', 'true');
-            iframe.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;';
-            document.body.appendChild(iframe);
-            var d = iframe.contentWindow.document;
-            d.open(); d.write(doc); d.close();
-            try { iframe.contentWindow.focus(); } catch(e){}
-            setTimeout(function(){ try { iframe.contentWindow.print(); } catch(e){} setTimeout(function(){ try { document.body.removeChild(iframe); } catch(e){} }, 1500); }, 350);
+            var paperCode = mpState.paper.indexOf('ATM') !== -1 ? 'atm' : (mpState.paper.indexOf('Carton') !== -1 ? 'art_carton' : 'art_paper');
+            var scopeCode = mpState.scope === '12_MONTHS' ? '12_MONTHS' : '1_MONTH';
+            var url = '/api/calendar/export?year=' + y + '&month=' + (m + 1) + '&format=' + encodeURIComponent(mpState.format) + '&scope=' + scopeCode + '&paper=' + paperCode;
+            mpToast('Menyiapkan kalender ' + mpState.format + ' (mesin HP, sama persis dengan aplikasi)...');
+            fetch(url).then(function(r){
+                if (!r.ok) {
+                    return r.json().then(function(j){ throw new Error((j && j.message) ? j.message : 'Gagal'); }).catch(function(){ throw new Error('Gagal membuat kalender'); });
+                }
+                var cd = r.headers.get('Content-Disposition') || '';
+                var ext = mpState.format === 'JPG' ? 'jpg' : mpState.format.toLowerCase();
+                var fn = 'Kalender_MySingghara.' + ext;
+                var mm = cd.match(/filename="?([^"]+)"?/);
+                if (mm && mm[1]) fn = mm[1];
+                return r.blob().then(function(b){ return { b: b, fn: fn }; });
+            }).then(function(res){
+                var objUrl = URL.createObjectURL(res.b);
+                var a = document.createElement('a');
+                a.href = objUrl; a.download = res.fn; document.body.appendChild(a); a.click();
+                setTimeout(function(){ try { document.body.removeChild(a); URL.revokeObjectURL(objUrl); } catch(e){} }, 1000);
+                mpToast('Kalender "' + res.fn + '" berhasil diunduh.');
+            }).catch(function(err){
+                mpToast('Gagal membuat kalender: ' + (err && err.message ? err.message : 'error'));
+            });
         }
 
         // --- K0. CETAK KALENDER (print-optimized, 100% offline, reuse dashboardState; setara fitur cetak HomeScreen) ---
