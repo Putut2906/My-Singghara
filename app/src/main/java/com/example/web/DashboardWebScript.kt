@@ -1168,10 +1168,6 @@ object DashboardWebScript {
                             </div>
                         </div>
 
-                        <!-- SECTION 3: WEATHER FORECAST (full-width, seperti HomeScreen) -->
-                        <div class="mb-4">
-                            <div id="dashboardWeatherContainer"></div>
-                        </div>
 
                         <!-- SECTION 2B: "MY APLIKASI" (PERSIS HOMESCREEN MY SINGGHARA) -->
                         <div class="card card-custom p-3 p-md-4 mb-4" style="border-radius: 20px; border: 1px solid var(--border-color); box-shadow: var(--card-shadow);">
@@ -1230,6 +1226,11 @@ object DashboardWebScript {
                             </div>
                         </div>
 
+
+                        <!-- SECTION 3: WEATHER FORECAST (full-width, seperti HomeScreen) -->
+                        <div class="mb-4">
+                            <div id="dashboardWeatherContainer"></div>
+                        </div>
                         <!-- REAL-TIME AZAN ACTIVE ALERT BANNER (SYNCED WITH TIME & AUDIO) -->
                         <div id="activeAzanAlertBanner" class="alert alert-primary d-none shadow-lg border-0 mb-4 p-3 d-flex flex-wrap align-items-center justify-content-between gap-3"
                              style="border-radius: 20px; background: linear-gradient(135deg, #0d6efd 0%, #0b5ed7 100%); color: white;">
@@ -1314,6 +1315,9 @@ object DashboardWebScript {
                                     <button class="btn btn-sm btn-outline-secondary rounded-pill px-2 px-md-3" onclick="navigateCalendarMonth(1)" title="Bulan Berikutnya">
                                         <span class="d-none d-md-inline me-1">Bulan Depan</span><i class="bi bi-chevron-right"></i>
                                     </button>
+                                    <button class="btn btn-sm btn-primary rounded-pill px-2 px-md-3 fw-bold" onclick="printDashboardCalendar()" title="Cetak / Simpan PDF Kalender Bulan Ini">
+                                        <i class="bi bi-printer-fill"></i><span class="d-none d-md-inline ms-1">Cetak</span>
+                                    </button>
                                 </div>
                             </div>
 
@@ -1337,62 +1341,6 @@ object DashboardWebScript {
                                 <div class="d-flex align-items-center gap-1">
                                     <span class="d-inline-block rounded-circle flex-shrink-0" style="width: 8px; height: 8px; background-color: #3B82F6;"></span>
                                     <span>Hari Ini</span>
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- SECTION 6: STATS SUMMARY ROW (PARITAS DATA MY SINGGHARA) -->
-                        <div class="row g-3 mb-4">
-                            <div class="col-6 col-lg-3">
-                                <div class="card card-custom p-3 h-100 cursor-pointer hover-scale" onclick="switchTabByName('savings')">
-                                    <div class="d-flex align-items-center gap-3">
-                                        <div class="app-icon-squircle flex-shrink-0" style="background-color: #10B981;">
-                                            <i class="bi bi-wallet2 fs-5"></i>
-                                        </div>
-                                        <div class="overflow-hidden">
-                                            <small class="text-secondary d-block text-truncate">Saldo Tabungan</small>
-                                            <h6 class="fw-bold mb-0 text-success text-truncate" id="dashSavingsBalance">Rp 0</h6>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                            <div class="col-6 col-lg-3">
-                                <div class="card card-custom p-3 h-100 cursor-pointer hover-scale" onclick="switchTabByName('kasir')">
-                                    <div class="d-flex align-items-center gap-3">
-                                        <div class="app-icon-squircle flex-shrink-0" style="background-color: #0F766E;">
-                                            <i class="bi bi-shop fs-5"></i>
-                                        </div>
-                                        <div class="overflow-hidden">
-                                            <small class="text-secondary d-block text-truncate">Omset Kasir</small>
-                                            <h6 class="fw-bold mb-0 text-primary text-truncate" id="dashTotalRevenue">Rp 0</h6>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                            <div class="col-6 col-lg-3">
-                                <div class="card card-custom p-3 h-100 cursor-pointer hover-scale" onclick="switchTabByName('notes')">
-                                    <div class="d-flex align-items-center gap-3">
-                                        <div class="app-icon-squircle flex-shrink-0" style="background-color: #6366F1;">
-                                            <i class="bi bi-journal-text fs-5"></i>
-                                        </div>
-                                        <div class="overflow-hidden">
-                                            <small class="text-secondary d-block text-truncate">Catatan Aktif</small>
-                                            <h6 class="fw-bold mb-0 text-truncate" id="dashNotesCount">0 Catatan</h6>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                            <div class="col-6 col-lg-3">
-                                <div class="card card-custom p-3 h-100 cursor-pointer hover-scale" onclick="switchTabByName('agenda')">
-                                    <div class="d-flex align-items-center gap-3">
-                                        <div class="app-icon-squircle flex-shrink-0" style="background-color: #F59E0B;">
-                                            <i class="bi bi-calendar-event fs-5"></i>
-                                        </div>
-                                        <div class="overflow-hidden">
-                                            <small class="text-secondary d-block text-truncate">Agenda & Jadwal</small>
-                                            <h6 class="fw-bold mb-0 text-truncate" id="dashAgendaCount">0 Acara</h6>
-                                        </div>
-                                    </div>
                                 </div>
                             </div>
                         </div>
@@ -2272,6 +2220,124 @@ object DashboardWebScript {
             renderInteractiveCalendar();
         }
 
+
+        // --- K0. CETAK KALENDER (print-optimized, 100% offline, reuse dashboardState; setara fitur cetak HomeScreen) ---
+        function printDashboardCalendar() {
+            const m = window.dashboardState.viewCalendarMonth;
+            const y = window.dashboardState.viewCalendarYear;
+            const firstDayIndex = new Date(y, m, 1).getDay();
+            const totalDays = new Date(y, m + 1, 0).getDate();
+            const today = new Date();
+            const isCur = (today.getFullYear() === y && today.getMonth() === m);
+            const curDay = today.getDate();
+            const dayNames = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
+            const agendas = window.dashboardState.allAgendas || [];
+
+            let cells = '';
+            let col = 0;
+            for (let i = 0; i < firstDayIndex; i++) { cells += '<td class="cal-cell empty"></td>'; col++; }
+            for (let day = 1; day <= totalDays; day++) {
+                if (col % 7 === 0) cells += '</tr><tr>';
+                const isToday = isCur && (day === curDay);
+                const isSunday = (col % 7 === 0);
+                const jData = getJavaneseDate(y, m + 1, day);
+                const holiday = getHolidayForDate(y, m + 1, day);
+                const observance = getObservanceForDate(m + 1, day);
+                const dateKey = y + '-' + String(m + 1).padStart(2, '0') + '-' + String(day).padStart(2, '0');
+                const ags = agendas.filter(function(a){ return a.tanggal === dateKey; });
+                let cls = 'cal-cell';
+                if (isToday) cls += ' today';
+                if (holiday) cls += ' holiday';
+                if (observance) cls += ' obs';
+                if (isSunday) cls += ' sun';
+                let dots = '';
+                if (holiday) dots += '<span class="dot dot-red"></span>';
+                if (observance) dots += '<span class="dot dot-green"></span>';
+                if (ags.length) dots += '<span class="dot dot-amber"></span>';
+                let agList = '';
+                ags.forEach(function(a){ agList += '<div class="cell-agenda">' + escPrint(a.judul) + '</div>'; });
+                cells += '<td class="' + cls + '"><div class="cal-day">' + day + '</div><div class="cal-pas">' + (jData.pasaran || '') + '</div><div class="cal-dots">' + dots + '</div>' + agList + '</td>';
+                col++;
+            }
+            while (col % 7 !== 0) { cells += '<td class="cal-cell empty"></td>'; col++; }
+
+            let headRow = '';
+            dayNames.forEach(function(d){ headRow += '<th class="' + (d === 'Min' ? 'sun' : '') + '">' + d + '</th>'; });
+
+            let agendaSummary = '';
+            const monthAg = agendas.filter(function(a){
+                const parts = (a.tanggal || '').split('-');
+                return parts.length === 3 && Number(parts[0]) === y && Number(parts[1]) === (m + 1);
+            }).sort(function(a, b){ return (a.tanggal || '').localeCompare(b.tanggal || ''); });
+            if (monthAg.length) {
+                agendaSummary = '<h3 class="ag-title">Daftar Kegiatan &bull; ' + INDO_MONTHS[m] + ' ' + y + '</h3><table class="ag-table"><tbody>';
+                monthAg.forEach(function(a){
+                    const dd = (a.tanggal || '').split('-')[2] || '';
+                    agendaSummary += '<tr><td class="ag-date">' + escPrint(dd) + '</td><td>' + escPrint(a.judul) + '</td><td class="ag-type">' + escPrint(a.tipe || 'Agenda') + '</td></tr>';
+                });
+                agendaSummary += '</tbody></table>';
+            }
+
+            const css = 'body{font-family:Arial,Helvetica,sans-serif;color:#111;margin:0;padding:24px;background:#fff}'
+                + '.print-wrap{max-width:900px;margin:0 auto}'
+                + '.print-head{text-align:center;margin-bottom:14px;border-bottom:3px solid #0d6efd;padding-bottom:10px}'
+                + '.print-brand{font-weight:bold;color:#0d6efd;letter-spacing:2px;font-size:12px;text-transform:uppercase}'
+                + '.print-head h1{margin:4px 0 2px;font-size:26px}'
+                + '.print-sub{color:#555;font-size:12px}'
+                + '.cal-table{width:100%;border-collapse:collapse;table-layout:fixed}'
+                + '.cal-table th{background:#0d6efd;color:#fff;padding:6px 2px;font-size:12px;border:1px solid #0d6efd}'
+                + '.cal-table th.sun{background:#dc3545;border-color:#dc3545}'
+                + '.cal-cell{border:1px solid #ddd;vertical-align:top;height:74px;padding:3px 4px;font-size:11px}'
+                + '.cal-cell.empty{background:#fafafa}'
+                + '.cal-cell.today{background:rgba(59,130,246,0.14);border-color:#3b82f6}'
+                + '.cal-cell.holiday{background:rgba(239,68,68,0.09)}'
+                + '.cal-cell.obs{background:rgba(16,185,129,0.09)}'
+                + '.cal-day{font-weight:bold;font-size:14px;line-height:1}'
+                + '.cal-cell.sun .cal-day,.cal-cell.holiday .cal-day{color:#dc3545}'
+                + '.cal-cell.today .cal-day{color:#2563eb}'
+                + '.cal-cell.obs .cal-day{color:#059669}'
+                + '.cal-pas{font-size:9px;color:#666;margin-top:1px}'
+                + '.cal-dots{margin-top:2px;min-height:8px}'
+                + '.dot{display:inline-block;width:6px;height:6px;border-radius:50%;margin-right:2px}'
+                + '.dot-red{background:#ef4444}.dot-green{background:#10b981}.dot-amber{background:#f59e0b}.dot-blue{background:#3b82f6}'
+                + '.cell-agenda{font-size:8px;color:#92400e;margin-top:1px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'
+                + '.legend{margin-top:10px;font-size:11px;color:#444;display:flex;gap:16px;flex-wrap:wrap}'
+                + '.ag-title{margin-top:18px;font-size:15px;border-left:4px solid #0d6efd;padding-left:8px}'
+                + '.ag-table{width:100%;border-collapse:collapse;font-size:12px}'
+                + '.ag-table td{border-bottom:1px solid #eee;padding:5px 6px}'
+                + '.ag-date{width:34px;font-weight:bold;color:#0d6efd}'
+                + '.ag-type{width:90px;text-align:right;color:#777}'
+                + '@media print{body{padding:8px}.print-wrap{max-width:none}}';
+
+            const htmlDoc = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>Kalender ' + INDO_MONTHS[m] + ' ' + y + ' - My Singghara</title><style>' + css + '</style></head><body>'
+                + '<div class="print-wrap">'
+                + '<div class="print-head"><div class="print-brand">My Singghara</div><h1>Kalender ' + INDO_MONTHS[m] + ' ' + y + '</h1><div class="print-sub">Penanggalan Jawa (Pasaran) &bull; Hari Libur &bull; Hari Peringatan &bull; Agenda Kegiatan</div></div>'
+                + '<table class="cal-table"><thead><tr>' + headRow + '</tr></thead><tbody><tr>' + cells + '</tr></tbody></table>'
+                + '<div class="legend"><span><i class="dot dot-red"></i> Libur / Minggu</span><span><i class="dot dot-green"></i> Peringatan</span><span><i class="dot dot-amber"></i> Agenda</span><span><i class="dot dot-blue"></i> Hari Ini</span></div>'
+                + agendaSummary
+                + '</div></body></html>';
+
+            const iframe = document.createElement('iframe');
+            iframe.setAttribute('aria-hidden', 'true');
+            iframe.style.position = 'fixed';
+            iframe.style.right = '0';
+            iframe.style.bottom = '0';
+            iframe.style.width = '0';
+            iframe.style.height = '0';
+            iframe.style.border = '0';
+            document.body.appendChild(iframe);
+            const doc = iframe.contentWindow.document;
+            doc.open();
+            doc.write(htmlDoc);
+            doc.close();
+            try { iframe.contentWindow.focus(); } catch (e) {}
+            setTimeout(function () {
+                try { iframe.contentWindow.print(); } catch (e) {}
+                setTimeout(function () { try { document.body.removeChild(iframe); } catch (e) {} }, 1500);
+            }, 350);
+        }
+        function escPrint(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+
         // --- K. CALENDAR DAY DETAIL POPUP (CLICK EVENT) ---
         function showCalendarDayDetail(y, m, d) {
             const modalContent = document.getElementById('calendarDayModalContent');
@@ -2382,9 +2448,9 @@ object DashboardWebScript {
             { id: 'pembukuan', title: "Pembukuan Usaha", desc: "Kalkulator modal, estimasi pendapatan harian/bulanan, dan pengeluaran operasional.", icon: "bi-graph-up-arrow", color: "#E65100", badge: "Kalkulator Usaha" },
             { id: 'jurnal_umum', title: "Laporan Keuangan", desc: "Siklus akuntansi lengkap: Jurnal Umum, Buku Besar, Neraca Saldo, Laba Rugi, hingga Jurnal Penutup.", icon: "bi-file-earmark-spreadsheet", color: "#00838F", badge: "Siklus Akuntansi" },
             { id: 'kasir', title: "Kasir POS", desc: "Sistem Point of Sale modern dengan barcode scanner kamera, cetak struk belanja, dan stok barang.", icon: "bi-shop", color: "#00897B", badge: "Point of Sale" },
-            { id: 'savings', title: "Catatan Tabungan", desc: "Kelola target tabungan, impian finansial, serta riwayat setoran dan penarikan dana.", icon: "bi-wallet2", color: "#10B981", badge: "Finansial" },
-            { id: 'notes', title: "Catatan Harian", desc: "Catatan cepat harian, ide penting, dan rekap informasi pribadi.", icon: "bi-journal-text", color: "#6366F1", badge: "Produktivitas" },
-            { id: 'agenda', title: "Jadwal & Agenda", desc: "Manajemen kalender kegiatan, pengingat jadwal kerja harian, dan acara penting.", icon: "bi-calendar-event", color: "#F59E0B", badge: "Jadwal Kerja" },
+            { id: 'savings', title: "Tabungan Mandiri", desc: "Kelola target tabungan, impian finansial, serta riwayat setoran dan penarikan dana.", icon: "bi-wallet2", color: "#10B981", badge: "Finansial" },
+            { id: 'notes', title: "Catatan Penting", desc: "Catatan cepat harian, ide penting, dan rekap informasi pribadi.", icon: "bi-journal-text", color: "#6366F1", badge: "Produktivitas" },
+            { id: 'agenda', title: "Jadwal Harian", desc: "Manajemen kalender kegiatan, pengingat jadwal kerja harian, dan acara penting.", icon: "bi-calendar-event", color: "#F59E0B", badge: "Jadwal Kerja" },
             { id: 'musik', title: "Musik Player", desc: "Pemutar audio MP3/WAV/AAC lokal dengan daftar putar dan kontrol audio lengkap.", icon: "bi-music-note-beamed", color: "#E91E63", badge: "Pemutar Musik" },
             { id: 'spinner', title: "Spinner Undian", desc: "Roda putar keberuntungan untuk doorprize, arisan, undian acak, atau pembagian tim.", icon: "bi-arrow-repeat", color: "#8338EC", badge: "Undian Acak" },
             { id: 'block', title: "Block Puzzle", desc: "Game susun balok 8x8 klasik dengan combo eliminasi balok, power-ups, dan high score.", icon: "bi-grid-fill", color: "#2C5E6A", badge: "Game Hiburan" },
