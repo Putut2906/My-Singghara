@@ -66,7 +66,7 @@ private fun jurnalUmumPanelColor(): Color = if (jurnalUmumIsLight()) Color.White
 private fun jurnalUmumBorderColor(): Color = if (jurnalUmumIsLight()) KeuanganHairline else MaterialTheme.colorScheme.outlineVariant
 
 @Composable
-private fun jurnalUmumCardElevation(): Dp = if (jurnalUmumIsLight()) 2.dp else 0.dp
+private fun jurnalUmumCardElevation(): Dp = 0.dp
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -154,6 +154,7 @@ fun JurnalUmumScreen(
                     if (entryUnderDelete != null) {
                         Spacer(modifier = Modifier.height(6.dp))
                         Card(
+                            elevation = CardDefaults.cardElevation(0.dp),
                             modifier = Modifier.fillMaxWidth(),
                             colors = CardDefaults.cardColors(
                                 containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.2f)
@@ -850,6 +851,7 @@ fun DialogInputTransaksiBaru(
                 ) {
                     // Debit
                     Card(
+                        elevation = CardDefaults.cardElevation(0.dp),
                         modifier = Modifier
                             .weight(1f)
                             .clickable { showDebetPicker = true },
@@ -889,6 +891,7 @@ fun DialogInputTransaksiBaru(
                     
                     // Kredit
                     Card(
+                        elevation = CardDefaults.cardElevation(0.dp),
                         modifier = Modifier
                             .weight(1f)
                             .clickable { showKreditPicker = true },

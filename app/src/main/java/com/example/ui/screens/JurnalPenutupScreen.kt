@@ -57,7 +57,7 @@ private fun jurnalPenutupPanelColor(): Color = if (jurnalPenutupIsLight()) Color
 private fun jurnalPenutupBorderColor(): Color = if (jurnalPenutupIsLight()) KeuanganHairline else MaterialTheme.colorScheme.outlineVariant
 
 @Composable
-private fun jurnalPenutupCardElevation(): Dp = if (jurnalPenutupIsLight()) 2.dp else 0.dp
+private fun jurnalPenutupCardElevation(): Dp = 0.dp
 
 data class ClosingJournalRow(
     val date: String,

@@ -62,7 +62,7 @@ private fun jurnalPenyesuaianPanelColor(): Color = if (jurnalPenyesuaianIsLight(
 private fun jurnalPenyesuaianBorderColor(): Color = if (jurnalPenyesuaianIsLight()) KeuanganHairline else MaterialTheme.colorScheme.outlineVariant
 
 @Composable
-private fun jurnalPenyesuaianCardElevation(): Dp = if (jurnalPenyesuaianIsLight()) 2.dp else 0.dp
+private fun jurnalPenyesuaianCardElevation(): Dp = 0.dp
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -225,6 +225,7 @@ fun JurnalPenyesuaianScreen(
                     if (entryUnderDelete != null) {
                         Spacer(modifier = Modifier.height(6.dp))
                         Card(
+                            elevation = CardDefaults.cardElevation(0.dp),
                             modifier = Modifier.fillMaxWidth(),
                             colors = CardDefaults.cardColors(
                                 containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.2f)

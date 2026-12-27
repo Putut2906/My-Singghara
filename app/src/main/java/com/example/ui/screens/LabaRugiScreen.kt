@@ -57,7 +57,7 @@ private fun labaRugiPanelColor(): Color = if (labaRugiIsLight()) Color.White els
 private fun labaRugiBorderColor(): Color = if (labaRugiIsLight()) KeuanganHairline else MaterialTheme.colorScheme.outlineVariant
 
 @Composable
-private fun labaRugiCardElevation(): Dp = if (labaRugiIsLight()) 2.dp else 0.dp
+private fun labaRugiCardElevation(): Dp = 0.dp
 
 data class StatementItem(
     val accountName: String,

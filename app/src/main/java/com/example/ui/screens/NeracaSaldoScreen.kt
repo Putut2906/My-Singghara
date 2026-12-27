@@ -57,7 +57,7 @@ private fun neracaSaldoPanelColor(): Color = if (neracaSaldoIsLight()) Color.Whi
 private fun neracaSaldoBorderColor(): Color = if (neracaSaldoIsLight()) KeuanganHairline else MaterialTheme.colorScheme.outlineVariant
 
 @Composable
-private fun neracaSaldoCardElevation(): Dp = if (neracaSaldoIsLight()) 2.dp else 0.dp
+private fun neracaSaldoCardElevation(): Dp = 0.dp
 
 data class TrialBalanceRow(
     val accountName: String,

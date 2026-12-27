@@ -59,7 +59,7 @@ private fun neracaSaldoSetelahTutupPanelColor(): Color = if (neracaSaldoSetelahT
 private fun neracaSaldoSetelahTutupBorderColor(): Color = if (neracaSaldoSetelahTutupIsLight()) KeuanganHairline else MaterialTheme.colorScheme.outlineVariant
 
 @Composable
-private fun neracaSaldoSetelahTutupCardElevation(): Dp = if (neracaSaldoSetelahTutupIsLight()) 2.dp else 0.dp
+private fun neracaSaldoSetelahTutupCardElevation(): Dp = 0.dp
 
 data class PostClosingRow(
     val accountName: String,

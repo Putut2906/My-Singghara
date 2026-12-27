@@ -61,7 +61,7 @@ private fun bukuBesarPanelColor(): Color = if (bukuBesarIsLight()) Color.White e
 private fun bukuBesarBorderColor(): Color = if (bukuBesarIsLight()) KeuanganHairline else MaterialTheme.colorScheme.outlineVariant
 
 @Composable
-private fun bukuBesarCardElevation(): Dp = if (bukuBesarIsLight()) 2.dp else 0.dp
+private fun bukuBesarCardElevation(): Dp = 0.dp
 
 data class LedgerItem(
     val tanggal: String,
