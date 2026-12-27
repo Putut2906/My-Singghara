@@ -12951,6 +12951,14 @@ class LocalHttpServer(
                             <i class="bi bi-arrow-repeat fs-5" style="color: #8338EC;"></i>
                             <span class="nav-text">Spinner</span>
                         </div>
+                        <div class="nav-link-item" onclick="switchTab('notes', this)" data-title="Catatan">
+                            <i class="bi bi-journal-text fs-5" style="color: #6366F1;"></i>
+                            <span class="nav-text">Catatan</span>
+                        </div>
+                        <div class="nav-link-item" onclick="switchTab('jadwal', this)" data-title="Jadwal Harian">
+                            <i class="bi bi-clock-history fs-5" style="color: #43A047;"></i>
+                            <span class="nav-text">Jadwal Harian</span>
+                        </div>
                     </div>
                 </div>
 
@@ -12973,13 +12981,13 @@ class LocalHttpServer(
                             <i class="bi bi-camera-reels fs-5" style="color: #0E7490;"></i>
                             <span class="nav-text">Pemutar Video</span>
                         </div>
-                        <div class="nav-link-item" onclick="switchTab('handy_talky', this)" data-title="Handy Talky (HT)">
+                        <div class="nav-link-item" onclick="switchTab('handy_talky', this)" data-title="HT (Handy Talky)">
                             <i class="bi bi-broadcast fs-5" style="color: #10B981;"></i>
-                            <span class="nav-text">Handy Talky (HT)</span>
+                            <span class="nav-text">HT (Handy Talky)</span>
                         </div>
-                        <div class="nav-link-item" onclick="switchTab('musik', this)" data-title="Musik">
+                        <div class="nav-link-item" onclick="switchTab('musik', this)" data-title="Pemutar Musik">
                             <i class="bi bi-music-note-beamed fs-5" style="color: #E91E63;"></i>
-                            <span class="nav-text">Musik</span>
+                            <span class="nav-text">Pemutar Musik</span>
                         </div>
                         <div class="nav-link-item" onclick="switchTab('stopwatch', this)" data-title="Stopwatch">
                             <i class="bi bi-stopwatch fs-5" style="color: #7C3AED;"></i>
@@ -13168,40 +13176,6 @@ class LocalHttpServer(
                     </div>
                 </div>
 
-                <hr class="my-2 border-secondary opacity-25 sidebar-divider">
-
-                <!-- MENU SIMULASI CAT -->
-                <div class="sidebar-group">
-                    <div class="sidebar-group-header d-flex align-items-center justify-content-between text-uppercase fw-bold mb-1" onclick="toggleSidebarGroup('grp-cat')" title="Simulasi CAT">
-                        <span class="d-flex align-items-center gap-2">
-                            <i class="bi bi-pencil-square fs-5 sidebar-group-icon" style="color: #7C3AED;"></i>
-                            <span class="nav-text">Simulasi CAT</span>
-                        </span>
-                        <i class="bi bi-chevron-right nav-text group-chevron" id="chevron-grp-cat"></i>
-                    </div>
-                    <div class="sidebar-sub-items ps-2" id="grp-cat" style="display: none;">
-                        <div class="nav-link-item" onclick="switchTab('cat_input_soal', this)" data-title="Input Soal">
-                            <i class="bi bi-ui-checks fs-5" style="color: #7C3AED;"></i>
-                            <span class="nav-text">Input Soal</span>
-                        </div>
-                        <div class="nav-link-item" onclick="switchTab('cat_simulasi_ujian', this)" data-title="Simulasi Ujian">
-                            <i class="bi bi-clock-history fs-5" style="color: #7C3AED;"></i>
-                            <span class="nav-text">Simulasi Ujian</span>
-                        </div>
-                        <div class="nav-link-item" onclick="switchTab('cat_hasil', this)" data-title="Hasil & Live Score">
-                            <i class="bi bi-bar-chart-line-fill fs-5" style="color: #7C3AED;"></i>
-                            <span class="nav-text">Hasil & Live Score</span>
-                        </div>
-                        <div class="nav-link-item" onclick="switchTab('cat_grafik_progres', this)" data-title="Grafik Progres">
-                            <i class="bi bi-graph-up-arrow fs-5" style="color: #7C3AED;"></i>
-                            <span class="nav-text">Grafik Progres</span>
-                        </div>
-                        <div class="nav-link-item" onclick="switchTab('cat_tips', this)" data-title="Tips">
-                            <i class="bi bi-lightbulb-fill fs-5" style="color: #7C3AED;"></i>
-                            <span class="nav-text">Tips</span>
-                        </div>
-                    </div>
-                </div>
 
                 <hr class="my-2 border-secondary opacity-25 sidebar-divider">
 
@@ -13269,6 +13243,40 @@ class LocalHttpServer(
 
                 <hr class="my-2 border-secondary opacity-25 sidebar-divider">
 
+                <!-- MENU SIMULASI CAT -->
+                <div class="sidebar-group">
+                    <div class="sidebar-group-header d-flex align-items-center justify-content-between text-uppercase fw-bold mb-1" onclick="toggleSidebarGroup('grp-cat')" title="Simulasi CAT">
+                        <span class="d-flex align-items-center gap-2">
+                            <i class="bi bi-pencil-square fs-5 sidebar-group-icon" style="color: #7C3AED;"></i>
+                            <span class="nav-text">Simulasi CAT</span>
+                        </span>
+                        <i class="bi bi-chevron-right nav-text group-chevron" id="chevron-grp-cat"></i>
+                    </div>
+                    <div class="sidebar-sub-items ps-2" id="grp-cat" style="display: none;">
+                        <div class="nav-link-item" onclick="switchTab('cat_input_soal', this)" data-title="Input Soal">
+                            <i class="bi bi-ui-checks fs-5" style="color: #7C3AED;"></i>
+                            <span class="nav-text">Input Soal</span>
+                        </div>
+                        <div class="nav-link-item" onclick="switchTab('cat_simulasi_ujian', this)" data-title="Simulasi Ujian">
+                            <i class="bi bi-clock-history fs-5" style="color: #7C3AED;"></i>
+                            <span class="nav-text">Simulasi Ujian</span>
+                        </div>
+                        <div class="nav-link-item" onclick="switchTab('cat_hasil', this)" data-title="Hasil & Live Score">
+                            <i class="bi bi-bar-chart-line-fill fs-5" style="color: #7C3AED;"></i>
+                            <span class="nav-text">Hasil & Live Score</span>
+                        </div>
+                        <div class="nav-link-item" onclick="switchTab('cat_grafik_progres', this)" data-title="Grafik Progres">
+                            <i class="bi bi-graph-up-arrow fs-5" style="color: #7C3AED;"></i>
+                            <span class="nav-text">Grafik Progres</span>
+                        </div>
+                        <div class="nav-link-item" onclick="switchTab('cat_tips', this)" data-title="Tips">
+                            <i class="bi bi-lightbulb-fill fs-5" style="color: #7C3AED;"></i>
+                            <span class="nav-text">Tips</span>
+                        </div>
+                    </div>
+                </div>
+                <hr class="my-2 border-secondary opacity-25 sidebar-divider">
+
                 <!-- MENU LAPORAN KEUANGAN -->
                 <div class="sidebar-group">
                     <div class="sidebar-group-header d-flex align-items-center justify-content-between text-uppercase fw-bold mb-1" onclick="toggleSidebarGroup('grp-laporan-keuangan')" title="Laporan Keuangan">
@@ -13317,46 +13325,21 @@ class LocalHttpServer(
                     </div>
                 </div>
 
-                <hr class="my-2 border-secondary opacity-25 sidebar-divider">
-
-                <!-- MENU NOTE -->
-                <div class="sidebar-group">
-                    <div class="sidebar-group-header d-flex align-items-center justify-content-between text-uppercase fw-bold mb-1" onclick="toggleSidebarGroup('grp-note')" title="Note">
-                        <span class="d-flex align-items-center gap-2">
-                            <i class="bi bi-journal-text text-primary fs-5 sidebar-group-icon"></i>
-                            <span class="nav-text">Note</span>
-                        </span>
-                        <i class="bi bi-chevron-right nav-text group-chevron" id="chevron-grp-note"></i>
-                    </div>
-                    <div class="sidebar-sub-items ps-2" id="grp-note" style="display: none;">
-                        <div class="sidebar-popover-title d-none fw-bold text-uppercase px-2 py-1 mb-2 border-bottom border-secondary border-opacity-25 small text-primary">
-                            <i class="bi bi-journal-text me-1"></i> Note
-                        </div>
-                        <div class="nav-link-item" onclick="switchTab('notes', this)" data-title="Catatan">
-                            <i class="bi bi-journal-text fs-5" style="color: #6366F1;"></i>
-                            <span class="nav-text">Catatan</span>
-                        </div>
-                        <div class="nav-link-item" onclick="switchTab('jadwal', this)" data-title="Jadwal Harian">
-                            <i class="bi bi-clock-history fs-5" style="color: #43A047;"></i>
-                            <span class="nav-text">Jadwal Harian</span>
-                        </div>
-                    </div>
-                </div>
 
                 <hr class="my-2 border-secondary opacity-25 sidebar-divider">
 
-                <!-- MENU KONEKSI DAN BERBAGI -->
+                <!-- MENU KONEKSI & BERBAGI -->
                 <div class="sidebar-group">
-                    <div class="sidebar-group-header d-flex align-items-center justify-content-between text-uppercase fw-bold mb-1" onclick="toggleSidebarGroup('grp-koneksi-berbagi')" title="Koneksi dan Berbagi">
+                    <div class="sidebar-group-header d-flex align-items-center justify-content-between text-uppercase fw-bold mb-1" onclick="toggleSidebarGroup('grp-koneksi-berbagi')" title="Koneksi &amp; Berbagi">
                         <span class="d-flex align-items-center gap-2">
                             <i class="bi bi-broadcast-pin fs-5 sidebar-group-icon" style="color: #0284C7;"></i>
-                            <span class="nav-text">Koneksi dan Berbagi</span>
+                            <span class="nav-text">Koneksi &amp; Berbagi</span>
                         </span>
                         <i class="bi bi-chevron-right nav-text group-chevron" id="chevron-grp-koneksi-berbagi"></i>
                     </div>
                     <div class="sidebar-sub-items ps-2" id="grp-koneksi-berbagi" style="display: none;">
                         <div class="sidebar-popover-title d-none fw-bold text-uppercase px-2 py-1 mb-2 border-bottom border-secondary border-opacity-25 small" style="color: #0284C7 !important;">
-                            <i class="bi bi-broadcast-pin me-1"></i> Koneksi dan Berbagi
+                            <i class="bi bi-broadcast-pin me-1"></i> Koneksi &amp; Berbagi
                         </div>
                         <div class="nav-link-item" onclick="switchTab('share', this)" data-title="Share">
                             <i class="bi bi-share fs-5" style="color: #3674B5;"></i>
