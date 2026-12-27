@@ -57,20 +57,20 @@ object NoteWebScript {
 
         // --- KATEGORI JADWAL (PERSIS CategoryConfig DI JadwalHarianScreen.kt) ---
         const JADWAL_CATEGORIES = [
-            { name: "Rumah Tangga & Kebersihan", color: "#00ACC1", icon: "bi-house-heart-fill", activities: ["Menyapu", "Mengepel", "Mencuci pakaian", "Menyetrika pakaian", "Mencuci piring", "Membersihkan kamar mandi", "Membuang sampah", "Merawat tanaman", "Memberi makan hewan", "Merapikan rumah"] },
-            { name: "Perawatan Diri", color: "#0288D1", icon: "bi-person-fill", activities: ["Mandi", "Menyikat gigi", "Mencuci muka", "Keramas", "Bercukur", "Menggunakan skincare", "Merias wajah", "Berpakaian", "Merapikan rambut"] },
-            { name: "Makan & Minum", color: "#FB8C00", icon: "bi-cup-hot-fill", activities: ["Memasak", "Membuat kopi", "Membuat teh", "Minum air putih", "Sarapan", "Makan siang", "Makan malam", "Ngemil"] },
-            { name: "Ibadah & Spiritual", color: "#7E57C2", icon: "bi-stars", activities: ["Salat wajib", "Salat sunah", "Berdoa", "Mengaji", "Berzikir", "Bersedekah", "Mengunjungi tempat ibadah", "Membaca kitab suci"] },
-            { name: "Sekolah & Pendidikan", color: "#3949AB", icon: "bi-mortarboard-fill", activities: ["Mengikuti kelas", "Mengikuti kuliah", "Belajar mandiri", "Mencatat materi", "Membaca buku", "Mengerjakan tugas", "Mengerjakan PR", "Kerja kelompok", "Mengikuti ujian", "Mengikuti kursus"] },
-            { name: "Pekerjaan & Karier", color: "#43A047", icon: "bi-briefcase-fill", activities: ["Bekerja", "Mengikuti rapat", "Membalas email kerja", "Menyusun laporan", "Melakukan presentasi", "Riset", "Mengevaluasi pekerjaan"] },
-            { name: "Usaha & Bisnis", color: "#8D6E63", icon: "bi-shop", activities: ["Melayani pelanggan", "Mengatur stok barang", "Mengemas pesanan", "Mengirim pesanan", "Melakukan promosi", "Mencatat pembukuan", "Bernegosiasi"] },
-            { name: "Keuangan & Administrasi", color: "#00897B", icon: "bi-cash-stack", activities: ["Mencatat pemasukan", "Mencatat pengeluaran", "Membayar tagihan", "Transfer uang", "Menabung", "Mengecek saldo", "Mengurus dokumen"] },
-            { name: "Kesehatan & Olahraga", color: "#E53935", icon: "bi-heart-pulse-fill", activities: ["Lari / jogging", "Jalan kaki", "Bersepeda", "Senam", "Yoga", "Angkat beban", "Peregangan (stretching)", "Minum vitamin", "Minum obat", "Memeriksakan kesehatan"] },
-            { name: "Belanja & Kebutuhan", color: "#D81B60", icon: "bi-cart3", activities: ["Belanja bulanan", "Membeli sayur", "Membeli bahan makanan", "Belanja online", "Membeli kebutuhan rumah"] },
-            { name: "Transportasi & Perjalanan", color: "#5E35B1", icon: "bi-car-front-fill", activities: ["Berangkat kerja", "Pulang kerja", "Berangkat sekolah", "Pulang sekolah", "Mengemudi mobil", "Mengendarai motor", "Naik transportasi umum", "Mengantar / menjemput", "Mengisi BBM"] },
-            { name: "Sosial & Keluarga", color: "#FBC02D", icon: "bi-people-fill", activities: ["Mengobrol dengan keluarga", "Mengasuh anak", "Berkumpul dengan teman", "Menelepon", "Video call", "Mengunjungi kerabat", "Menghadiri acara"] },
-            { name: "Hiburan & Media", color: "#5C6BC0", icon: "bi-play-btn-fill", activities: ["Menonton TV", "Menonton film", "Menonton drama", "Mendengarkan musik", "Mendengarkan podcast", "Bermain game", "Membaca berita", "Menggunakan media sosial"] },
-            { name: "Hobi & Kreativitas", color: "#AB47BC", icon: "bi-palette-fill", activities: ["Menulis", "Menggambar / melukis", "Fotografi", "Mengedit foto", "Mengedit video", "Bermain alat musik", "Berkebun", "Membuat kerajinan tangan"] },
+            { name: "Rumah Tangga & Kebersihan", color: "#00ACC1", icon: "bi-house-heart-fill", activities: ["Menyapu", "Mengepel", "Mencuci dan merapikan pakaian", "Mencuci piring", "Membersihkan kamar mandi", "Membuang sampah", "Merawat tanaman", "Memberi makan hewan peliharaan"] },
+            { name: "Perawatan Diri", color: "#0288D1", icon: "bi-person-fill", activities: ["Mandi", "Menyikat gigi", "Mencuci muka", "Keramas", "Bercukur", "Menggunakan skincare", "Merias wajah", "Berpakaian"] },
+            { name: "Makan & Minum", color: "#FB8C00", icon: "bi-cup-hot-fill", activities: ["Memasak", "Membuat kopi atau teh", "Minum air putih", "Sarapan", "Makan siang", "Makan malam", "Ngemil"] },
+            { name: "Ibadah & Spiritual", color: "#7E57C2", icon: "bi-stars", activities: ["Salat wajib dan sunah", "Berdoa", "Mengaji atau membaca kitab suci", "Berzikir", "Bersedekah", "Mengunjungi tempat ibadah"] },
+            { name: "Sekolah & Pendidikan", color: "#3949AB", icon: "bi-mortarboard-fill", activities: ["Mengikuti kelas atau kuliah", "Belajar mandiri", "Mencatat materi", "Membaca buku", "Mengerjakan tugas atau PR", "Kerja kelompok", "Mengikuti ujian", "Mengikuti kursus atau les"] },
+            { name: "Pekerjaan & Karier", color: "#43A047", icon: "bi-briefcase-fill", activities: ["Bekerja", "Mengikuti rapat atau meeting", "Membalas email atau pesan kerja", "Menyusun laporan", "Melakukan presentasi", "Riset", "Mengevaluasi pekerjaan"] },
+            { name: "Usaha & Bisnis", color: "#8D6E63", icon: "bi-shop", activities: ["Melayani pelanggan", "Mengatur stok barang", "Mengemas dan mengirim pesanan", "Melakukan promosi atau pemasaran", "Bernegosiasi", "Mencatat pembukuan usaha"] },
+            { name: "Keuangan & Administrasi", color: "#00897B", icon: "bi-cash-stack", activities: ["Mencatat pemasukan dan pengeluaran", "Membayar tagihan", "Melakukan transfer uang", "Menabung", "Mengecek saldo", "Mengurus dokumen administrasi"] },
+            { name: "Kesehatan & Olahraga", color: "#E53935", icon: "bi-heart-pulse-fill", activities: ["Lari atau jogging", "Jalan kaki", "Bersepeda", "Senam", "Yoga", "Angkat beban", "Peregangan (stretching)", "Mengonsumsi vitamin atau obat", "Memeriksakan kesehatan"] },
+            { name: "Belanja & Kebutuhan", color: "#D81B60", icon: "bi-cart3", activities: ["Belanja bulanan", "Membeli sayur dan bahan makanan", "Belanja online", "Membeli berbagai kebutuhan rumah tangga"] },
+            { name: "Transportasi & Perjalanan", color: "#5E35B1", icon: "bi-car-front-fill", activities: ["Berangkat dan pulang kerja atau sekolah", "Mengemudikan mobil", "Mengendarai motor", "Menggunakan transportasi umum", "Mengantar atau menjemput keluarga", "Mengisi bahan bakar"] },
+            { name: "Sosial & Keluarga", color: "#FBC02D", icon: "bi-people-fill", activities: ["Mengobrol dengan keluarga", "Mengasuh anak", "Berkumpul bersama teman", "Menelepon atau video call", "Mengunjungi kerabat", "Menghadiri acara atau undangan"] },
+            { name: "Hiburan & Media", color: "#5C6BC0", icon: "bi-play-btn-fill", activities: ["Menonton TV", "Menonton film atau drama", "Mendengarkan musik maupun podcast", "Bermain game", "Membaca berita", "Bermain media sosial"] },
+            { name: "Hobi & Kreativitas", color: "#AB47BC", icon: "bi-palette-fill", activities: ["Menulis", "Menggambar atau melukis", "Fotografi", "Mengedit foto atau video", "Bermain alat musik", "Berkebun", "Membuat kerajinan tangan"] },
             { name: "Istirahat & Tidur", color: "#455A64", icon: "bi-moon-stars-fill", activities: ["Bangun tidur", "Tidur siang", "Tidur malam", "Bersantai", "Rebahan"] }
         ];
 
@@ -1488,41 +1488,47 @@ object NoteWebScript {
             return JADWAL_CATEGORIES.find(c => c.name === name) || JADWAL_CATEGORIES[0];
         }
 
-        function jadwalRenderActivityChips(catName) {
-            const wrap = document.getElementById('jadwalActivityChips');
-            if (!wrap) return;
-            const catIdx = Math.max(0, JADWAL_CATEGORIES.findIndex(c => c.name === catName));
-            const cat = JADWAL_CATEGORIES[catIdx];
-            const acts = (cat && cat.activities) || [];
-            if (!acts.length) { wrap.innerHTML = ''; return; }
-            let html = '<div class="small fw-bold text-secondary mb-1">Saran aktivitas:</div><div class="d-flex flex-wrap gap-1">';
-            for (let i = 0; i < acts.length; i++) {
-                html += '<button type="button" class="btn btn-sm btn-outline-success rounded-pill py-0 px-2" style="font-size:12px;" onclick="jadwalPickCat(' + catIdx + ',' + i + ')">';
-                html += acts[i] + '</button>';
-            }
-            html += '</div>';
-            wrap.innerHTML = html;
-        }
-
-        function jadwalPickCat(catIdx, actIdx) {
-            const cat = JADWAL_CATEGORIES[catIdx];
-            if (cat && cat.activities && cat.activities[actIdx] != null) {
-                const inp = document.getElementById('jadwalInputKegiatan');
-                if (inp) inp.value = cat.activities[actIdx];
-            }
-        }
-
-        function jadwalOnCategoryChange(autoFill) {
+        function jadwalCurrentActivities() {
             const sel = document.getElementById('jadwalInputKategori');
             const catName = sel ? sel.value : '';
-            jadwalRenderActivityChips(catName);
-            if (autoFill) {
-                const cat = jadwalFindCat(catName);
-                if (cat.activities && cat.activities.length) {
-                    const inp = document.getElementById('jadwalInputKegiatan');
-                    if (inp) inp.value = cat.activities[0];
-                }
+            const cat = jadwalFindCat(catName);
+            return (cat && cat.activities) || [];
+        }
+
+        function jadwalRenderSuggest() {
+            const box = document.getElementById('jadwalSuggestBox');
+            const inp = document.getElementById('jadwalInputKegiatan');
+            if (!box || !inp) return;
+            const q = (inp.value || '').trim().toLowerCase();
+            const acts = jadwalCurrentActivities();
+            const list = [];
+            for (let i = 0; i < acts.length; i++) {
+                if (!q || acts[i].toLowerCase().indexOf(q) !== -1) list.push(acts[i]);
             }
+            window._jadwalSuggestList = list;
+            if (!list.length) { box.style.display = 'none'; box.innerHTML = ''; return; }
+            let html = '';
+            for (let j = 0; j < list.length; j++) {
+                html += '<button type="button" class="list-group-item list-group-item-action py-1 px-3" style="font-size:13px;" onclick="jadwalSuggestPick(' + j + ')">' + list[j] + '</button>';
+            }
+            box.innerHTML = html;
+            box.style.display = 'block';
+        }
+
+        function jadwalSuggestPick(j) {
+            const inp = document.getElementById('jadwalInputKegiatan');
+            const list = window._jadwalSuggestList || [];
+            if (inp && list[j] != null) inp.value = list[j];
+            jadwalHideSuggest();
+        }
+
+        function jadwalHideSuggest() {
+            const box = document.getElementById('jadwalSuggestBox');
+            if (box) box.style.display = 'none';
+        }
+
+        function jadwalOnCategoryChange() {
+            jadwalRenderSuggest();
         }
 
         function showJadwalFormModal(modalTitle, defaultStart, defaultEnd, defaultKegiatan, defaultKategori, autoFillFirst) {
@@ -1557,7 +1563,7 @@ object NoteWebScript {
 
                                 <div class="mb-2">
                                     <label class="form-label small fw-bold">Kategori Aktivitas</label>
-                                    <select class="form-select" id="jadwalInputKategori" onchange="jadwalOnCategoryChange(true)">
+                                    <select class="form-select" id="jadwalInputKategori" onchange="jadwalOnCategoryChange()">
                                         ${dol}{JADWAL_CATEGORIES.map(c => `
                                             <option value="${dol}{c.name}">${dol}{c.name}</option>
                                         `).join('')}
@@ -1566,8 +1572,10 @@ object NoteWebScript {
 
                                 <div class="mb-3">
                                     <label class="form-label small fw-bold">Nama Kegiatan / Aktivitas</label>
-                                    <input type="text" class="form-control" id="jadwalInputKegiatan" placeholder="Pilih kategori atau tulis kegiatan...">
-                                    <div id="jadwalActivityChips" class="mt-2"></div>
+                                    <div class="position-relative">
+                                        <input type="text" class="form-control" id="jadwalInputKegiatan" placeholder="Ketik atau pilih kegiatan..." autocomplete="off" oninput="jadwalRenderSuggest()" onfocus="jadwalRenderSuggest()" onblur="setTimeout(jadwalHideSuggest, 150)">
+                                        <div id="jadwalSuggestBox" class="list-group position-absolute w-100 shadow-sm" style="z-index:1055; display:none; max-height:220px; overflow:auto; top:100%; left:0;"></div>
+                                    </div>
                                 </div>
                             </div>
                             <div class="modal-footer border-top-0 pt-0">
@@ -1588,10 +1596,7 @@ object NoteWebScript {
             document.getElementById('jadwalInputSelesai').value = defaultEnd || '08:00';
             document.getElementById('jadwalInputKegiatan').value = defaultKegiatan || '';
             document.getElementById('jadwalInputKategori').value = defaultKategori || JADWAL_CATEGORIES[0].name;
-            jadwalRenderActivityChips(document.getElementById('jadwalInputKategori').value);
-            if (autoFillFirst && !(defaultKegiatan || '').trim()) {
-                jadwalOnCategoryChange(true);
-            }
+            jadwalHideSuggest();
 
             new bootstrap.Modal(modalEl).show();
         }

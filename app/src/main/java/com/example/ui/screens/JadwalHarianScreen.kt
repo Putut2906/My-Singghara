@@ -83,20 +83,20 @@ private fun getCategoryConfig(category: String): CategoryConfig {
 
 // Saran aktivitas per kategori (nama kategori => daftar kegiatan). Kunci dicocokkan lowercase.
 private val JADWAL_CATEGORY_ACTIVITIES: Map<String, List<String>> = mapOf(
-    "rumah tangga & kebersihan" to listOf("Menyapu", "Mengepel", "Mencuci pakaian", "Menyetrika pakaian", "Mencuci piring", "Membersihkan kamar mandi", "Membuang sampah", "Merawat tanaman", "Memberi makan hewan", "Merapikan rumah"),
-    "perawatan diri" to listOf("Mandi", "Menyikat gigi", "Mencuci muka", "Keramas", "Bercukur", "Menggunakan skincare", "Merias wajah", "Berpakaian", "Merapikan rambut"),
-    "makan & minum" to listOf("Memasak", "Membuat kopi", "Membuat teh", "Minum air putih", "Sarapan", "Makan siang", "Makan malam", "Ngemil"),
-    "ibadah & spiritual" to listOf("Salat wajib", "Salat sunah", "Berdoa", "Mengaji", "Berzikir", "Bersedekah", "Mengunjungi tempat ibadah", "Membaca kitab suci"),
-    "sekolah & pendidikan" to listOf("Mengikuti kelas", "Mengikuti kuliah", "Belajar mandiri", "Mencatat materi", "Membaca buku", "Mengerjakan tugas", "Mengerjakan PR", "Kerja kelompok", "Mengikuti ujian", "Mengikuti kursus"),
-    "pekerjaan & karier" to listOf("Bekerja", "Mengikuti rapat", "Membalas email kerja", "Menyusun laporan", "Melakukan presentasi", "Riset", "Mengevaluasi pekerjaan"),
-    "usaha & bisnis" to listOf("Melayani pelanggan", "Mengatur stok barang", "Mengemas pesanan", "Mengirim pesanan", "Melakukan promosi", "Mencatat pembukuan", "Bernegosiasi"),
-    "keuangan & administrasi" to listOf("Mencatat pemasukan", "Mencatat pengeluaran", "Membayar tagihan", "Transfer uang", "Menabung", "Mengecek saldo", "Mengurus dokumen"),
-    "kesehatan & olahraga" to listOf("Lari / jogging", "Jalan kaki", "Bersepeda", "Senam", "Yoga", "Angkat beban", "Peregangan (stretching)", "Minum vitamin", "Minum obat", "Memeriksakan kesehatan"),
-    "belanja & kebutuhan" to listOf("Belanja bulanan", "Membeli sayur", "Membeli bahan makanan", "Belanja online", "Membeli kebutuhan rumah"),
-    "transportasi & perjalanan" to listOf("Berangkat kerja", "Pulang kerja", "Berangkat sekolah", "Pulang sekolah", "Mengemudi mobil", "Mengendarai motor", "Naik transportasi umum", "Mengantar / menjemput", "Mengisi BBM"),
-    "sosial & keluarga" to listOf("Mengobrol dengan keluarga", "Mengasuh anak", "Berkumpul dengan teman", "Menelepon", "Video call", "Mengunjungi kerabat", "Menghadiri acara"),
-    "hiburan & media" to listOf("Menonton TV", "Menonton film", "Menonton drama", "Mendengarkan musik", "Mendengarkan podcast", "Bermain game", "Membaca berita", "Menggunakan media sosial"),
-    "hobi & kreativitas" to listOf("Menulis", "Menggambar / melukis", "Fotografi", "Mengedit foto", "Mengedit video", "Bermain alat musik", "Berkebun", "Membuat kerajinan tangan"),
+    "rumah tangga & kebersihan" to listOf("Menyapu", "Mengepel", "Mencuci dan merapikan pakaian", "Mencuci piring", "Membersihkan kamar mandi", "Membuang sampah", "Merawat tanaman", "Memberi makan hewan peliharaan"),
+    "perawatan diri" to listOf("Mandi", "Menyikat gigi", "Mencuci muka", "Keramas", "Bercukur", "Menggunakan skincare", "Merias wajah", "Berpakaian"),
+    "makan & minum" to listOf("Memasak", "Membuat kopi atau teh", "Minum air putih", "Sarapan", "Makan siang", "Makan malam", "Ngemil"),
+    "ibadah & spiritual" to listOf("Salat wajib dan sunah", "Berdoa", "Mengaji atau membaca kitab suci", "Berzikir", "Bersedekah", "Mengunjungi tempat ibadah"),
+    "sekolah & pendidikan" to listOf("Mengikuti kelas atau kuliah", "Belajar mandiri", "Mencatat materi", "Membaca buku", "Mengerjakan tugas atau PR", "Kerja kelompok", "Mengikuti ujian", "Mengikuti kursus atau les"),
+    "pekerjaan & karier" to listOf("Bekerja", "Mengikuti rapat atau meeting", "Membalas email atau pesan kerja", "Menyusun laporan", "Melakukan presentasi", "Riset", "Mengevaluasi pekerjaan"),
+    "usaha & bisnis" to listOf("Melayani pelanggan", "Mengatur stok barang", "Mengemas dan mengirim pesanan", "Melakukan promosi atau pemasaran", "Bernegosiasi", "Mencatat pembukuan usaha"),
+    "keuangan & administrasi" to listOf("Mencatat pemasukan dan pengeluaran", "Membayar tagihan", "Melakukan transfer uang", "Menabung", "Mengecek saldo", "Mengurus dokumen administrasi"),
+    "kesehatan & olahraga" to listOf("Lari atau jogging", "Jalan kaki", "Bersepeda", "Senam", "Yoga", "Angkat beban", "Peregangan (stretching)", "Mengonsumsi vitamin atau obat", "Memeriksakan kesehatan"),
+    "belanja & kebutuhan" to listOf("Belanja bulanan", "Membeli sayur dan bahan makanan", "Belanja online", "Membeli berbagai kebutuhan rumah tangga"),
+    "transportasi & perjalanan" to listOf("Berangkat dan pulang kerja atau sekolah", "Mengemudikan mobil", "Mengendarai motor", "Menggunakan transportasi umum", "Mengantar atau menjemput keluarga", "Mengisi bahan bakar"),
+    "sosial & keluarga" to listOf("Mengobrol dengan keluarga", "Mengasuh anak", "Berkumpul bersama teman", "Menelepon atau video call", "Mengunjungi kerabat", "Menghadiri acara atau undangan"),
+    "hiburan & media" to listOf("Menonton TV", "Menonton film atau drama", "Mendengarkan musik maupun podcast", "Bermain game", "Membaca berita", "Bermain media sosial"),
+    "hobi & kreativitas" to listOf("Menulis", "Menggambar atau melukis", "Fotografi", "Mengedit foto atau video", "Bermain alat musik", "Berkebun", "Membuat kerajinan tangan"),
     "istirahat & tidur" to listOf("Bangun tidur", "Tidur siang", "Tidur malam", "Bersantai", "Rebahan")
 )
 
@@ -803,6 +803,7 @@ fun AddJadwalDialog(
     )
     var selectedCategory by remember { mutableStateOf(initialJadwal?.kategori ?: categories[0]) }
     var categoryDropdownExpanded by remember { mutableStateOf(false) }
+    var activityMenuExpanded by remember { mutableStateOf(false) }
 
     Dialog(onDismissRequest = onDismiss) {
         Card(
@@ -927,55 +928,53 @@ fun AddJadwalDialog(
                     modifier = Modifier.padding(bottom = 6.dp)
                 )
 
-                OutlinedTextField(
-                    value = activityName,
-                    onValueChange = { activityName = it },
-                    placeholder = { Text("Masukkan nama kegiatan...", fontSize = 13.sp) },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(bottom = 16.dp),
-                    shape = RoundedCornerShape(12.dp),
-                    textStyle = androidx.compose.ui.text.TextStyle(fontSize = 13.sp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = MaterialTheme.colorScheme.primary,
-                        unfocusedBorderColor = MaterialTheme.colorScheme.outline
-                    ),
-                    maxLines = 2
-                )
-
                 val suggActs = categoryActivities(selectedCategory)
-                if (suggActs.isNotEmpty()) {
-                    Text(
-                        text = "Saran aktivitas:",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(bottom = 4.dp)
-                    )
-                    Row(
+                val filteredActs = suggActs.filter {
+                    activityName.isBlank() || it.contains(activityName, ignoreCase = true)
+                }
+                ExposedDropdownMenuBox(
+                    expanded = activityMenuExpanded && filteredActs.isNotEmpty(),
+                    onExpandedChange = { activityMenuExpanded = it }
+                ) {
+                    OutlinedTextField(
+                        value = activityName,
+                        onValueChange = {
+                            activityName = it
+                            activityMenuExpanded = true
+                        },
+                        placeholder = { Text("Ketik atau pilih kegiatan...", fontSize = 13.sp) },
                         modifier = Modifier
+                            .menuAnchor()
                             .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState())
                             .padding(bottom = 16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        shape = RoundedCornerShape(12.dp),
+                        textStyle = androidx.compose.ui.text.TextStyle(fontSize = 13.sp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = MaterialTheme.colorScheme.primary,
+                            unfocusedBorderColor = MaterialTheme.colorScheme.outline
+                        ),
+                        maxLines = 2
+                    )
+                    ExposedDropdownMenu(
+                        expanded = activityMenuExpanded && filteredActs.isNotEmpty(),
+                        onDismissRequest = { activityMenuExpanded = false }
                     ) {
-                        suggActs.forEach { act ->
+                        filteredActs.forEach { act ->
                             val active = activityName == act
-                            Surface(
-                                onClick = { activityName = act },
-                                shape = RoundedCornerShape(20.dp),
-                                color = if (active) MaterialTheme.colorScheme.primaryContainer
-                                        else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = if (active) 0.6f else 0.15f))
-                            ) {
-                                Text(
-                                    text = act,
-                                    fontSize = 11.sp,
-                                    fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-                                    color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                                )
-                            }
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        text = act,
+                                        fontSize = 13.sp,
+                                        fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
+                                        color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                                    )
+                                },
+                                onClick = {
+                                    activityName = act
+                                    activityMenuExpanded = false
+                                }
+                            )
                         }
                     }
                 }
@@ -1059,8 +1058,7 @@ fun AddJadwalDialog(
                                 },
                                 onClick = {
                                     selectedCategory = category
-                                    val acts = categoryActivities(category)
-                                    if (acts.isNotEmpty()) activityName = acts[0]
+                                    activityMenuExpanded = false
                                     categoryDropdownExpanded = false
                                 }
                             )
