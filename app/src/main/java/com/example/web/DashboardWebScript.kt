@@ -1295,27 +1295,16 @@ object DashboardWebScript {
 
                         <!-- SECTION 5: INTERACTIVE INDONESIAN & JAVANESE MONTHLY CALENDAR -->
                         <div class="card card-custom p-3 p-md-4 mb-4" style="border-radius: 20px; border: 1px solid var(--border-color); box-shadow: var(--card-shadow);">
-                            <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
-                                <div class="d-flex align-items-center gap-2 cursor-pointer" onclick="openCalendarMonthPage()" title="Buka halaman bulan penuh">
-                                    <div class="app-icon-squircle flex-shrink-0" style="background-color: #3B82F6; width: 36px; height: 36px; font-size: 1.1rem;">
-                                        <i class="bi bi-calendar-month-fill"></i>
-                                    </div>
-                                    <div>
-                                        <h5 class="fw-bold mb-0 text-main text-decoration-underline" id="calendarMonthTitle" style="text-underline-offset:3px;">Kalender Bulanan</h5>
-                                        <small class="text-secondary d-none d-sm-block">Ketuk bulan/tahun: Tambah Kegiatan, Unduh & Cetak, Acara & Hari Besar</small>
-                                    </div>
+                            <div class="d-flex align-items-center mb-3">
+                                <button type="button" class="btn p-0 d-flex align-items-center justify-content-center flex-shrink-0 shadow-sm" onclick="resetCalendarToCurrentMonth()" title="Ke Bulan / Hari Ini" style="width:36px;height:36px;border-radius:12px;background:#3B82F6;color:#fff;">
+                                    <i class="bi bi-calendar-month-fill"></i>
+                                </button>
+                                <div class="d-flex align-items-center justify-content-center gap-2 flex-grow-1">
+                                    <button type="button" class="btn btn-sm btn-outline-secondary rounded-circle p-0 d-flex align-items-center justify-content-center" onclick="navigateCalendarMonth(-1)" title="Bulan Sebelumnya" style="width:32px;height:32px;"><i class="bi bi-chevron-left"></i></button>
+                                    <h5 class="fw-bold mb-0 text-main text-center cursor-pointer" id="calendarMonthTitle" onclick="openCalendarMonthPage()" title="Buka halaman bulan: Tambah Kegiatan, Cetak, Acara & Hari Besar" style="min-width:150px;">Kalender Bulanan</h5>
+                                    <button type="button" class="btn btn-sm btn-outline-secondary rounded-circle p-0 d-flex align-items-center justify-content-center" onclick="navigateCalendarMonth(1)" title="Bulan Berikutnya" style="width:32px;height:32px;"><i class="bi bi-chevron-right"></i></button>
                                 </div>
-                                <div class="d-flex align-items-center gap-1 gap-md-2 ms-auto ms-sm-0">
-                                    <button class="btn btn-sm btn-outline-secondary rounded-pill px-2 px-md-3" onclick="navigateCalendarMonth(-1)" title="Bulan Sebelumnya">
-                                        <i class="bi bi-chevron-left"></i><span class="d-none d-md-inline ms-1">Bulan Lalu</span>
-                                    </button>
-                                    <button class="btn btn-sm btn-outline-primary rounded-pill px-2 px-md-3 fw-bold" onclick="resetCalendarToCurrentMonth()">
-                                        Hari Ini
-                                    </button>
-                                    <button class="btn btn-sm btn-outline-secondary rounded-pill px-2 px-md-3" onclick="navigateCalendarMonth(1)" title="Bulan Berikutnya">
-                                        <span class="d-none d-md-inline me-1">Bulan Depan</span><i class="bi bi-chevron-right"></i>
-                                    </button>
-                                </div>
+                                <div style="width:36px;flex-shrink:0;"></div>
                             </div>
 
                             <div class="w-100 overflow-hidden" id="interactiveCalendarGrid">
@@ -1345,85 +1334,75 @@ object DashboardWebScript {
                     </div>
 
 
-                    <!-- MODAL: HALAMAN BULAN PENUH (PARITAS PERSIS CalendarMonthScreen MOBILE) -->
-                    <div class="modal fade" id="calendarMonthModal" tabindex="-1" aria-hidden="true">
-                        <div class="modal-dialog modal-lg modal-dialog-scrollable modal-fullscreen-lg-down">
-                            <div class="modal-content card-custom" style="border-radius: 20px; border: 1px solid var(--border-color);">
-                                <div class="modal-header border-bottom-0 pb-2">
-                                    <button type="button" class="btn btn-sm btn-outline-secondary rounded-circle d-flex align-items-center justify-content-center me-2" style="width:34px;height:34px;" onclick="bootstrap.Modal.getInstance(document.getElementById('calendarMonthModal')).hide()" title="Kembali"><i class="bi bi-arrow-left"></i></button>
-                                    <div class="d-flex align-items-center gap-2 flex-grow-1">
-                                        <button type="button" class="btn btn-sm btn-outline-secondary rounded-circle p-0 d-flex align-items-center justify-content-center" style="width:30px;height:30px;" onclick="mpNavMonth(-1)" title="Bulan Sebelumnya"><i class="bi bi-chevron-left"></i></button>
-                                        <h5 class="modal-title fw-bold text-primary mb-0 text-center" id="monthPageTitle" style="min-width:170px;">Kalender</h5>
-                                        <button type="button" class="btn btn-sm btn-outline-secondary rounded-circle p-0 d-flex align-items-center justify-content-center" style="width:30px;height:30px;" onclick="mpNavMonth(1)" title="Bulan Berikutnya"><i class="bi bi-chevron-right"></i></button>
+                    <!-- HALAMAN BULAN PENUH (PARITAS CalendarMonthScreen MOBILE - HALAMAN, BUKAN POPUP) -->
+                    <div id="calendarMonthPage" style="display:none;position:fixed;inset:0;z-index:1085;background:var(--body-bg,#f1f5f9);overflow-y:auto;">
+                        <div class="sticky-top" style="background:var(--sidebar-bg,#ffffff);border-bottom:1px solid var(--border-color);padding:12px 16px;box-shadow:0 2px 8px rgba(0,0,0,0.04);">
+                            <div class="d-flex align-items-center justify-content-center gap-2 mx-auto" style="max-width:640px;">
+                                <button type="button" class="btn btn-sm btn-outline-secondary rounded-circle p-0 d-flex align-items-center justify-content-center me-2" onclick="closeCalendarMonthPage()" title="Kembali" style="width:34px;height:34px;"><i class="bi bi-arrow-left"></i></button>
+                                <button type="button" class="btn btn-sm btn-outline-secondary rounded-circle p-0 d-flex align-items-center justify-content-center" onclick="mpNavMonth(-1)" title="Bulan Sebelumnya" style="width:32px;height:32px;"><i class="bi bi-chevron-left"></i></button>
+                                <h5 class="fw-bold text-primary mb-0 text-center" id="monthPageTitle" style="min-width:170px;">Kalender</h5>
+                                <button type="button" class="btn btn-sm btn-outline-secondary rounded-circle p-0 d-flex align-items-center justify-content-center" onclick="mpNavMonth(1)" title="Bulan Berikutnya" style="width:32px;height:32px;"><i class="bi bi-chevron-right"></i></button>
+                                <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-2 ms-2" onclick="mpToday()">Hari Ini</button>
+                            </div>
+                        </div>
+                        <div style="max-width:720px;margin:0 auto;padding:16px;">
+                            <!-- Tambah Kegiatan -->
+                            <div class="card card-custom p-3 mb-3" style="border-radius:16px;border:1px solid var(--border-color);">
+                                <div class="d-flex justify-content-between align-items-center">
+                                    <div>
+                                        <div class="fw-bold text-main" style="font-size:15px;"><i class="bi bi-plus-circle text-primary me-1"></i>Tambah Kegiatan</div>
+                                        <small class="text-secondary" id="mpAddSubtitle">Tambahkan agenda untuk bulan ini</small>
                                     </div>
-                                    <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-2" onclick="mpToday()">Hari Ini</button>
-                                    <button type="button" class="btn-close btn-close-custom ms-2" data-bs-dismiss="modal"></button>
+                                    <button type="button" class="btn btn-sm rounded-circle d-flex align-items-center justify-content-center" style="width:36px;height:36px;background:var(--bs-primary);color:#fff;" onclick="mpToggleAdd()" id="mpAddToggleBtn" title="Tambah Agenda"><i class="bi bi-plus-lg"></i></button>
                                 </div>
-                                <div class="modal-body pt-1">
-                                    <!-- Calendar grid -->
-                                    <div class="card card-custom p-2 p-md-3 mb-3" style="border-radius:16px;border:1px solid var(--border-color);">
-                                        <div id="monthPageCalendar"></div>
+                                <div id="mpAddForm" class="d-none mt-3">
+                                    <div class="d-flex align-items-center gap-2 mb-2">
+                                        <span class="text-secondary small">Tanggal:</span>
+                                        <input type="number" id="mpDay" min="1" class="form-control form-control-sm" style="width:80px;" value="1">
+                                        <span class="fw-bold text-primary small" id="mpDayMonthLabel"></span>
                                     </div>
-
-                                    <!-- Tambah Kegiatan -->
-                                    <div class="card card-custom p-3 mb-3" style="border-radius:16px;border:1px solid var(--border-color);">
-                                        <div class="d-flex justify-content-between align-items-center">
-                                            <div>
-                                                <div class="fw-bold text-main" style="font-size:15px;"><i class="bi bi-plus-circle text-primary me-1"></i>Tambah Kegiatan</div>
-                                                <small class="text-secondary" id="mpAddSubtitle">Tambahkan agenda untuk bulan ini</small>
-                                            </div>
-                                            <button type="button" class="btn btn-sm rounded-circle d-flex align-items-center justify-content-center" style="width:36px;height:36px;background:var(--bs-primary);color:#fff;" onclick="mpToggleAdd()" id="mpAddToggleBtn" title="Tambah Agenda"><i class="bi bi-plus-lg"></i></button>
-                                        </div>
-                                        <div id="mpAddForm" class="d-none mt-3">
-                                            <div class="d-flex align-items-center gap-2 mb-2">
-                                                <span class="text-secondary small">Tanggal:</span>
-                                                <input type="number" id="mpDay" min="1" class="form-control form-control-sm" style="width:80px;" value="1">
-                                                <span class="fw-bold text-primary small" id="mpDayMonthLabel"></span>
-                                            </div>
-                                            <input type="text" id="mpTitle" class="form-control mb-2" placeholder="Nama kegiatan" maxlength="120">
-                                            <textarea id="mpDesc" class="form-control mb-2" rows="2" placeholder="Detail kegiatan (opsional)"></textarea>
-                                            <div class="d-flex justify-content-end gap-2">
-                                                <button type="button" class="btn btn-sm btn-link text-secondary" onclick="mpCancelAdd()">Batal</button>
-                                                <button type="button" class="btn btn-sm btn-primary rounded-3" onclick="mpSaveAgenda()"><i class="bi bi-check-lg me-1"></i>Simpan</button>
-                                            </div>
-                                        </div>
+                                    <input type="text" id="mpTitle" class="form-control mb-2" placeholder="Nama kegiatan" maxlength="120">
+                                    <textarea id="mpDesc" class="form-control mb-2" rows="2" placeholder="Detail kegiatan (opsional)"></textarea>
+                                    <div class="d-flex justify-content-end gap-2">
+                                        <button type="button" class="btn btn-sm btn-link text-secondary" onclick="mpCancelAdd()">Batal</button>
+                                        <button type="button" class="btn btn-sm btn-primary rounded-3" onclick="mpSaveAgenda()"><i class="bi bi-check-lg me-1"></i>Simpan</button>
                                     </div>
-
-                                    <!-- Unduh & Cetak Kalender -->
-                                    <div class="card p-3 mb-3" style="border-radius:16px;border:1px solid var(--border-color);background:rgba(13,110,253,0.04);">
-                                        <div class="fw-bold text-main mb-2" style="font-size:13px;"><i class="bi bi-calendar-month text-primary me-1"></i>Unduh &amp; Cetak Kalender</div>
-                                        <div class="mb-2">
-                                            <div class="text-secondary small mb-1">Periode Cetak:</div>
-                                            <div class="d-flex gap-2">
-                                                <button type="button" class="btn btn-sm flex-fill mp-scope" data-scope="12_MONTHS" onclick="mpSetScope('12_MONTHS')">12 Bulan (1 Tahun)</button>
-                                                <button type="button" class="btn btn-sm flex-fill mp-scope" data-scope="1_MONTH" onclick="mpSetScope('1_MONTH')">1 Bulan</button>
-                                            </div>
-                                        </div>
-                                        <div class="mb-2">
-                                            <div class="text-secondary small mb-1">Format:</div>
-                                            <div class="d-flex gap-2">
-                                                <button type="button" class="btn btn-sm mp-format" data-format="PDF" onclick="mpSetFormat('PDF')">PDF</button>
-                                                <button type="button" class="btn btn-sm mp-format" data-format="PNG" onclick="mpSetFormat('PNG')">PNG</button>
-                                                <button type="button" class="btn btn-sm mp-format" data-format="JPG" onclick="mpSetFormat('JPG')">JPG</button>
-                                            </div>
-                                        </div>
-                                        <div class="mb-2">
-                                            <div class="text-secondary small mb-1">Bahan &amp; Bentuk Cetak:</div>
-                                            <div class="d-flex flex-wrap gap-2">
-                                                <button type="button" class="btn btn-sm mp-paper" data-paper="Art Paper (120-150 gsm)" onclick="mpSetPaper('Art Paper (120-150 gsm)')">Art Paper (120&ndash;150 gsm)</button>
-                                                <button type="button" class="btn btn-sm mp-paper" data-paper="Art Carton (190-260 gsm)" onclick="mpSetPaper('Art Carton (190-260 gsm)')">Art Carton (190&ndash;260 gsm)</button>
-                                                <button type="button" class="btn btn-sm mp-paper flex-fill" data-paper="Kartu ATM / IC Card (Ukuran Dompet 85.6 x 54 mm)" onclick="mpSetPaper('Kartu ATM / IC Card (Ukuran Dompet 85.6 x 54 mm)')"><i class="bi bi-credit-card-2-front me-1"></i>Kartu ATM / IC Card (85.6 x 54 mm)</button>
-                                            </div>
-                                        </div>
-                                        <div class="text-secondary fst-italic mb-2" style="font-size:10px;" id="mpExportDesc">Keterangan: 12 Halaman Dokumen A4 (Januari - Desember) Lengkap</div>
-                                        <button type="button" class="btn btn-primary w-100 rounded-3 fw-bold" onclick="mpPrint()"><i class="bi bi-printer-fill me-1"></i><span id="mpPrintBtnLabel">Unduh Kalender 12 Bulan (PDF)</span></button>
-                                    </div>
-
-                                    <!-- Acara & Hari Besar -->
-                                    <div class="fw-bold text-main mb-2" style="font-size:14px;" id="mpEventsTitle">Acara &amp; Hari Besar</div>
-                                    <div id="monthPageEvents" class="d-flex flex-column gap-2"></div>
                                 </div>
                             </div>
+
+                            <!-- Unduh & Cetak Kalender -->
+                            <div class="card p-3 mb-3" style="border-radius:16px;border:1px solid var(--border-color);background:rgba(13,110,253,0.04);">
+                                <div class="fw-bold text-main mb-2" style="font-size:13px;"><i class="bi bi-calendar-month text-primary me-1"></i>Unduh &amp; Cetak Kalender</div>
+                                <div class="mb-2">
+                                    <div class="text-secondary small mb-1">Periode Cetak:</div>
+                                    <div class="d-flex gap-2">
+                                        <button type="button" class="btn btn-sm flex-fill mp-scope" data-scope="12_MONTHS" onclick="mpSetScope('12_MONTHS')">12 Bulan (1 Tahun)</button>
+                                        <button type="button" class="btn btn-sm flex-fill mp-scope" data-scope="1_MONTH" onclick="mpSetScope('1_MONTH')">1 Bulan</button>
+                                    </div>
+                                </div>
+                                <div class="mb-2">
+                                    <div class="text-secondary small mb-1">Format:</div>
+                                    <div class="d-flex gap-2">
+                                        <button type="button" class="btn btn-sm mp-format" data-format="PDF" onclick="mpSetFormat('PDF')">PDF</button>
+                                        <button type="button" class="btn btn-sm mp-format" data-format="PNG" onclick="mpSetFormat('PNG')">PNG</button>
+                                        <button type="button" class="btn btn-sm mp-format" data-format="JPG" onclick="mpSetFormat('JPG')">JPG</button>
+                                    </div>
+                                </div>
+                                <div class="mb-2">
+                                    <div class="text-secondary small mb-1">Bahan &amp; Bentuk Cetak:</div>
+                                    <div class="d-flex flex-wrap gap-2">
+                                        <button type="button" class="btn btn-sm mp-paper" data-paper="Art Paper (120-150 gsm)" onclick="mpSetPaper('Art Paper (120-150 gsm)')">Art Paper (120&ndash;150 gsm)</button>
+                                        <button type="button" class="btn btn-sm mp-paper" data-paper="Art Carton (190-260 gsm)" onclick="mpSetPaper('Art Carton (190-260 gsm)')">Art Carton (190&ndash;260 gsm)</button>
+                                        <button type="button" class="btn btn-sm mp-paper flex-fill" data-paper="Kartu ATM / IC Card (Ukuran Dompet 85.6 x 54 mm)" onclick="mpSetPaper('Kartu ATM / IC Card (Ukuran Dompet 85.6 x 54 mm)')"><i class="bi bi-credit-card-2-front me-1"></i>Kartu ATM / IC Card (85.6 x 54 mm)</button>
+                                    </div>
+                                </div>
+                                <div class="text-secondary fst-italic mb-2" style="font-size:10px;" id="mpExportDesc">Keterangan: 12 Halaman Dokumen A4 (Januari - Desember) Lengkap</div>
+                                <button type="button" class="btn btn-primary w-100 rounded-3 fw-bold" onclick="mpPrint()"><i class="bi bi-printer-fill me-1"></i><span id="mpPrintBtnLabel">Unduh Kalender 12 Bulan (PDF)</span></button>
+                            </div>
+
+                            <!-- Acara & Hari Besar -->
+                            <div class="fw-bold text-main mb-2" style="font-size:14px;" id="mpEventsTitle">Acara &amp; Hari Besar</div>
+                            <div id="monthPageEvents" class="d-flex flex-column gap-2"></div>
                         </div>
                     </div>
 
@@ -2319,10 +2298,17 @@ object DashboardWebScript {
             var m = window.dashboardState.viewCalendarMonth, y = window.dashboardState.viewCalendarYear;
             mpState.day = (now.getFullYear() === y && now.getMonth() === m) ? now.getDate() : 1;
             mpState.showAdd = false;
-            var el = document.getElementById('calendarMonthModal');
-            if (!el) return;
-            bootstrap.Modal.getOrCreateInstance(el).show();
+            var page = document.getElementById('calendarMonthPage');
+            if (!page) return;
+            page.style.display = 'block';
+            document.body.style.overflow = 'hidden';
             renderMonthPage();
+        }
+        function closeCalendarMonthPage(){
+            var page = document.getElementById('calendarMonthPage');
+            if (page) page.style.display = 'none';
+            document.body.style.overflow = '';
+            try { renderInteractiveCalendar(); } catch(e){}
         }
         function mpNavMonth(delta){
             var m = window.dashboardState.viewCalendarMonth + delta;
@@ -2358,7 +2344,6 @@ object DashboardWebScript {
             if (addForm) addForm.classList.toggle('d-none', !mpState.showAdd);
             var tog = document.getElementById('mpAddToggleBtn');
             if (tog) tog.innerHTML = mpState.showAdd ? '<i class="bi bi-x-lg"></i>' : '<i class="bi bi-plus-lg"></i>';
-            mpRenderGrid(m, y, total);
             mpRenderEvents(m, y);
             mpUpdateChips();
         }
@@ -2504,16 +2489,16 @@ object DashboardWebScript {
             var btn = document.getElementById('mpPrintBtnLabel');
             if (btn) btn.textContent = (mpState.scope === '12_MONTHS' ? 'Unduh Kalender 12 Bulan (' + mpState.format + ')' : 'Unduh Kalender 1 Bulan (' + mpState.format + ')');
         }
-        function mpMonthTableHTML(m, y){
+        function mpBuildGrid(m, y, mini){
             var first = new Date(y, m, 1).getDay();
             var total = new Date(y, m + 1, 0).getDate();
             var today = new Date();
             var isCur = (today.getFullYear() === y && today.getMonth() === m);
             var curDay = today.getDate();
-            var dayNames = ['Min','Sen','Sel','Rab','Kam','Jum','Sab'];
-            var head = '<tr>'; dayNames.forEach(function(d){ head += '<th class="' + (d === 'Min' ? 'sun' : '') + '">' + d + '</th>'; }); head += '</tr>';
+            var dn = ['MINGGU','SENIN','SELASA','RABU','KAMIS','JUMAT','SABTU'];
+            var head = '<tr>'; dn.forEach(function(d){ head += '<th class="' + (d === 'MINGGU' ? 'sun' : '') + '">' + d + '</th>'; }); head += '</tr>';
             var cells = ''; var col = 0;
-            for (var i = 0; i < first; i++){ cells += '<td class="cal-cell empty"></td>'; col++; }
+            for (var i = 0; i < first; i++){ cells += '<td class="cell empty"></td>'; col++; }
             for (var day = 1; day <= total; day++){
                 if (col % 7 === 0) cells += '</tr><tr>';
                 var isToday = isCur && (day === curDay);
@@ -2523,50 +2508,108 @@ object DashboardWebScript {
                 var observance = getObservanceForDate(m + 1, day);
                 var dateKey = y + '-' + mpPad(m + 1) + '-' + mpPad(day);
                 var ags = (window.dashboardState.allAgendas || []).filter(function(a){ return a.tanggal === dateKey; });
-                var cls = 'cal-cell';
-                if (isToday) cls += ' today';
+                var cls = 'cell';
                 if (holiday) cls += ' holiday';
-                if (observance) cls += ' obs';
+                else if (observance || ags.length) cls += ' obs';
+                if (isToday) cls += ' today';
                 if (isSunday) cls += ' sun';
                 var dots = '';
-                if (holiday) dots += '<span class="dot dot-red"></span>';
-                if (observance) dots += '<span class="dot dot-green"></span>';
-                if (ags.length) dots += '<span class="dot dot-amber"></span>';
-                var agList = ''; ags.forEach(function(a){ agList += '<div class="cell-agenda">' + escPrint(a.judul) + '</div>'; });
-                cells += '<td class="' + cls + '"><div class="cal-day">' + day + '</div><div class="cal-pas">' + (jData.pasaran || '') + '</div><div class="cal-dots">' + dots + '</div>' + agList + '</td>';
+                if (holiday) dots += '<span class="dot d-red"></span>';
+                else if (observance) dots += '<span class="dot d-green"></span>';
+                if (ags.length) dots += '<span class="dot d-agenda"></span>';
+                var pas = mini ? '' : ('<div class="pas">' + (jData.dina || '') + ' ' + (jData.pasaran || '') + '</div>');
+                var hij = '';
+                if (!mini){ try { var h = getHijriDate(y, m + 1, day); var parts = String(h).split(' '); hij = '<div class="hij">' + parts.slice(0,2).join(' ') + '</div>'; } catch(e){} }
+                var agTxt = ''; if (!mini) ags.forEach(function(a){ agTxt += '<div class="cag">' + escPrint(a.judul) + '</div>'; });
+                cells += '<td class="' + cls + '"><div class="num">' + day + '</div><div class="dots">' + dots + '</div>' + pas + hij + agTxt + '</td>';
                 col++;
             }
-            while (col % 7 !== 0){ cells += '<td class="cal-cell empty"></td>'; col++; }
-            return '<div class="mp-month"><h2 class="mp-month-title">' + INDO_MONTHS[m] + ' ' + y + '</h2><table class="cal-table"><thead>' + head + '</thead><tbody><tr>' + cells + '</tr></tbody></table></div>';
+            while (col % 7 !== 0){ cells += '<td class="cell empty"></td>'; col++; }
+            return '<table class="cal"><thead>' + head + '</thead><tbody><tr>' + cells + '</tr></tbody></table>';
+        }
+        function mpSections(m, y){
+            var total = new Date(y, m + 1, 0).getDate();
+            var mn = INDO_MONTHS[m];
+            var holidays = [], obs = [];
+            for (var d = 1; d <= total; d++){
+                var h = getHolidayForDate(y, m + 1, d); if (h) holidays.push({ d: d, n: h });
+                var o = getObservanceForDate(m + 1, d); if (o) obs.push({ d: d, n: o });
+            }
+            var prefix = y + '-' + mpPad(m + 1) + '-';
+            var ags = (window.dashboardState.allAgendas || []).filter(function(a){ return (a.tanggal || '').indexOf(prefix) === 0; }).sort(function(a,b){ return (a.tanggal||'').localeCompare(b.tanggal||''); });
+            var html = '';
+            if (holidays.length){
+                html += '<div class="sec sec-red"><div class="sec-t">HARI LIBUR NASIONAL &amp; CUTI BERSAMA (SKB 3 MENTERI)</div>';
+                holidays.forEach(function(x){ html += '<div class="sec-i"><b class="red">' + x.d + ' ' + mn + ' :</b> ' + escPrint(x.n) + '</div>'; });
+                html += '</div>';
+            }
+            if (obs.length){
+                html += '<div class="sec sec-green"><div class="sec-t">HARI PERINGATAN &amp; HARI BESAR NASIONAL</div>';
+                obs.slice(0,8).forEach(function(x){ html += '<div class="sec-i"><b class="green">' + x.d + ' ' + mn + ' :</b> ' + escPrint(x.n) + '</div>'; });
+                html += '</div>';
+            }
+            if (ags.length){
+                html += '<div class="sec sec-slate"><div class="sec-t">AGENDA BULAN INI</div>';
+                ags.slice(0,6).forEach(function(a){ html += '<div class="sec-i"><b>' + escPrint(a.tanggal) + ' : ' + escPrint(a.judul) + '</b></div>'; });
+                html += '</div>';
+            }
+            return html;
         }
         function mpPrint(){
             var m = window.dashboardState.viewCalendarMonth, y = window.dashboardState.viewCalendarYear;
-            var css = 'body{font-family:Arial,Helvetica,sans-serif;color:#111;margin:0;padding:24px;background:#fff}'
-                + '.print-head{text-align:center;max-width:900px;margin:0 auto 14px;border-bottom:3px solid #0d6efd;padding-bottom:10px}'
-                + '.print-brand{font-weight:bold;color:#0d6efd;letter-spacing:2px;font-size:12px;text-transform:uppercase}'
-                + '.print-head h1{margin:4px 0 2px;font-size:24px}.print-sub{color:#555;font-size:12px}'
-                + '.mp-month{max-width:900px;margin:0 auto 20px;page-break-inside:avoid}'
-                + '.mp-month-title{text-align:center;font-size:20px;margin:10px 0 6px;color:#0d6efd}'
-                + '.cal-table{width:100%;border-collapse:collapse;table-layout:fixed}'
-                + '.cal-table th{background:#0d6efd;color:#fff;padding:5px 2px;font-size:11px;border:1px solid #0d6efd}'
-                + '.cal-table th.sun{background:#dc3545;border-color:#dc3545}'
-                + '.cal-cell{border:1px solid #ddd;vertical-align:top;height:66px;padding:2px 3px;font-size:10px}'
-                + '.cal-cell.empty{background:#fafafa}.cal-cell.today{background:rgba(59,130,246,0.14);border-color:#3b82f6}'
-                + '.cal-cell.holiday{background:rgba(239,68,68,0.09)}.cal-cell.obs{background:rgba(16,185,129,0.09)}'
-                + '.cal-day{font-weight:bold;font-size:13px;line-height:1}.cal-cell.sun .cal-day,.cal-cell.holiday .cal-day{color:#dc3545}.cal-cell.today .cal-day{color:#2563eb}.cal-cell.obs .cal-day{color:#059669}'
-                + '.cal-pas{font-size:8px;color:#666}.cal-dots{min-height:7px}.cell-agenda{font-size:7px;color:#92400e;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'
-                + '.dot{display:inline-block;width:5px;height:5px;border-radius:50%;margin-right:2px}.dot-red{background:#ef4444}.dot-green{background:#10b981}.dot-amber{background:#f59e0b}.dot-blue{background:#3b82f6}'
-                + '.legend{max-width:900px;margin:6px auto 0;font-size:10px;color:#444;display:flex;gap:14px;flex-wrap:wrap}'
-                + '@media print{@page{size:A4;margin:10mm}.mp-month{page-break-after:auto}}';
-            var monthsHtml = '';
-            if (mpState.scope === '12_MONTHS'){ for (var mm = 0; mm < 12; mm++) monthsHtml += mpMonthTableHTML(mm, y); }
-            else { monthsHtml = mpMonthTableHTML(m, y); }
-            var sub = mpState.scope === '12_MONTHS' ? ('1 Tahun ' + y + ' - ' + mpState.format + ' - ' + mpState.paper) : (INDO_MONTHS[m] + ' ' + y + ' - ' + mpState.format + ' - ' + mpState.paper);
-            var doc = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>Kalender ' + (mpState.scope === '12_MONTHS' ? y : (INDO_MONTHS[m] + ' ' + y)) + '</title><style>' + css + '</style></head><body>'
-                + '<div class="print-head"><div class="print-brand">My Singghara</div><h1>Kalender ' + (mpState.scope === '12_MONTHS' ? y : (INDO_MONTHS[m] + ' ' + y)) + '</h1><div class="print-sub">' + sub + '</div></div>'
-                + monthsHtml
-                + '<div class="legend"><span><i class="dot dot-red"></i> Libur / Minggu</span><span><i class="dot dot-green"></i> Peringatan</span><span><i class="dot dot-amber"></i> Agenda</span><span><i class="dot dot-blue"></i> Hari Ini</span></div>'
-                + '</body></html>';
+            var css = '*{box-sizing:border-box}'
+                + 'body{font-family:Arial,Helvetica,sans-serif;color:#0F172A;margin:0;padding:16px;background:#e5e7eb}'
+                + '.sheet{background:#fff;border:3px solid #E2E8F0;border-radius:16px;padding:28px 30px;max-width:820px;margin:0 auto 18px}'
+                + '.s-head h1{margin:0;font-size:30px;letter-spacing:1px;color:#0F172A;text-transform:uppercase}'
+                + '.s-sub{color:#475569;font-size:14px;margin-top:4px}'
+                + '.accent{height:6px;background:#0F766E;border-radius:3px;margin:10px 0 16px}'
+                + 'table.cal{width:100%;border-collapse:separate;border-spacing:3px;table-layout:fixed}'
+                + 'table.cal th{background:#F1F5F9;color:#334155;font-size:11px;padding:6px 2px;border-radius:6px;text-transform:uppercase}'
+                + 'table.cal th.sun{color:#DC2626}'
+                + 'td.cell{background:#FAFAFA;border:1px solid #E2E8F0;border-radius:8px;height:92px;padding:4px 6px;vertical-align:top;position:relative}'
+                + 'td.cell.empty{background:#fff;border-color:#f1f5f9}'
+                + 'td.cell.holiday{background:#FEF2F2;border-color:#FCA5A5}'
+                + 'td.cell.obs{background:#F0FDF4;border-color:#86EFAC}'
+                + 'td.cell.today{box-shadow:inset 0 0 0 2px #0F766E}'
+                + '.num{font-size:22px;font-weight:bold;line-height:1;color:#0F172A}'
+                + '.cell.sun .num,.cell.holiday .num{color:#DC2626}.cell.obs .num{color:#16A34A}'
+                + '.dots{position:absolute;top:5px;right:6px}'
+                + '.dot{display:inline-block;width:6px;height:6px;border-radius:50%;margin-left:2px}'
+                + '.d-red{background:#DC2626}.d-green{background:#16A34A}.d-agenda{background:#059669}'
+                + '.pas{font-size:10px;color:#64748B;margin-top:2px}.hij{font-size:9px;color:#94A3B8}'
+                + '.cag{font-size:8px;color:#059669;margin-top:1px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'
+                + '.sec{border-radius:10px;padding:9px 14px;margin-top:10px;border:1.5px solid transparent}'
+                + '.sec-red{background:#FEF2F2;border-color:#FCA5A5}.sec-green{background:#F0FDF4;border-color:#86EFAC}.sec-slate{background:#F8FAFC;border-color:#CBD5E1}'
+                + '.sec-t{font-weight:bold;font-size:13px;margin-bottom:4px}.sec-red .sec-t{color:#DC2626}.sec-green .sec-t{color:#16A34A}.sec-slate .sec-t{color:#334155}'
+                + '.sec-i{font-size:12px;color:#334155;padding:1px 0}.sec-i .red{color:#B91C1C}.sec-i .green{color:#15803D}'
+                + '.legend{display:flex;gap:16px;flex-wrap:wrap;margin-top:12px;font-size:11px;color:#475569}'
+                + '.legend i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:4px}'
+                + '.footer{text-align:center;color:#94A3B8;font-size:12px;margin-top:14px}'
+                + '.panels{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}'
+                + '.panel{border:1px solid #E2E8F0;border-radius:10px;padding:8px}'
+                + '.panel h3{margin:0 0 6px;font-size:14px;text-align:center;color:#0F172A;text-transform:uppercase}'
+                + '.panel td.cell{height:34px;padding:2px 3px;border-radius:5px}'
+                + '.panel .num{font-size:12px}.panel table.cal th{font-size:8px;padding:3px 1px;border-radius:4px}'
+                + '@media print{body{background:#fff;padding:0}.sheet{border:none;max-width:none;margin:0 auto;page-break-after:always;border-radius:0}.sheet:last-child{page-break-after:auto}@page{size:A4;margin:10mm}}';
+            var body = '';
+            if (mpState.scope === '12_MONTHS'){
+                var panels = '';
+                for (var mm = 0; mm < 12; mm++){ panels += '<div class="panel"><h3>' + INDO_MONTHS[mm] + '</h3>' + mpBuildGrid(mm, y, true) + '</div>'; }
+                body = '<div class="sheet">'
+                    + '<div class="s-head"><h1>Kalender Tahun ' + y + '</h1><div class="s-sub">My Singghara &bull; Lengkap Penanggalan Nasional, Pasaran Jawa &amp; Hijriah</div></div><div class="accent"></div>'
+                    + '<div class="panels">' + panels + '</div>'
+                    + '<div class="footer">Dokumen Kalender Resmi &bull; Dibuat Otomatis oleh My Singghara</div>'
+                    + '</div>';
+            } else {
+                body = '<div class="sheet">'
+                    + '<div class="s-head"><h1>' + INDO_MONTHS[m] + ' ' + y + '</h1><div class="s-sub">My Singghara &bull; Kalender Nasional, Jawa &amp; Hijriah</div></div><div class="accent"></div>'
+                    + mpBuildGrid(m, y, false)
+                    + mpSections(m, y)
+                    + '<div class="legend"><span><i style="background:#DC2626"></i>Hari Libur / Minggu</span><span><i style="background:#16A34A"></i>Peringatan / Agenda</span><span><i style="background:#0F766E;box-shadow:0 0 0 1px #0F766E"></i>Hari Ini</span></div>'
+                    + '<div class="footer">Dokumen Kalender Resmi &bull; Dibuat Otomatis oleh My Singghara</div>'
+                    + '</div>';
+            }
+            var doc = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>Kalender ' + (mpState.scope === '12_MONTHS' ? y : (INDO_MONTHS[m] + ' ' + y)) + '</title><style>' + css + '</style></head><body>' + body + '</body></html>';
             var iframe = document.createElement('iframe');
             iframe.setAttribute('aria-hidden', 'true');
             iframe.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;';
