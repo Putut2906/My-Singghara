@@ -7931,8 +7931,8 @@ class LocalHttpServer(
         /* Single Nav Link in Collapsed mode */
         body.sidebar-collapsed .nav-link-item {
             justify-content: center;
-            padding: 12px 0;
-            margin-bottom: 6px;
+            padding: 7px 0;
+            margin-bottom: 2px;
             position: relative;
         }
 
@@ -7960,12 +7960,12 @@ class LocalHttpServer(
         /* Sidebar Groups in Collapsed Mode */
         body.sidebar-collapsed .sidebar-group {
             position: relative;
-            margin-bottom: 6px;
+            margin-bottom: 2px;
         }
 
         body.sidebar-collapsed .sidebar-group-header {
             justify-content: center !important;
-            padding: 12px 0;
+            padding: 7px 0;
             margin-bottom: 0 !important;
             border-radius: 10px;
         }
@@ -7981,9 +7981,9 @@ class LocalHttpServer(
             padding-left: 0 !important;
         }
 
-        /* Submenu Flyout Popover on Hover when Collapsed */
+        /* Submenu Flyout Popover on Hover when Collapsed - DINONAKTIFKAN: saat collapsed, submenu tidak dibuka otomatis */
         body.sidebar-collapsed .sidebar-group:hover .sidebar-sub-items {
-            display: block !important;
+            display: none !important;
             position: absolute;
             top: 0;
             left: 100%;
@@ -14559,6 +14559,18 @@ class LocalHttpServer(
                 }
             }
         }
+
+        // Saat sidebar collapsed (desktop): klik pada item menu / header grup dibuat inert
+        // (tidak expand sidebar, tidak buka submenu, tidak pindah halaman). Pakai tombol toggle untuk membuka.
+        document.addEventListener('click', function (ev) {
+            if (window.innerWidth <= 768) return;
+            if (!document.body.classList.contains('sidebar-collapsed')) return;
+            const t = ev.target;
+            if (t && t.closest && t.closest('.nav-link-item, .sidebar-group-header')) {
+                ev.preventDefault();
+                ev.stopPropagation();
+            }
+        }, true);
 
         function toggleSidebarGroup(grpId) {
             // Jika sidebar sedang collapsed di desktop dan user klik grup, buka/expand sidebar dan tampilkan sub menu

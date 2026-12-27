@@ -363,13 +363,6 @@ object ShareWebScript {
             container.innerHTML = `
                 <div class="d-flex flex-column gap-3 p-1 p-md-3" style="max-width: 1100px; margin: 0 auto;">
                     
-                    <!-- HEADER RINGKAS: ikon info (popup berisi status + pengaturan + segarkan) -->
-                    <div class="d-flex align-items-center justify-content-end mb-1">
-                        <button class="btn btn-sm btn-outline-secondary d-flex align-items-center justify-content-center p-2 rounded-circle" style="width: 38px; height: 38px;" title="Info &amp; Pengaturan Cloud" onclick="openShareInfoModal()">
-                            <i class="bi bi-info-circle fs-6"></i>
-                        </button>
-                    </div>
-
                     <!-- BARIS TOMBOL UTAMA: UPLOAD BARU + DOWNLOAD ZIP (PERSIS SHARESCREEN.KT) -->
                     <div class="row g-2">
                         <div class="col-6">
@@ -423,6 +416,9 @@ object ShareWebScript {
                                     <i class="bi bi-x-lg"></i>
                                 </button>
                             ` : ''}
+                            <span class="input-group-text bg-surface border-0 px-2" style="cursor:pointer;" title="Info &amp; Pengaturan Cloud" onclick="openShareInfoModal()">
+                                <i class="bi bi-info-circle fs-6 text-muted"></i>
+                            </span>
                         </div>
                     </div>
 
