@@ -1104,137 +1104,73 @@ object DashboardWebScript {
 
                 let html = `
                     <div class="mb-4">
-                        <!-- SECTION 1: HERO GREETING & PROFILE BANNER (PARITAS DENGAN HOMESCREEN) -->
-                        <div class="card card-custom p-4 border-0 mb-4" style="background: linear-gradient(135deg, #0F766E 0%, #14B8A6 60%, #06B6D4 100%); color: white; border-radius: 24px; box-shadow: 0 12px 30px rgba(15, 118, 110, 0.28);">
-                            <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
-                                <div class="d-flex align-items-center gap-3">
-                                    <div class="rounded-circle d-flex align-items-center justify-content-center flex-shrink-0 shadow-sm" style="width: 60px; height: 60px; background: rgba(255,255,255,0.2); backdrop-filter: blur(8px); border: 2px solid rgba(255,255,255,0.4); font-size: 1.8rem;">
-                                        <i class="bi ${dol}{greetingIcon}" style="color: #FFF;"></i>
+                        <!-- SECTION 1: HERO DIGITAL CLOCK & CALENDAR CARD (PARITAS PERSIS HOMESCREEN - SATU KARTU TERPUSAT) -->
+                        <div class="card card-custom p-4 p-md-5 mb-4 text-center" style="border-radius: 24px; background: rgba(13, 110, 253, 0.05); border: 1px solid rgba(13, 110, 253, 0.20); box-shadow: var(--card-shadow);">
+                            <div class="text-secondary fw-medium" style="font-size: 13px;">${dol}{greeting}</div>
+                            <h2 class="fw-black mb-1" style="color: var(--bs-primary); font-size: 24px;" id="dashboardProfileName">${dol}{safeEscape(profileName)}</h2>
+
+                            <!-- Interactive clock container (klik 1x = font, ketuk 2x = resize) -->
+                            <div class="py-2 d-flex flex-column align-items-center justify-content-center">
+                                <div id="clockDisplayWrapper" class="position-relative d-inline-flex flex-column align-items-center cursor-pointer"
+                                     onclick="handleClockClick(event)"
+                                     ondblclick="handleClockDblClick(event)"
+                                     ontouchend="handleClockTouchEnd(event)"
+                                     title="Klik 1x untuk Ubah Font • Klik / Ketuk 2x untuk Ubah Ukuran Jam"
+                                     style="padding: 6px 16px; border-radius: 16px; transition: all 0.2s ease;">
+                                    <div id="bigDigitalClock" class="fw-black text-primary user-select-none d-flex align-items-center justify-content-center"
+                                         style="font-family: 'SinggharaClockFont', 'Technology', monospace; font-size: ${dol}{window.dashboardState.clockFontSizeSp || 52}px; letter-spacing: 2px; line-height: 1;">
+                                        <span id="clockHours">--</span>
+                                        <span id="clockColon" style="margin: 0 4px; transition: opacity 0.2s;">:</span>
+                                        <span id="clockMinutes">--</span>
+                                        <span id="clockSeconds" style="font-size: 0.45em; opacity: 0.75; margin-left: 6px; align-self: flex-start;"></span>
                                     </div>
-                                    <div>
-                                        <div class="d-flex align-items-center gap-2 mb-1">
-                                            <span class="badge bg-white bg-opacity-25 text-white rounded-pill px-3 py-1 fw-semibold small">
-                                                <i class="bi bi-person-check me-1"></i> ${dol}{greeting}
-                                            </span>
-                                        </div>
-                                        <h3 class="fw-bold mb-0 text-white" id="dashboardProfileName">${dol}{safeEscape(profileName)}</h3>
-                                        <div class="d-flex flex-wrap align-items-center gap-2 mt-1 small text-white-50">
-                                            <span><i class="bi bi-calendar3 me-1"></i> ${dol}{masehiStr}</span>
-                                            <span>•</span>
-                                            <span class="text-warning fw-semibold"><i class="bi bi-moon me-1"></i> Jawa: ${dol}{jawa.dina} ${dol}{jawa.pasaran} (Wuku ${dol}{jawa.wuku})</span>
-                                            <span>•</span>
-                                            <span class="text-white"><i class="bi bi-star me-1"></i> ${dol}{hijri}</span>
-                                        </div>
+                                    <div id="clockResizeHandles" class="d-none position-absolute w-100 h-100 top-0 start-0 pointer-events-none">
+                                        <button type="button" class="btn btn-primary rounded-circle p-0 position-absolute start-50 translate-middle-x shadow pointer-events-auto d-flex align-items-center justify-content-center" style="top: -14px; width: 26px; height: 26px; font-size: 14px; line-height: 1;" onclick="event.stopPropagation(); changeClockFontSize(3);" title="Perbesar Atas (+)"><i class="bi bi-plus-lg"></i></button>
+                                        <button type="button" class="btn btn-primary rounded-circle p-0 position-absolute start-50 translate-middle-x shadow pointer-events-auto d-flex align-items-center justify-content-center" style="bottom: -14px; width: 26px; height: 26px; font-size: 14px; line-height: 1;" onclick="event.stopPropagation(); changeClockFontSize(-3);" title="Perkecil Bawah (-)"><i class="bi bi-dash-lg"></i></button>
+                                        <button type="button" class="btn btn-primary rounded-circle p-0 position-absolute top-50 translate-middle-y shadow pointer-events-auto d-flex align-items-center justify-content-center" style="left: -14px; width: 26px; height: 26px; font-size: 14px; line-height: 1;" onclick="event.stopPropagation(); changeClockFontSize(-3);" title="Perkecil Kiri (-)"><i class="bi bi-dash-lg"></i></button>
+                                        <button type="button" class="btn btn-primary rounded-circle p-0 position-absolute top-50 translate-middle-y shadow pointer-events-auto d-flex align-items-center justify-content-center" style="right: -14px; width: 26px; height: 26px; font-size: 14px; line-height: 1;" onclick="event.stopPropagation(); changeClockFontSize(3);" title="Perbesar Kanan (+)"><i class="bi bi-plus-lg"></i></button>
                                     </div>
                                 </div>
+                                <div id="clockResizeControls" class="d-none align-items-center justify-content-center gap-2 mt-2">
+                                    <span class="badge bg-primary text-white rounded-pill px-2 py-1" style="font-size: 11px;" id="clockSizeIndicator">Ukuran: 52 sp</span>
+                                    <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2 rounded-pill" style="font-size: 11px;" onclick="resetClockFontSize()">Reset (52)</button>
+                                    <button type="button" class="btn btn-sm btn-primary py-0 px-2 rounded-pill" style="font-size: 11px;" onclick="toggleClockResizing(false)"><i class="bi bi-check2"></i> Selesai</button>
+                                </div>
+                                <div class="text-secondary small mt-1" style="font-size: 11px;">
+                                    <span class="opacity-75">Font:</span> <span id="clockFontLabel" class="fw-semibold text-main">${dol}{safeEscape(window.dashboardState.clockFontName || 'Technology Bold')}</span>
+                                </div>
+                            </div>
+
+                            <!-- Timezone pill (persis Surface capsule HomeScreen) -->
+                            <div class="mt-2 d-flex justify-content-center">
+                                <button type="button" class="btn btn-primary rounded-pill px-3 py-1 shadow-sm d-inline-flex align-items-center gap-2 border-0"
+                                        onclick="openTimezoneModal()"
+                                        style="font-size: 13px; font-weight: 700; border-radius: 20px;"
+                                        title="Pilih Zona Waktu Indonesia (WIB, WITA, WIT)">
+                                    <span id="clockTzFullLabel">WIB (UTC+7)</span>
+                                    <span class="opacity-85 fw-medium" style="font-size: 11px;">• Ganti</span>
+                                </button>
+                            </div>
+
+                            <!-- Weekday date (Masehi) -->
+                            <div class="fw-semibold text-main mt-2" id="bigDigitalDate" style="font-size: 15px;">${dol}{masehiStr}</div>
+
+                            <!-- Jawa + Hijriyah pill -->
+                            <div class="mt-2 d-inline-flex align-items-center justify-content-center px-3 py-1 rounded-3 mx-auto"
+                                 style="background: rgba(13, 110, 253, 0.08); color: var(--bs-primary); font-size: 13px; font-weight: 700;">
+                                <i class="bi bi-calendar-event me-2"></i>
+                                <span id="bigDigitalJawaHijri">${dol}{jawa.dina} ${dol}{jawa.pasaran}  ·  ${dol}{hijri}</span>
+                            </div>
+
+                            <!-- Calculation source badge -->
+                            <div class="mt-2">
+                                <span class="badge rounded-pill px-2 py-1 fw-bold" id="clockCalcStatusBadge" style="background: rgba(108, 117, 125, 0.15); color: var(--text-main); font-size: 10px;">Kalkulasi Astronomis Kemenag (100% Offline)</span>
                             </div>
                         </div>
 
-                        <!-- SECTION 2 & 3: DIGITAL CLOCK & WEATHER FORECAST ROW (100% PARITAS HOMESCREEN) -->
-                        <div class="row g-3 mb-4">
-                            <!-- DIGITAL CLOCK WIDGET -->
-                            <div class="col-12 col-lg-5">
-                                <div class="card card-custom p-4 h-100 text-center position-relative d-flex flex-column justify-content-between" style="border-radius: 24px; background: rgba(13, 110, 253, 0.04); border: 1px solid rgba(13, 110, 253, 0.18); box-shadow: var(--card-shadow);">
-                                    
-                                    <!-- Interactive Container (Click 1x to change font, double click or tap 2x to resize) -->
-                                    <div class="py-2 d-flex flex-column align-items-center justify-content-center flex-grow-1">
-                                        <div id="clockDisplayWrapper" class="position-relative d-inline-flex flex-column align-items-center cursor-pointer"
-                                             onclick="handleClockClick(event)"
-                                             ondblclick="handleClockDblClick(event)"
-                                             ontouchend="handleClockTouchEnd(event)"
-                                             title="Klik 1x untuk Ubah Font • Klik / Ketuk 2x untuk Ubah Ukuran Jam"
-                                             style="padding: 6px 16px; border-radius: 16px; transition: all 0.2s ease;">
-                                             
-                                             <!-- Digital Clock Display with Custom Synced Font -->
-                                             <div id="bigDigitalClock" class="fw-black text-primary user-select-none d-flex align-items-center justify-content-center"
-                                                  style="font-family: 'SinggharaClockFont', 'Technology', monospace; font-size: ${dol}{window.dashboardState.clockFontSizeSp || 52}px; letter-spacing: 2px; line-height: 1;">
-                                                 <span id="clockHours">--</span>
-                                                 <span id="clockColon" style="margin: 0 4px; transition: opacity 0.2s;">:</span>
-                                                 <span id="clockMinutes">--</span>
-                                                 <span id="clockSeconds" style="font-size: 0.45em; opacity: 0.75; margin-left: 6px; align-self: flex-start;"></span>
-                                             </div>
-
-                                             <!-- 4 Resize Dots (Top +, Bottom -, Left -, Right +) -->
-                                             <div id="clockResizeHandles" class="d-none position-absolute w-100 h-100 top-0 start-0 pointer-events-none">
-                                                 <!-- Top Dot (+) -->
-                                                 <button type="button" class="btn btn-primary rounded-circle p-0 position-absolute start-50 translate-middle-x shadow pointer-events-auto d-flex align-items-center justify-content-center"
-                                                         style="top: -14px; width: 26px; height: 26px; font-size: 14px; line-height: 1;"
-                                                         onclick="event.stopPropagation(); changeClockFontSize(3);" title="Perbesar Atas (+)">
-                                                     <i class="bi bi-plus-lg"></i>
-                                                 </button>
-                                                 <!-- Bottom Dot (-) -->
-                                                 <button type="button" class="btn btn-primary rounded-circle p-0 position-absolute start-50 translate-middle-x shadow pointer-events-auto d-flex align-items-center justify-content-center"
-                                                         style="bottom: -14px; width: 26px; height: 26px; font-size: 14px; line-height: 1;"
-                                                         onclick="event.stopPropagation(); changeClockFontSize(-3);" title="Perkecil Bawah (-)">
-                                                     <i class="bi bi-dash-lg"></i>
-                                                 </button>
-                                                 <!-- Left Dot (-) -->
-                                                 <button type="button" class="btn btn-primary rounded-circle p-0 position-absolute top-50 translate-middle-y shadow pointer-events-auto d-flex align-items-center justify-content-center"
-                                                         style="left: -14px; width: 26px; height: 26px; font-size: 14px; line-height: 1;"
-                                                         onclick="event.stopPropagation(); changeClockFontSize(-3);" title="Perkecil Kiri (-)">
-                                                     <i class="bi bi-dash-lg"></i>
-                                                 </button>
-                                                 <!-- Right Dot (+) -->
-                                                 <button type="button" class="btn btn-primary rounded-circle p-0 position-absolute top-50 translate-middle-y shadow pointer-events-auto d-flex align-items-center justify-content-center"
-                                                         style="right: -14px; width: 26px; height: 26px; font-size: 14px; line-height: 1;"
-                                                         onclick="event.stopPropagation(); changeClockFontSize(3);" title="Perbesar Kanan (+)">
-                                                     <i class="bi bi-plus-lg"></i>
-                                                 </button>
-                                             </div>
-                                        </div>
-
-                                        <!-- Resizing Control Toolbar -->
-                                        <div id="clockResizeControls" class="d-none align-items-center justify-content-center gap-2 mt-2">
-                                            <span class="badge bg-primary text-white rounded-pill px-2 py-1" style="font-size: 11px;" id="clockSizeIndicator">Ukuran: 52 sp</span>
-                                            <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2 rounded-pill" style="font-size: 11px;" onclick="resetClockFontSize()">Reset (52)</button>
-                                            <button type="button" class="btn btn-sm btn-primary py-0 px-2 rounded-pill" style="font-size: 11px;" onclick="toggleClockResizing(false)"><i class="bi bi-check2"></i> Selesai</button>
-                                        </div>
-
-                                        <!-- Active Font Label -->
-                                        <div class="text-secondary small mt-1" style="font-size: 11px;">
-                                            <span class="opacity-75">Font:</span> <span id="clockFontLabel" class="fw-semibold text-main">${dol}{safeEscape(window.dashboardState.clockFontName || 'Technology Bold')}</span>
-                                        </div>
-                                    </div>
-
-                                    <!-- Timezone Pill Button (Directly Below Clock, Exact Parity with HomeScreen Surface Capsule) -->
-                                    <div class="mt-2 mb-2 d-flex justify-content-center">
-                                        <button type="button" class="btn btn-primary rounded-pill px-3 py-1 shadow-sm d-inline-flex align-items-center gap-2 border-0"
-                                                onclick="openTimezoneModal()"
-                                                style="font-size: 13px; font-weight: 700; border-radius: 20px;"
-                                                title="Pilih Zona Waktu Indonesia (WIB, WITA, WIT)">
-                                            <span id="clockTzFullLabel">WIB (UTC+7)</span>
-                                            <span class="opacity-85 fw-medium" style="font-size: 11px;">• Ganti</span>
-                                        </button>
-                                    </div>
-
-                                    <!-- Date Display (Masehi) -->
-                                    <div class="fw-semibold text-main mt-1" id="bigDigitalDate" style="font-size: 15px;">
-                                        Memuat tanggal...
-                                    </div>
-
-                                    <!-- Calendar Badge (Jawa & Hijriyah) -->
-                                    <div class="mt-2 d-inline-flex align-items-center justify-content-center px-3 py-1 rounded-3 mx-auto"
-                                         style="background: rgba(13, 110, 253, 0.08); color: var(--bs-primary); font-size: 13px; font-weight: 700;">
-                                        <i class="bi bi-calendar-event me-2"></i>
-                                        <span id="bigDigitalJawaHijri">Memuat kalender...</span>
-                                    </div>
-
-                                    <!-- Calculation Status Badge -->
-                                    <div class="mt-2">
-                                        <span class="badge rounded-pill px-2 py-1 fw-bold" id="clockCalcStatusBadge" style="background: rgba(108, 117, 125, 0.15); color: var(--text-main); font-size: 10px;">
-                                            Kalkulasi Astronomis Kemenag (100% Offline)
-                                        </span>
-                                    </div>
-
-                                </div>
-                            </div>
-
-                            <!-- WEATHER FORECAST CARD WIDGET -->
-                            <div class="col-12 col-lg-7">
-                                <div id="dashboardWeatherContainer" class="h-100">
-                                    <!-- Rendered dynamically -->
-                                </div>
-                            </div>
+                        <!-- SECTION 3: WEATHER FORECAST (full-width, seperti HomeScreen) -->
+                        <div class="mb-4">
+                            <div id="dashboardWeatherContainer"></div>
                         </div>
 
                         <!-- SECTION 2B: "MY APLIKASI" (PERSIS HOMESCREEN MY SINGGHARA) -->
