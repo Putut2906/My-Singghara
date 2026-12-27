@@ -104,6 +104,11 @@
             android:foregroundServiceType="mediaPlayback" />
 
         <service
+            android:name=".ht.HandyTalkyService"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback" />
+
+        <service
             android:name=".AzanService"
             android:exported="false"
             android:foregroundServiceType="mediaPlayback" />

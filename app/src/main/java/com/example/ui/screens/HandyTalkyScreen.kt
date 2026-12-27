@@ -69,9 +69,11 @@ fun HandyTalkyScreen(
     val bottomBarBorder = if (isDark) Color(0xFF1E293B) else Color(0xFFE2E8F0)
     val sheetContainerColor = if (isDark) Color(0xFF1E242B) else Color(0xFFFFFFFF)
 
-    // Inisialisasi HandyTalkyManager jika belum
+    // Inisialisasi HandyTalkyManager + foreground service agar radar & penerimaan
+    // suara tetap hidup saat aplikasi di background atau layar mati/terkunci.
     LaunchedEffect(Unit) {
         HandyTalkyManager.init(context)
+        com.example.ht.HandyTalkyService.start(context)
     }
 
     // Permission Check

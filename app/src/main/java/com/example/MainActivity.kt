@@ -602,7 +602,11 @@ class MainActivity : FragmentActivity() {
     override fun onDestroy() {
         super.onDestroy()
         try {
-            com.example.ht.HandyTalkyManager.destroy()
+            // Jangan matikan mesin HT bila foreground service masih aktif
+            // (agar radar & penerimaan suara tetap jalan saat app di background).
+            if (!com.example.ht.HandyTalkyService.isRunning) {
+                com.example.ht.HandyTalkyManager.destroy()
+            }
         } catch (_: Exception) {}
         try {
             unregisterReceiver(screenOffReceiver)
