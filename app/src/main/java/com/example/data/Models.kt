@@ -71,6 +71,7 @@ data class JadwalKegiatan(
     val waktu: String, // HH:mm format, e.g., "08:30"
     val kegiatan: String,
     val kategori: String,
+    val hari: String = "Setiap Hari", // "Setiap Hari" | "Senin".."Minggu"
     val isCompleted: Boolean = false,
     val lastCheckedDate: String = ""
 )

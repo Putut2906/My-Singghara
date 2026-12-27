@@ -2870,6 +2870,7 @@ class LocalHttpServer(
                         put("waktu", item.waktu)
                         put("kegiatan", item.kegiatan)
                         put("kategori", item.kategori)
+                        put("hari", item.hari)
                         put("isCompleted", item.isCompleted)
                     })
                 }
@@ -2880,10 +2881,12 @@ class LocalHttpServer(
                 val waktu = json.optString("waktu", "08:00")
                 val kegiatan = json.optString("kegiatan", "Kegiatan")
                 val kategori = json.optString("kategori", "Umum")
+                val hari = json.optString("hari", "Setiap Hari")
                 val newItem = JadwalKegiatan(
                     waktu = waktu,
                     kegiatan = kegiatan,
                     kategori = kategori,
+                    hari = hari,
                     isCompleted = false
                 )
                 repository.insertJadwal(newItem)
@@ -2895,12 +2898,14 @@ class LocalHttpServer(
                 val waktu = json.optString("waktu", "08:00")
                 val kegiatan = json.optString("kegiatan", "")
                 val kategori = json.optString("kategori", "Umum")
+                val hari = json.optString("hari", "Setiap Hari")
                 val isCompleted = json.optBoolean("isCompleted", false)
                 val updatedItem = JadwalKegiatan(
                     id = id,
                     waktu = waktu,
                     kegiatan = kegiatan,
                     kategori = kategori,
+                    hari = hari,
                     isCompleted = isCompleted
                 )
                 repository.insertJadwal(updatedItem)

@@ -137,6 +137,7 @@ fun JadwalHarianScreen(
     var showAddDialog by remember { mutableStateOf(false) }
     var itemToDelete by remember { mutableStateOf<JadwalKegiatan?>(null) }
     var itemToEdit by remember { mutableStateOf<JadwalKegiatan?>(null) }
+    var selectedDayFilter by remember { mutableStateOf<String?>(null) }
 
     Scaffold(
         modifier = Modifier.fillMaxSize()
@@ -329,6 +330,65 @@ fun JadwalHarianScreen(
                     }
                 }
 
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .padding(horizontal = 16.dp, vertical = 2.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    listOf("Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu").forEach { d ->
+                        val sel = selectedDayFilter == d
+                        FilterChip(
+                            selected = sel,
+                            onClick = { selectedDayFilter = if (sel) null else d },
+                            label = { Text(d, fontSize = 12.sp, fontWeight = if (sel) FontWeight.Bold else FontWeight.Normal) },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = MaterialTheme.colorScheme.primary,
+                                selectedLabelColor = MaterialTheme.colorScheme.onPrimary
+                            )
+                        )
+                    }
+                }
+                if (selectedDayFilter == null) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f)
+                            .padding(24.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(72.dp)
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.CalendarMonth,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                                    modifier = Modifier.size(36.dp)
+                                )
+                            }
+                            Spacer(modifier = Modifier.height(16.dp))
+                            Text("Pilih Hari", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurface)
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = "Ketuk salah satu hari (Senin - Minggu) di atas untuk menampilkan tabel kegiatan hari tersebut.",
+                                fontSize = 12.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                textAlign = TextAlign.Center,
+                                lineHeight = 18.sp
+                            )
+                        }
+                    }
+                } else {
                 // Clean Structured Table with ALL BORDERS
                 Card(
                     modifier = Modifier
@@ -428,7 +488,7 @@ fun JadwalHarianScreen(
 
                         // 2. Table Data Rows with borders
                         LazyColumn(modifier = Modifier.fillMaxSize()) {
-                            items(jadwalList) { item ->
+                            items(jadwalList.filter { it.hari == selectedDayFilter || it.hari == "Setiap Hari" }) { item ->
                                 val catConfig = getCategoryConfig(item.kategori)
                                 val rowBgColor by animateColorAsState(
                                     targetValue = if (item.isCompleted) MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.25f) else Color.Transparent,
@@ -621,6 +681,7 @@ fun JadwalHarianScreen(
                     }
                 }
             }
+                }
         }
         }
 
@@ -715,7 +776,8 @@ fun JadwalHarianScreen(
     if (showAddDialog) {
         AddJadwalDialog(
             onDismiss = { showAddDialog = false },
-            onConfirm = { waktu, kegiatan, kategori ->
+            defaultDay = selectedDayFilter ?: "Setiap Hari",
+            onConfirm = { waktu, kegiatan, kategori, hari ->
                 val isDuplicate = jadwalList.any { 
                     it.waktu.trim() == waktu.trim() && 
                     it.kegiatan.trim().equals(kegiatan.trim(), ignoreCase = true) 
@@ -726,7 +788,8 @@ fun JadwalHarianScreen(
                     val newJadwal = JadwalKegiatan(
                         waktu = waktu,
                         kegiatan = kegiatan,
-                        kategori = kategori
+                        kategori = kategori,
+                        hari = hari
                     )
                     viewModel.saveJadwal(newJadwal)
                     showAddDialog = false
@@ -741,7 +804,7 @@ fun JadwalHarianScreen(
         AddJadwalDialog(
             initialJadwal = itemToEdit,
             onDismiss = { itemToEdit = null },
-            onConfirm = { waktu, kegiatan, kategori ->
+            onConfirm = { waktu, kegiatan, kategori, hari ->
                 itemToEdit?.let { existing ->
                     val isDuplicate = jadwalList.any { 
                         it.id != existing.id &&
@@ -754,7 +817,8 @@ fun JadwalHarianScreen(
                         val updatedJadwal = existing.copy(
                             waktu = waktu,
                             kegiatan = kegiatan,
-                            kategori = kategori
+                            kategori = kategori,
+                            hari = hari
                         )
                         viewModel.saveJadwal(updatedJadwal)
                         successMessage = "Jadwal berhasil diperbarui!"
@@ -770,8 +834,9 @@ fun JadwalHarianScreen(
 @Composable
 fun AddJadwalDialog(
     initialJadwal: JadwalKegiatan? = null,
+    defaultDay: String = "Setiap Hari",
     onDismiss: () -> Unit,
-    onConfirm: (waktu: String, kegiatan: String, kategori: String) -> Unit
+    onConfirm: (waktu: String, kegiatan: String, kategori: String, hari: String) -> Unit
 ) {
     val initialStart = initialJadwal?.waktu?.split(" - ")?.getOrNull(0) ?: "07.00"
     val initialEnd = initialJadwal?.waktu?.split(" - ")?.getOrNull(1) ?: "08.00"
@@ -804,6 +869,9 @@ fun AddJadwalDialog(
     var selectedCategory by remember { mutableStateOf(initialJadwal?.kategori ?: categories[0]) }
     var categoryDropdownExpanded by remember { mutableStateOf(false) }
     var activityMenuExpanded by remember { mutableStateOf(false) }
+    val dayOptions = listOf("Setiap Hari", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu")
+    var selectedDay by remember { mutableStateOf(initialJadwal?.hari ?: defaultDay) }
+    var dayDropdownExpanded by remember { mutableStateOf(false) }
 
     Dialog(onDismissRequest = onDismiss) {
         Card(
@@ -1066,6 +1134,69 @@ fun AddJadwalDialog(
                     }
                 }
 
+                // 3b. SELECT HARI
+                Text(
+                    text = "Hari",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(bottom = 6.dp)
+                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 24.dp)
+                ) {
+                    OutlinedCard(
+                        onClick = { dayDropdownExpanded = true },
+                        shape = RoundedCornerShape(12.dp),
+                        colors = CardDefaults.outlinedCardColors(containerColor = MaterialTheme.colorScheme.surface),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = selectedDay,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                            Icon(
+                                imageVector = Icons.Default.ArrowDropDown,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                    }
+                    DropdownMenu(
+                        expanded = dayDropdownExpanded,
+                        onDismissRequest = { dayDropdownExpanded = false },
+                        modifier = Modifier.fillMaxWidth(0.85f)
+                    ) {
+                        dayOptions.forEach { d ->
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        text = d,
+                                        fontSize = 13.sp,
+                                        fontWeight = if (d == selectedDay) FontWeight.Bold else FontWeight.Normal,
+                                        color = if (d == selectedDay) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                                    )
+                                },
+                                onClick = {
+                                    selectedDay = d
+                                    dayDropdownExpanded = false
+                                }
+                            )
+                        }
+                    }
+                }
+
                 // 4. ACTION BUTTONS (BATAL & SIMPAN)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -1086,7 +1217,7 @@ fun AddJadwalDialog(
                                 return@Button
                             }
                             val formattedRange = "$startTime - $endTime"
-                            onConfirm(formattedRange, activityName, selectedCategory)
+                            onConfirm(formattedRange, activityName, selectedCategory, selectedDay)
                         },
                         modifier = Modifier.weight(1f),
                         shape = RoundedCornerShape(12.dp)
