@@ -790,6 +790,9 @@ object VideoWebScript {
             }
             const shell = document.getElementById('webVideoPlayerShell');
             if (shell) shell.remove();
+            // Bila diputar inline (mis. dari Transfer File > Penyimpanan HP), kembali ke halaman itu, bukan pustaka video.
+            const ct = (typeof currentTab !== 'undefined') ? currentTab : 'pemutar_video';
+            if (ct !== 'pemutar_video' && typeof renderTransferFileUI === 'function') { renderTransferFileUI(); return; }
             window.renderVideoLibrary();
         }
 

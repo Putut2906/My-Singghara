@@ -1188,7 +1188,7 @@ object TransferFileWebScript {
             return 'other';
         }
 
-        // Buka sesuai tipe: video -> pemutar video aplikasi (pemutar_video); image/pdf/audio/text -> tab baru full page; lain -> unduh.
+        // Buka sesuai tipe: video -> pemutar video aplikasi (inline, tetap di halaman ini); image/pdf/audio/text -> tab baru full page; lain -> unduh.
         function browseOpenFile(e) {
             const ext = browseExt(e.name);
             const kind = browseViewKind(ext);
@@ -1203,7 +1203,7 @@ object TransferFileWebScript {
             return m[ext] || 'video/mp4';
         }
 
-        // Pakai pemutar video bawaan aplikasi (sama persis dengan submenu Media > Pemutar Video), bukan player browser.
+        // Buka video di pemutar video aplikasi, TANPA pindah submenu: tetap di halaman Penyimpanan HP.
         function browseOpenInVideoPlayer(e) {
             const id = 'browse_video_' + Date.now();
             if (!window.webVideoList) window.webVideoList = [];
@@ -1213,16 +1213,26 @@ object TransferFileWebScript {
                 url: browseViewUrl(e.path), artUrl: browseThumbUrl(e.path)
             });
             window.webVideoActiveId = id;
-            if (window.switchTabByName) window.switchTabByName('pemutar_video');
+            if (window.playWebVideo) window.playWebVideo(id);
         }
 
-        // Thumbnail video/audio (preview) dengan fallback ke ikon bila endpoint gagal.
+        // Thumbnail preview (image/video/audio) dengan badge tipe di pojok kanan-bawah + fallback ikon.
         function browseTileVisual(e, ic, big) {
             if (e.dir) return '<i class="bi bi-folder-fill text-warning' + (big ? ' fs-2' : '') + '"></i>';
-            const kind = browseViewKind(browseExt(e.name));
-            if (kind === 'video' || kind === 'audio') {
+            const ext = browseExt(e.name);
+            const kind = browseViewKind(ext);
+            let badge = '';
+            if (kind === 'video') badge = 'bi-play-circle-fill';
+            else if (kind === 'audio') badge = 'bi-music-note-beamed';
+            else if (kind === 'image') badge = 'bi-image-fill';
+            if (badge) {
+                const src = (kind === 'image') ? browseViewUrl(e.path) : browseThumbUrl(e.path);
                 const dim = big ? 'width:78px;height:78px;' : 'width:26px;height:26px;';
-                return '<img src="' + browseThumbUrl(e.path) + '" loading="lazy" data-fb="' + ic + '" onerror="browseThumbFail(this)" alt="" style="' + dim + 'object-fit:cover;border-radius:8px;background:rgba(0,0,0,.06);">';
+                const bsize = big ? 'font-size:16px;' : 'font-size:10px;';
+                return '<span class="browse-thumb-wrap" style="position:relative;display:inline-block;line-height:0;">' +
+                    '<img src="' + src + '" loading="lazy" data-fb="' + ic + (big ? ' fs-2' : '') + '" onerror="browseThumbFail(this)" alt="" style="' + dim + 'object-fit:cover;border-radius:8px;background:rgba(0,0,0,.06);">' +
+                    '<i class="bi ' + badge + ' text-white" style="position:absolute;right:3px;bottom:3px;' + bsize + 'text-shadow:0 1px 3px rgba(0,0,0,.85);"></i>' +
+                    '</span>';
             }
             return '<i class="bi ' + ic + (big ? ' fs-2' : '') + '"></i>';
         }
@@ -1230,7 +1240,9 @@ object TransferFileWebScript {
         function browseThumbFail(el) {
             const fb = el.getAttribute('data-fb') || 'bi-file-earmark';
             const i = document.createElement('i'); i.className = 'bi ' + fb;
-            if (el.parentNode) el.parentNode.replaceChild(i, el);
+            const wrap = el.closest ? el.closest('.browse-thumb-wrap') : null;
+            const target = wrap || el;
+            if (target.parentNode) target.parentNode.replaceChild(i, target);
         }
 
         function browseOpenSel() {
