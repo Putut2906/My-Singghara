@@ -4555,6 +4555,50 @@ class LocalHttpServer(
                     e.printStackTrace()
                 }
             }
+            "thumb" -> {
+                if (!target.isFile) { sendResponse(output, 404, "Not Found", "text/plain", "Bukan berkas"); return }
+                val ext = target.extension.lowercase()
+                val isVideo = ext in setOf("mp4", "mkv", "webm", "mov", "m4v", "avi", "3gp", "flv", "wmv")
+                val isAudio = ext in setOf("mp3", "m4a", "aac", "flac", "ogg", "oga", "opus", "wav", "wma")
+                if (!isVideo && !isAudio) { sendResponse(output, 404, "Not Found", "text/plain", "Bukan media"); return }
+                val bytes = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    var data: ByteArray? = null
+                    val mmr = android.media.MediaMetadataRetriever()
+                    try {
+                        mmr.setDataSource(target.absolutePath)
+                        if (isVideo) {
+                            val bmp = mmr.frameAtTime
+                            if (bmp != null) {
+                                val bos = java.io.ByteArrayOutputStream()
+                                bmp.compress(android.graphics.Bitmap.CompressFormat.JPEG, 72, bos)
+                                bmp.recycle()
+                                data = bos.toByteArray()
+                            }
+                        } else {
+                            data = mmr.embeddedPicture
+                        }
+                    } catch (e: Exception) {
+                        data = null
+                    } finally {
+                        try { mmr.release() } catch (_: Exception) {}
+                    }
+                    data
+                }
+                if (bytes == null || bytes.isEmpty()) {
+                    sendResponse(output, 404, "Not Found", "text/plain", "Tidak ada thumbnail")
+                } else {
+                    val ct = if (bytes.size >= 8 && bytes[0] == 0x89.toByte() && bytes[1] == 'P'.code.toByte()) "image/png" else "image/jpeg"
+                    val headers = "HTTP/1.1 200 OK\r\n" +
+                            "Content-Type: " + ct + "\r\n" +
+                            "Content-Length: " + bytes.size + "\r\n" +
+                            "Cache-Control: no-store\r\n" +
+                            "Access-Control-Allow-Origin: *\r\n" +
+                            "Connection: close\r\n\r\n"
+                    output.write(headers.toByteArray(Charsets.UTF_8))
+                    output.write(bytes)
+                    output.flush()
+                }
+            }
             "mkdir" -> {
                 val name = (queryParams["name"] ?: "").trim()
                 if (name.isEmpty() || name.contains('/') || name.contains('\\')) {

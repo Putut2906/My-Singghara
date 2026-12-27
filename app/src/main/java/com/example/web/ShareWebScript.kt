@@ -363,40 +363,11 @@ object ShareWebScript {
             container.innerHTML = `
                 <div class="d-flex flex-column gap-3 p-1 p-md-3" style="max-width: 1100px; margin: 0 auto;">
                     
-                    <!-- SUB-MENU SWITCHER (Share Cloud vs Transfer File) -->
-                    <div class="d-flex p-1 rounded-3 transfer-sub-menu-bar mb-1" style="max-width: 420px;">
-                        <button class="btn btn-sm flex-fill fw-bold shadow-sm transfer-sub-btn-active" style="border-radius: 8px;">
-                            <i class="bi bi-share me-1"></i> Share (Cloud)
+                    <!-- HEADER RINGKAS: ikon info (popup berisi status + pengaturan + segarkan) -->
+                    <div class="d-flex align-items-center justify-content-end mb-1">
+                        <button class="btn btn-sm btn-outline-secondary d-flex align-items-center justify-content-center p-2 rounded-circle" style="width: 38px; height: 38px;" title="Info &amp; Pengaturan Cloud" onclick="openShareInfoModal()">
+                            <i class="bi bi-info-circle fs-6"></i>
                         </button>
-                        <button class="btn btn-sm flex-fill fw-medium transfer-sub-btn-inactive" style="border-radius: 8px;" onclick="switchTabByName('transfer_file')">
-                            <i class="bi bi-arrow-left-right me-1"></i> Transfer File (Offline)
-                        </button>
-                    </div>
-
-                    <!-- HEADER STATUS TERHUBUNG (PERSIS SHARESCREEN.KT) -->
-                    <div class="share-header-banner">
-                        <div class="d-flex align-items-center gap-2 gap-md-3 overflow-hidden">
-                            <div class="share-icon-circle shadow-sm">
-                                <i class="bi bi-cloud-check-fill text-primary"></i>
-                            </div>
-                            <div class="d-flex flex-column text-truncate">
-                                <div class="fw-bold text-main" style="font-size: 13px;">Penyimpanan Cloud Aktif</div>
-                                <div class="text-muted text-truncate" style="font-size: 11px;">
-                                    ${dol}{window.shareIsLoading ? 'Mensinkronkan berkas...' : 'Terhubung ke Google Drive'} • ${dol}{totalCount} berkas
-                                </div>
-                            </div>
-                        </div>
-
-                        <div class="d-flex align-items-center gap-1 gap-md-2">
-                            <button class="btn btn-sm btn-outline-secondary d-flex align-items-center justify-content-center p-2 rounded-circle" 
-                                    style="width: 34px; height: 34px;" title="Pengaturan URL Cloud" onclick="openShareConfigModal()">
-                                <i class="bi bi-gear fs-6"></i>
-                            </button>
-                            <button class="btn btn-sm btn-outline-primary d-flex align-items-center justify-content-center p-2 rounded-circle ${dol}{window.shareIsLoading ? 'spinning' : ''}" 
-                                    style="width: 34px; height: 34px;" title="Segarkan Berkas" onclick="fetchShareFiles(false)">
-                                <i class="bi bi-arrow-clockwise fs-6"></i>
-                            </button>
-                        </div>
                     </div>
 
                     <!-- BARIS TOMBOL UTAMA: UPLOAD BARU + DOWNLOAD ZIP (PERSIS SHARESCREEN.KT) -->
@@ -909,6 +880,43 @@ object ShareWebScript {
 
             showShareToast(`Berhasil menghapus ${dol}{successCount} file. Gagal: ${dol}{failCount}.`, 'bi-check-circle-fill', '#10B981');
             renderShareUI();
+        }
+
+        // --- POPUP INFO CLOUD (status + pintasan pengaturan & segarkan) ---
+        function openShareInfoModal() {
+            const totalCount = (window.shareFiles || []).length;
+            const statusLine = window.shareIsLoading ? 'Mensinkronkan berkas...' : 'Terhubung ke Google Drive';
+            let m = document.getElementById('shareInfoModal');
+            if (!m) {
+                m = document.createElement('div');
+                m.id = 'shareInfoModal';
+                m.className = 'modal fade';
+                m.tabIndex = -1;
+                document.body.appendChild(m);
+            }
+            m.innerHTML = '<div class="modal-dialog modal-dialog-centered"><div class="modal-content">' +
+                '<div class="modal-header"><h5 class="modal-title"><i class="bi bi-cloud-check-fill text-primary me-2"></i>Informasi Cloud</h5>' +
+                '<button type="button" class="btn-close" onclick="closeShareInfoModal()"></button></div>' +
+                '<div class="modal-body">' +
+                '<div class="d-flex align-items-center gap-2 mb-2"><div class="share-icon-circle"><i class="bi bi-cloud-check-fill text-primary"></i></div>' +
+                '<div><div class="fw-bold">Penyimpanan Cloud Aktif</div>' +
+                '<div class="text-muted small">' + escapeHtml(statusLine) + ' • ' + totalCount + ' berkas</div></div></div>' +
+                '<div class="text-muted small mb-1">URL Google Apps Script:</div>' +
+                '<div class="text-break small p-2 rounded" style="background:rgba(0,0,0,.04)">' + escapeHtml(window.shareAppsScriptUrl || window.shareDefaultUrl || '') + '</div>' +
+                '</div>' +
+                '<div class="modal-footer">' +
+                '<button class="btn btn-outline-primary" onclick="closeShareInfoModal(); fetchShareFiles(false);"><i class="bi bi-arrow-clockwise me-1"></i> Segarkan</button>' +
+                '<button class="btn btn-secondary" onclick="closeShareInfoModal(); openShareConfigModal();"><i class="bi bi-gear me-1"></i> Pengaturan URL</button>' +
+                '<button class="btn btn-light" onclick="closeShareInfoModal()">Tutup</button>' +
+                '</div></div></div>';
+            const modal = new bootstrap.Modal(m);
+            m._bsModal = modal;
+            modal.show();
+        }
+
+        function closeShareInfoModal() {
+            const m = document.getElementById('shareInfoModal');
+            if (m && m._bsModal) { try { m._bsModal.hide(); } catch (e) {} }
         }
 
         // --- PENGATURAN URL CLOUD ---

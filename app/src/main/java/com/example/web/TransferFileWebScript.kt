@@ -1112,10 +1112,10 @@ object TransferFileWebScript {
             } else if (st.view === 'grid') {
                 body = `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px;">` + st.entries.map(function (e, i) {
                     const ext = (e.name && e.name.indexOf('.') >= 0) ? e.name.split('.').pop() : '';
-                    const ic = e.dir ? 'bi-folder-fill text-warning fs-2' : (getTransferFileIcon(ext, '') + ' fs-2');
+                    const ic = getTransferFileIcon(ext, '');
                     const on = sel.indexOf(e.path) >= 0;
                     return `<div class="browse-tile" style="border:1px solid ${dol}{on ? '#0d6efd' : 'rgba(0,0,0,.1)'};background:${dol}{on ? 'rgba(13,110,253,.08)' : 'transparent'};border-radius:12px;padding:12px 8px;text-align:center;cursor:pointer;" onclick="browseItemClick(${dol}{i},event)" ondblclick="browseItemOpen(${dol}{i})" oncontextmenu="browseCtx(event,${dol}{i})">
-                        <i class="bi ${dol}{ic}"></i>
+                        ${dol}{browseTileVisual(e, ic, true)}
                         <div class="small text-truncate mt-1" title="${dol}{escapeHtml(e.name)}">${dol}{escapeHtml(e.name)}</div>
                         <div class="text-muted" style="font-size:11px;">${dol}{e.dir ? '' : browseFmtSize(e.size)}</div>
                     </div>`;
@@ -1123,10 +1123,10 @@ object TransferFileWebScript {
             } else {
                 body = `<div class="table-responsive"><table class="table table-sm align-middle mb-0"><thead><tr><th></th><th>Nama</th><th class="text-end">Ukuran</th></tr></thead><tbody>` + st.entries.map(function (e, i) {
                     const ext = (e.name && e.name.indexOf('.') >= 0) ? e.name.split('.').pop() : '';
-                    const ic = e.dir ? 'bi-folder-fill text-warning' : getTransferFileIcon(ext, '');
+                    const ic = getTransferFileIcon(ext, '');
                     const on = sel.indexOf(e.path) >= 0;
                     return `<tr style="cursor:pointer;${dol}{on ? 'background:rgba(13,110,253,.08);' : ''}" onclick="browseItemClick(${dol}{i},event)" ondblclick="browseItemOpen(${dol}{i})" oncontextmenu="browseCtx(event,${dol}{i})">
-                        <td style="width:30px;"><i class="bi ${dol}{ic}"></i></td><td>${dol}{escapeHtml(e.name)}</td><td class="text-end text-muted small">${dol}{e.dir ? '' : browseFmtSize(e.size)}</td></tr>`;
+                        <td style="width:30px;">${dol}{browseTileVisual(e, ic, false)}</td><td>${dol}{escapeHtml(e.name)}</td><td class="text-end text-muted small">${dol}{e.dir ? '' : browseFmtSize(e.size)}</td></tr>`;
                 }).join('') + `</tbody></table></div>`;
             }
             return `<div class="card border-0 shadow-sm rounded-4 p-3 p-md-4 transfer-card" oncontextmenu="browseCtxEmpty(event)">
@@ -1164,11 +1164,15 @@ object TransferFileWebScript {
 
         function browseItemOpen(i) {
             const st = window.transferStorage; const e = st.entries[i]; if (!e) return;
-            if (e.dir) fetchBrowseStorage(e.path); else browseOpenViewer(i);
+            if (e.dir) fetchBrowseStorage(e.path); else browseOpenFile(e);
         }
 
         function browseViewUrl(path) {
             return '/api/browse?action=view&path=' + encodeURIComponent(path) + '&token=' + encodeURIComponent(browseToken());
+        }
+
+        function browseThumbUrl(path) {
+            return '/api/browse?action=thumb&path=' + encodeURIComponent(path) + '&token=' + encodeURIComponent(browseToken());
         }
 
         function browseExt(name) {
@@ -1184,42 +1188,50 @@ object TransferFileWebScript {
             return 'other';
         }
 
-        function browseOpenViewer(i) {
-            const st = window.transferStorage; const e = st.entries[i]; if (!e || e.dir) return;
-            window._browseViewPath = e.path; window._browseViewName = e.name;
-            const url = browseViewUrl(e.path);
+        // Buka sesuai tipe: video -> pemutar video aplikasi (pemutar_video); image/pdf/audio/text -> tab baru full page; lain -> unduh.
+        function browseOpenFile(e) {
             const ext = browseExt(e.name);
             const kind = browseViewKind(ext);
-            let inner = '';
-            if (kind === 'image') inner = '<div class="text-center"><img src="' + url + '" alt="" style="max-width:100%;max-height:70vh;border-radius:10px;"></div>';
-            else if (kind === 'pdf') inner = '<iframe src="' + url + '" style="width:100%;height:70vh;border:0;border-radius:10px;background:#fff;"></iframe>';
-            else if (kind === 'audio') inner = '<div class="text-center py-4"><i class="bi bi-music-note-beamed text-info" style="font-size:3rem;"></i><div class="my-3 small text-muted">' + escapeHtml(e.name) + '</div><audio controls autoplay src="' + url + '" style="width:100%;max-width:520px;"></audio></div>';
-            else if (kind === 'video') inner = '<div class="text-center"><video controls autoplay playsinline src="' + url + '" style="max-width:100%;max-height:70vh;border-radius:10px;background:#000;"></video></div>';
-            else if (kind === 'text') inner = '<div id="browseTextBody" style="max-height:70vh;overflow:auto;background:#0d1117;color:#e6edf3;padding:12px;border-radius:10px;white-space:pre-wrap;word-break:break-word;font-family:monospace;font-size:12px;">Memuat...</div>';
-            else inner = '<div class="text-center text-muted py-4"><i class="bi bi-file-earmark-arrow-down" style="font-size:3rem;"></i><div class="mt-2">Pratinjau tidak tersedia untuk tipe ini. Gunakan tombol Unduh.</div></div>';
-            const html = '<div id="browseViewer" style="position:fixed;left:0;top:0;right:0;bottom:0;background:rgba(0,0,0,.6);z-index:3000;display:flex;align-items:center;justify-content:center;padding:16px;" onclick="if(event.target===this)browseCloseViewer()">' +
-                '<div style="background:#fff;border-radius:16px;max-width:960px;width:100%;max-height:90vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.45);">' +
-                '<div class="d-flex align-items-center gap-2 px-3 py-2 border-bottom">' +
-                '<i class="bi ' + getTransferFileIcon(ext, '') + '"></i>' +
-                '<span class="fw-semibold text-truncate flex-grow-1">' + escapeHtml(e.name) + '</span>' +
-                '<button class="btn btn-sm btn-outline-secondary" onclick="browseDownload(window._browseViewPath, window._browseViewName)" title="Unduh"><i class="bi bi-download"></i></button>' +
-                '<button class="btn btn-sm btn-outline-secondary" onclick="browseCloseViewer()" title="Tutup"><i class="bi bi-x-lg"></i></button>' +
-                '</div>' +
-                '<div class="p-3 flex-grow-1" style="overflow:auto;">' + inner + '</div>' +
-                '</div>' +
-                '</div>';
-            let host = document.getElementById('browseViewerHost');
-            if (!host) { host = document.createElement('div'); host.id = 'browseViewerHost'; document.body.appendChild(host); }
-            host.innerHTML = html;
-            if (kind === 'text') {
-                fetch(url).then(function (r) { return r.text(); }).then(function (t) {
-                    const el = document.getElementById('browseTextBody');
-                    if (el) el.textContent = t.length > 200000 ? (t.slice(0, 200000) + '\n\n...(dipotong)...') : t;
-                }).catch(function () { const el = document.getElementById('browseTextBody'); if (el) el.textContent = 'Gagal memuat teks.'; });
-            }
+            if (kind === 'video') { browseOpenInVideoPlayer(e); return; }
+            if (kind === 'other') { browseDownload(e.path, e.name); return; }
+            window.open(browseViewUrl(e.path), '_blank');
         }
 
-        function browseCloseViewer() { const h = document.getElementById('browseViewerHost'); if (h) h.innerHTML = ''; }
+        function browseMime(name) {
+            const ext = browseExt(name);
+            const m = { mp4: 'video/mp4', m4v: 'video/mp4', webm: 'video/webm', mov: 'video/quicktime', mkv: 'video/x-matroska', ogv: 'video/ogg' };
+            return m[ext] || 'video/mp4';
+        }
+
+        // Pakai pemutar video bawaan aplikasi (sama persis dengan submenu Media > Pemutar Video), bukan player browser.
+        function browseOpenInVideoPlayer(e) {
+            const id = 'browse_video_' + Date.now();
+            if (!window.webVideoList) window.webVideoList = [];
+            window.webVideoList.push({
+                id: id, origin: 'phone', name: e.name, folder: 'Penyimpanan HP',
+                size: e.size || 0, duration: 0, type: browseMime(e.name),
+                url: browseViewUrl(e.path), artUrl: browseThumbUrl(e.path)
+            });
+            window.webVideoActiveId = id;
+            if (window.switchTabByName) window.switchTabByName('pemutar_video');
+        }
+
+        // Thumbnail video/audio (preview) dengan fallback ke ikon bila endpoint gagal.
+        function browseTileVisual(e, ic, big) {
+            if (e.dir) return '<i class="bi bi-folder-fill text-warning' + (big ? ' fs-2' : '') + '"></i>';
+            const kind = browseViewKind(browseExt(e.name));
+            if (kind === 'video' || kind === 'audio') {
+                const dim = big ? 'width:78px;height:78px;' : 'width:26px;height:26px;';
+                return '<img src="' + browseThumbUrl(e.path) + '" loading="lazy" data-fb="' + ic + '" onerror="browseThumbFail(this)" alt="" style="' + dim + 'object-fit:cover;border-radius:8px;background:rgba(0,0,0,.06);">';
+            }
+            return '<i class="bi ' + ic + (big ? ' fs-2' : '') + '"></i>';
+        }
+
+        function browseThumbFail(el) {
+            const fb = el.getAttribute('data-fb') || 'bi-file-earmark';
+            const i = document.createElement('i'); i.className = 'bi ' + fb;
+            if (el.parentNode) el.parentNode.replaceChild(i, el);
+        }
 
         function browseOpenSel() {
             hideBrowseCtx();
@@ -1227,7 +1239,7 @@ object TransferFileWebScript {
             const idx = st.entries.findIndex(function (x) { return x.path === st.sel[0]; });
             if (idx < 0) return; const e = st.entries[idx];
             if (e.dir) { fetchBrowseStorage(e.path); return; }
-            browseOpenViewer(idx);
+            browseOpenFile(e);
         }
 
         function browseDownloadSel() {
