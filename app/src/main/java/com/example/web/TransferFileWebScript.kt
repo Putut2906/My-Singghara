@@ -1139,7 +1139,7 @@ object TransferFileWebScript {
                 <button class="btn btn-sm w-100 text-start" style="border-radius:7px;margin-bottom:2px;" onclick="document.getElementById('browseDirInput').click()"><i class="bi bi-folder-symlink me-2"></i>Unggah folder</button>
                 <hr style="margin:4px 0;">
                 <button class="btn btn-sm w-100 text-start" style="border-radius:7px;margin-bottom:2px;" onclick="browseOpenSel()"><i class="bi bi-eye me-2"></i>Buka / Pratinjau</button>
-                <button class="btn btn-sm w-100 text-start" style="border-radius:7px;margin-bottom:2px;" onclick="browseDownloadSel()"><i class="bi bi-download me-2"></i>Unduh</button>
+                <button class="btn btn-sm w-100 text-start" style="border-radius:7px;margin-bottom:2px;" onclick="browseDownloadSel()"><i class="bi bi-download me-2"></i>Unduh / ZIP</button>
                 <hr style="margin:4px 0;">
                 <button class="btn btn-sm w-100 text-start" style="border-radius:7px;margin-bottom:2px;" onclick="browseCopySel()"><i class="bi bi-copy me-2"></i>Salin (Ctrl+C)</button>
                 <button class="btn btn-sm w-100 text-start" style="border-radius:7px;margin-bottom:2px;" onclick="browseCutSel()"><i class="bi bi-scissors me-2"></i>Potong (Ctrl+X)</button>
@@ -1257,10 +1257,31 @@ object TransferFileWebScript {
         function browseDownloadSel() {
             hideBrowseCtx();
             const st = window.transferStorage; if (!st || !st.sel.length) return;
-            const e = st.entries.find(function (x) { return x.path === st.sel[0]; });
-            if (!e) return;
-            if (e.dir) { showTransferNotification('Pilih berkas untuk diunduh.', 'error'); return; }
-            browseDownload(e.path, e.name);
+            const paths = st.sel.slice();
+            if (paths.length === 1) {
+                const e = st.entries.find(function (x) { return x.path === paths[0]; });
+                if (e && !e.dir) { browseDownload(e.path, e.name); return; }
+            }
+            browseZipSel(paths);
+        }
+
+        function browseZipSel(paths) {
+            showTransferNotification('Mengemas ' + paths.length + ' item ke ZIP...', 'info');
+            const url = '/api/browse?action=zip&token=' + encodeURIComponent(browseToken());
+            fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ items: paths }) })
+                .then(function (r) {
+                    if (!r.ok) { return r.json().then(function (j) { throw new Error((j && j.message) ? j.message : 'Gagal'); }).catch(function () { throw new Error('Gagal mengemas ZIP'); }); }
+                    var cd = r.headers.get('Content-Disposition') || '';
+                    var fn = 'MySingghara.zip'; var mm = cd.match(/filename="?([^"]+)"?/); if (mm && mm[1]) fn = mm[1];
+                    return r.blob().then(function (b) { return { b: b, fn: fn }; });
+                })
+                .then(function (res) {
+                    const objUrl = URL.createObjectURL(res.b);
+                    const a = document.createElement('a'); a.href = objUrl; a.download = res.fn; document.body.appendChild(a); a.click();
+                    setTimeout(function () { try { document.body.removeChild(a); URL.revokeObjectURL(objUrl); } catch (e) {} }, 1000);
+                    showTransferNotification('ZIP "' + res.fn + '" berhasil diunduh.', 'success');
+                })
+                .catch(function (err) { showTransferNotification('Gagal membuat ZIP: ' + (err && err.message ? err.message : 'error'), 'error'); });
         }
 
         function showBrowseCtx(x, y) {

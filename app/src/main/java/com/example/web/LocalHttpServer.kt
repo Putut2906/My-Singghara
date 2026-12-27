@@ -4693,7 +4693,65 @@ class LocalHttpServer(
                 }
                 sendJsonResponse(output, JSONObject().put("success", true).put("count", done).put("message", "$done item diproses.").toString())
             }
+            "zip" -> {
+                val obj = try { JSONObject(body) } catch (e: Exception) { JSONObject() }
+                val items = obj.optJSONArray("items") ?: JSONArray()
+                val files = ArrayList<java.io.File>()
+                for (i in 0 until items.length()) {
+                    val f = browseResolve(root, items.optString(i)) ?: continue
+                    if (f.exists()) files.add(f)
+                }
+                if (files.isEmpty()) {
+                    sendJsonResponse(output, JSONObject().put("success", false).put("message", "Tidak ada item valid untuk di-zip.").toString(), 400); return
+                }
+                try {
+                    val zipName = "MySingghara_" + System.currentTimeMillis() + ".zip"
+                    val headers = "HTTP/1.1 200 OK\r\n" +
+                            "Content-Type: application/zip\r\n" +
+                            "Content-Disposition: attachment; filename=\"" + zipName + "\"\r\n" +
+                            "Access-Control-Allow-Origin: *\r\n" +
+                            "Connection: close\r\n\r\n"
+                    output.write(headers.toByteArray(Charsets.UTF_8))
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        val zos = java.util.zip.ZipOutputStream(java.io.BufferedOutputStream(output))
+                        val used = HashSet<String>()
+                        for (f in files) browseZipAdd(zos, f, f.name, used)
+                        zos.finish()
+                        zos.flush()
+                        output.flush()
+                    }
+                } catch (e: Exception) {
+                    e.printStackTrace()
+                }
+            }
             else -> sendJsonResponse(output, JSONObject().put("success", false).put("message", "Aksi tidak dikenal").toString())
+        }
+    }
+
+    // Tambahkan berkas/folder rekursif ke ZipOutputStream dengan penamaan entri unik (anti tabrakan nama).
+    private fun browseZipAdd(zos: java.util.zip.ZipOutputStream, f: java.io.File, entryName: String, used: HashSet<String>) {
+        try {
+            val base = entryName.replace("\\", "/")
+            if (f.isDirectory) {
+                val dirName = if (base.endsWith("/")) base else base + "/"
+                if (used.add(dirName)) {
+                    zos.putNextEntry(java.util.zip.ZipEntry(dirName))
+                    zos.closeEntry()
+                }
+                val kids = f.listFiles() ?: return
+                for (k in kids) if (!k.name.startsWith(".")) browseZipAdd(zos, k, dirName + k.name, used)
+            } else {
+                val name = if (used.add(base)) base else {
+                    val dot = base.lastIndexOf('.')
+                    val slash = base.lastIndexOf('/')
+                    if (dot > slash) base.substring(0, dot) + "_" + System.nanoTime() + base.substring(dot) else base + "_" + System.nanoTime()
+                }
+                zos.putNextEntry(java.util.zip.ZipEntry(name))
+                f.inputStream().use { it.copyTo(zos) }
+                zos.closeEntry()
+            }
+        } catch (e: Exception) {
+            e.printStackTrace()
         }
     }
 
