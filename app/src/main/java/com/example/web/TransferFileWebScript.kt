@@ -1374,8 +1374,9 @@ object TransferFileWebScript {
 
         if (!window._browseKeys) {
             window._browseKeys = true;
-            document.addEventListener('keydown', function (ev) {
-                if (window.transferActiveTab !== 'phone_storage') return;
+        document.addEventListener('keydown', function (ev) {
+            if (typeof currentTab === 'undefined' || currentTab !== 'transfer_file') return;
+            if (window.transferActiveTab !== 'phone_storage') return;
                 const tag = (document.activeElement && document.activeElement.tagName) || '';
                 if (tag === 'INPUT' || tag === 'TEXTAREA') return;
                 const ctrl = ev.ctrlKey || ev.metaKey;

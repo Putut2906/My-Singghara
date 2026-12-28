@@ -4955,7 +4955,7 @@ class LocalHttpServer(
 
                         transferManager.logActivity(
                             title = "Diunduh oleh PC: $fileNameToUse",
-                            desc = "${com.example.transfer.FileTransferManager.formatFileSize(fileLength)} Ã¢â‚¬Â¢ Berhasil ditransfer ke browser PC",
+                            desc = "${com.example.transfer.FileTransferManager.formatFileSize(fileLength)} • Berhasil ditransfer ke browser PC",
                             isIncoming = false
                         )
                         return
@@ -12982,14 +12982,6 @@ class LocalHttpServer(
                 <button class="btn-toggle-menu" id="toggleSidebarBtn" onclick="toggleSidebar()" title="Toggle Menu" aria-label="Toggle Menu">
                     <i class="bi bi-list"></i>
                 </button>
-                <div class="d-flex flex-column">
-                    <div class="d-flex align-items-center gap-2">
-                        <img src="/app-logo-light.png?v=3" alt="My Singghara Logo" width="26" height="26" class="rounded-circle shadow-sm app-brand-logo">
-                        <h5 class="mb-0 fw-bold fs-6 fs-sm-5 text-main">My Singghara</h5>
-                        <span class="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25 rounded-pill d-none d-md-inline" style="font-size: 10px;"><i class="bi bi-globe me-1"></i>mysingghara.com</span>
-                    </div>
-                    <small class="text-secondary d-none d-sm-inline" style="font-size: 11px;">mysingghara.com:8080 Ã¢â‚¬Â¢ Akses Jaringan Lokal 100% Offline</small>
-                </div>
             </div>
             <div class="d-flex align-items-center gap-2">
                 <div class="position-relative d-inline-flex align-items-center">
@@ -20585,7 +20577,7 @@ ${PdfToolsWebScript.getScript(dol)}
 
             const subTitleEl = document.getElementById('notifKalenderSubtitle');
             if (subTitleEl) {
-                subTitleEl.textContent = `${dol}{data.hijriDate || '-'} Ã¢â‚¬Â¢ ${dol}{data.jawaDate || '-'}`;
+                subTitleEl.textContent = `${dol}{data.hijriDate || '-'} • ${dol}{data.jawaDate || '-'}`;
             }
 
             const holidayTodaySection = document.getElementById('notifHolidayTodaySection');
@@ -20627,7 +20619,7 @@ ${PdfToolsWebScript.getScript(dol)}
                 if (hasOngoing) {
                     ongoingSection.style.display = 'flex';
                     if (ongoingTitle) ongoingTitle.textContent = data.ongoingJadwal.kegiatan || '-';
-                    if (ongoingSubtitle) ongoingSubtitle.textContent = `Pukul ${dol}{data.ongoingJadwal.waktu} Ã¢â‚¬Â¢ Kategori: ${dol}{data.ongoingJadwal.kategori}`;
+                    if (ongoingSubtitle) ongoingSubtitle.textContent = `Pukul ${dol}{data.ongoingJadwal.waktu} • Kategori: ${dol}{data.ongoingJadwal.kategori}`;
                 } else {
                     ongoingSection.style.display = 'none';
                 }
@@ -20992,7 +20984,7 @@ ${PdfToolsWebScript.getScript(dol)}
                                     <button type="button" class="btn btn-sm btn-link text-decoration-none p-0 fw-semibold text-primary" id="btnMarkAllRead" onclick="markAllNotificationsRead()" style="font-size: 11.5px;">
                                         <i class="bi bi-check2-all me-1"></i> Baca Semua
                                     </button>
-                                    <span class="text-muted small">Ã¢â‚¬Â¢</span>
+                                    <span class="text-muted small">•</span>
                                     <button type="button" class="btn btn-sm btn-link text-decoration-none p-0 fw-semibold text-danger" onclick="clearAllNotifications()" style="font-size: 11.5px;">
                                         <i class="bi bi-trash me-1"></i> Bersihkan
                                     </button>
@@ -21018,7 +21010,7 @@ ${PdfToolsWebScript.getScript(dol)}
                                 <div id="notifHolidayTodayCard" style="display: none;" class="p-3 rounded-3" style="background: rgba(220, 38, 38, 0.1); border: 1px solid rgba(220, 38, 38, 0.35);">
                                     <div class="d-flex align-items-center gap-3">
                                         <div class="rounded-circle d-flex align-items-center justify-content-center" style="width: 36px; height: 36px; background: #DC2626; color: #ffffff; flex-shrink: 0;">
-                                            <span style="font-size: 16px;">Ã°Å¸â€Â´</span>
+                                            <span style="font-size: 16px;"><i class="bi bi-flag-fill" style="font-size:16px;"></i></span>
                                         </div>
                                         <div class="d-flex flex-column">
                                             <span style="font-size: 10px; font-weight: 800; color: #DC2626; letter-spacing: 0.5px;">HARI LIBUR NASIONAL</span>
@@ -21071,7 +21063,7 @@ ${PdfToolsWebScript.getScript(dol)}
                             <!-- Jadwal Sedang Berlangsung (jika ada) -->
                             <div id="notifOngoingJadwalSection" style="display: none;" class="d-flex flex-column gap-2">
                                 <hr class="my-1 border-secondary border-opacity-25">
-                                <h6 class="fw-bold mb-1 text-primary small">Jadwal Sedang Berlangsung Ã°Å¸â€¢â€™</h6>
+                                <h6 class="fw-bold mb-1 text-primary small">Jadwal Sedang Berlangsung •</h6>
                                 <div class="p-3 rounded-3" style="background: rgba(14, 165, 233, 0.12); border: 1px solid rgba(14, 165, 233, 0.35);">
                                     <div class="d-flex align-items-center gap-3">
                                         <div class="rounded-circle d-flex align-items-center justify-content-center" style="width: 38px; height: 38px; background: #0284c7; color: #ffffff; flex-shrink: 0;">

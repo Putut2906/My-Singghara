@@ -480,7 +480,7 @@ fun ReceivedFromPcSection(
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
                                 Text(
-                                    text = "${item.formattedSize} â€¢ Diterima ${FileTransferManager.formatTimestamp(item.timestamp)}",
+                                    text = "${item.formattedSize} • Diterima ${FileTransferManager.formatTimestamp(item.timestamp)}",
                                     fontSize = 11.sp,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -1424,14 +1424,14 @@ private fun P2pJobRow(job: com.example.transfer.P2pJob) {
         if (job.state == "error") {
             Text(job.message.ifBlank { "Gagal" }, fontSize = 10.sp, color = MaterialTheme.colorScheme.error)
         } else if (job.state == "done") {
-            Text("Selesai â€¢ ${FileTransferManager.formatFileSize(job.totalBytes)}", fontSize = 10.sp, color = MaterialTheme.colorScheme.primary)
+            Text("Selesai • ${FileTransferManager.formatFileSize(job.totalBytes)}", fontSize = 10.sp, color = MaterialTheme.colorScheme.primary)
         } else {
             LinearProgressIndicator(
                 progress = { if (job.totalBytes > 0) job.percent / 100f else 0f },
                 modifier = Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(3.dp))
             )
             Text(
-                text = "${job.percent}% â€¢ ${FileTransferManager.formatFileSize(job.doneBytes)} / ${FileTransferManager.formatFileSize(job.totalBytes)}",
+                text = "${job.percent}% • ${FileTransferManager.formatFileSize(job.doneBytes)} / ${FileTransferManager.formatFileSize(job.totalBytes)}",
                 fontSize = 10.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
