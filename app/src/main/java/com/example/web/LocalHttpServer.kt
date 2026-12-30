@@ -9694,6 +9694,43 @@ class LocalHttpServer(
             }
         }
 
+        /* === Block Puzzle: compact single-column (stats + tray under title, no scroll) === */
+        .puzzle-game-wrapper { max-width: 560px; }
+        .block-topbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+        .block-title { min-width: 0; }
+        .block-title h4 { font-size: clamp(15px, 3.2vw, 19px); margin: 0; }
+        .block-title small { font-size: 11px; }
+        .block-controls { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+        .block-quickbar { display: flex; flex-wrap: wrap; align-items: stretch; gap: 8px; margin-bottom: 8px; }
+        .block-stats { display: flex; gap: 6px; flex: 1 1 260px; min-width: 0; }
+        .block-stat { flex: 1 1 0; min-width: 0; background: rgba(0,0,0,0.22); border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; padding: 5px 7px; display: flex; flex-direction: column; justify-content: center; }
+        .block-stat-high { border-color: rgba(251,192,45,0.35); }
+        .block-stat-score { border-color: rgba(0,188,212,0.35); }
+        .block-stat-top { display: flex; align-items: center; gap: 4px; font-size: 8.5px; font-weight: 700; text-transform: uppercase; color: rgba(255,255,255,0.55); }
+        .block-stat-top i { font-size: 10px; }
+        .block-stat-top .badge { background: rgba(0,188,212,0.2); color: #81D4FA; border: 1px solid #00BCD4; font-size: 8px; padding: 1px 4px; margin-left: auto; }
+        .block-stat-val { font-size: 16px; font-weight: 800; line-height: 1.2; text-align: right; margin-top: 1px; }
+        .block-stat-foot { display: flex; justify-content: space-between; font-size: 8px; color: rgba(255,255,255,0.55); margin-top: 2px; }
+        .block-boosters { display: flex; gap: 6px; flex: 0 0 auto; }
+        .block-boosters .puzzle-booster-btn { width: 58px; height: 48px; gap: 1px; }
+        .block-boosters .puzzle-booster-btn span { font-size: 8px; margin-top: 1px; }
+        .block-trayrow { background: #14303B; border: 1.5px solid #285664; border-radius: 14px; padding: 6px 8px; margin-bottom: 10px; }
+        .block-tray-head { display: flex; align-items: center; gap: 5px; font-size: 9px; font-weight: 700; text-transform: uppercase; color: rgba(255,255,255,0.6); margin-bottom: 5px; }
+        .block-tray-head i { color: #4DD0E1; }
+        .block-trayrow .puzzle-pieces-tray { flex-direction: row; justify-content: space-around; align-items: stretch; gap: 8px; }
+        .block-trayrow .puzzle-tray-card { flex: 1 1 0; min-height: 84px; max-height: 104px; }
+        .block-pause-overlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 60; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 12px; background: rgba(19,38,47,0.94); border-radius: 18px; }
+        .block-mode-banner { position: relative; z-index: 5; }
+        .puzzle-board-container { max-width: min(520px, calc(100vh - 360px)); }
+        @media (max-width: 767.98px) {
+            .puzzle-game-wrapper { max-width: 520px; }
+            .block-stats { flex: 1 1 100%; }
+            .block-boosters { flex: 1 1 100%; justify-content: space-between; }
+            .block-boosters .puzzle-booster-btn { flex: 1 1 0; width: auto; }
+            .block-trayrow .puzzle-tray-card { min-height: 72px !important; max-height: 92px !important; }
+            .puzzle-board-container { max-width: 100% !important; }
+        }
+
         /* Pull To Refresh Indicator */
         #pullToRefreshIndicator {
             position: fixed;
@@ -16452,185 +16489,70 @@ ${PdfToolsWebScript.getScript(dol)}
 
             let html = `
                 <div class="puzzle-game-wrapper">
-                    <!-- MAIN RESPONSIVE 3-COLUMN / STACKED LAYOUT: 
-                         COLUMN 1: STATS & BOOSTERS (HORIZONTAL GRID ON MOBILE, COMPACT VERTICAL CARD ON DESKTOP)
-                         COLUMN 2: 8x8 BOARD & GAMEPLAY AREA
-                         COLUMN 3: BLOCKS TRAY (HORIZONTAL ROW ON MOBILE, COMPACT VERTICAL COLUMN ON DESKTOP)
-                    -->
-                    <div class="row g-2 g-md-3 justify-content-center align-items-stretch">
-                        <!-- COLUMN 1: STATS & BOOSTERS CARD -->
-                        <div class="col-12 col-md-3 puzzle-stats-col d-flex flex-column">
-                            <div class="puzzle-stats-card p-2.5 d-flex flex-column justify-content-between h-100" style="border-radius: 16px;">
-                                <!-- TOP SECTION: HEADER & STATS -->
-                                <div>
-                                    <!-- HEADER BADGE -->
-                                    <div class="d-flex align-items-center justify-content-between pb-1 mb-2 border-bottom border-white border-opacity-10">
-                                        <span class="fw-bold text-warning d-flex align-items-center gap-1" style="font-size: 10px;">
-                                            <i class="bi bi-bar-chart-fill"></i> STATISTIK
-                                        </span>
-                                        <span class="badge bg-dark bg-opacity-50 text-white-50 px-1 py-0.5" style="font-size: 8px;">8x8 JEWEL</span>
-                                    </div>
+                    <!-- TOPBAR: title + controls -->
+                    <div class="block-topbar">
+                        <div class="block-title flex-grow-1">
+                            <h4 class="fw-bold mb-0 text-success d-flex align-items-center gap-1.5">
+                                <i class="bi bi-grid-fill" style="color: #4CAF50;"></i> Block Puzzle Classic
+                            </h4>
+                            <small class="text-white-50">Susun balok 8x8, eliminasi baris &amp; kolom!</small>
+                        </div>
+                        <div class="block-controls">
+                            <button class="btn btn-sm ${dol}{window.puzzleSoundEnabled ? 'btn-outline-success' : 'btn-outline-secondary'} rounded-circle d-flex align-items-center justify-content-center" style="width: 32px; height: 32px; padding: 0;" onclick="togglePuzzleSound()" title="Efek Suara">
+                                <i class="bi ${dol}{window.puzzleSoundEnabled ? 'bi-volume-up-fill' : 'bi-volume-mute-fill'}" style="font-size: 14px;"></i>
+                            </button>
+                            <button class="btn btn-sm ${dol}{window.puzzleMusicEnabled ? 'btn-outline-warning' : 'btn-outline-secondary'} rounded-circle d-flex align-items-center justify-content-center" style="width: 32px; height: 32px; padding: 0;" onclick="togglePuzzleMusic()" title="Musik Latar">
+                                <i class="bi ${dol}{window.puzzleMusicEnabled ? 'bi-music-note-beamed' : 'bi-music-note'}" style="font-size: 14px;"></i>
+                            </button>
+                            <button class="btn btn-sm btn-outline-info rounded-circle d-flex align-items-center justify-content-center" style="width: 32px; height: 32px; padding: 0;" onclick="togglePuzzlePause()" title="Jeda Permainan">
+                                <i class="bi ${dol}{window.puzzleIsPaused ? 'bi-play-circle' : 'bi-pause-circle'}" style="font-size: 14px;"></i>
+                            </button>
+                            <button class="btn btn-sm btn-outline-danger rounded-circle d-flex align-items-center justify-content-center" style="width: 32px; height: 32px; padding: 0;" onclick="restartBlockPuzzle()" title="Mulai Ulang Game">
+                                <i class="bi bi-arrow-clockwise" style="font-size: 14px;"></i>
+                            </button>
+                        </div>
+                    </div>
 
-                                    <!-- 3 STATS BOXES -->
-                                    <div class="puzzle-stats-grid mb-2">
-                                        <!-- 1. REKOR TERTINGGI -->
-                                        <div class="p-1.5 px-2 rounded-2" style="background: rgba(0,0,0,0.22); border: 1px solid rgba(251, 192, 45, 0.3);">
-                                            <div class="d-flex align-items-center gap-1 mb-0.5">
-                                                <div class="rounded-circle d-flex align-items-center justify-content-center flex-shrink-0" style="width: 20px; height: 20px; background: rgba(251, 192, 45, 0.18); border: 1px solid #FBC02D;">
-                                                    <i class="bi bi-trophy-fill text-warning" style="font-size: 9.5px;"></i>
-                                                </div>
-                                                <small class="text-white-50 text-truncate" style="font-size: 8.5px; font-weight: 700; text-transform: uppercase;">Rekor</small>
-                                            </div>
-                                            <h4 class="fw-black text-warning mb-0 text-end pe-1" id="puzzleHighScoreText" style="font-size: 17px; letter-spacing: -0.5px; line-height: 1.2;">${dol}{window.puzzleHighScore}</h4>
-                                        </div>
-
-                                        <!-- 2. SKOR SEKARANG -->
-                                        <div class="p-1.5 px-2 rounded-2" style="background: rgba(0,0,0,0.22); border: 1px solid rgba(0, 188, 212, 0.3);">
-                                            <div class="d-flex align-items-center gap-1 mb-0.5">
-                                                <div class="rounded-circle d-flex align-items-center justify-content-center flex-shrink-0" style="width: 20px; height: 20px; background: rgba(0, 188, 212, 0.18); border: 1px solid #00BCD4;">
-                                                    <i class="bi bi-lightning-charge-fill" style="color: #81D4FA; font-size: 9.5px;"></i>
-                                                </div>
-                                                <small class="text-white-50 text-truncate" style="font-size: 8.5px; font-weight: 700; text-transform: uppercase;">Skor</small>
-                                            </div>
-                                            <h4 class="fw-black mb-0 text-end pe-1" style="color: #81D4FA; font-size: 17px; letter-spacing: -0.5px; line-height: 1.2;" id="puzzleScoreText">${dol}{window.puzzleScore}</h4>
-                                        </div>
-
-                                        <!-- 3. PROGRESS TARGET -->
-                                        <div class="p-1.5 px-2 rounded-2" style="background: rgba(0,0,0,0.22); border: 1px solid rgba(255, 255, 255, 0.1);">
-                                            <div class="d-flex justify-content-between align-items-center mb-1">
-                                                <small class="text-white-50 fw-bold text-truncate" style="font-size: 8px; text-transform: uppercase;">Target</small>
-                                                <span class="badge" id="puzzleProgressPercentText" style="background: rgba(0, 188, 212, 0.2); color: #81D4FA; border: 1px solid #00BCD4; font-size: 8px; padding: 1px 3.5px;">${dol}{milestone.percent}%</span>
-                                            </div>
-                                            <div class="puzzle-progress-bar mb-1" style="height: 4.5px; background: rgba(0,0,0,0.45); border-radius: 4px; overflow: hidden; border: 1px solid rgba(255,255,255,0.08);">
-                                                <div class="puzzle-progress-fill" id="puzzleProgressFillBar" style="width: ${dol}{milestone.percent}%; height: 100%; background: linear-gradient(90deg, #00BCD4, #4CAF50); border-radius: 4px; transition: width 0.3s ease;"></div>
-                                            </div>
-                                            <div class="d-flex justify-content-between text-white-50" style="font-size: 8px;">
-                                                <span id="puzzleCurrentScoreStatText">${dol}{window.puzzleScore}</span>
-                                                <span id="puzzleTargetScoreText" style="color: #81D4FA; font-weight: 600;">Tgt: ${dol}{milestone.nextMilestone}</span>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-
-                                <!-- BOTTOM SECTION: 4 BOOSTER ITEM / POWER-UPS -->
-                                <div class="pt-1.5 border-top border-white border-opacity-10">
-                                    <div class="d-flex align-items-center justify-content-between mb-1 px-0.5">
-                                        <small class="text-white-50 fw-bold" style="font-size: 8px; text-transform: uppercase; letter-spacing: 0.5px;">Booster Power-Up</small>
-                                        <span class="badge bg-dark bg-opacity-50 text-white-50" style="font-size: 7px;">Item</span>
-                                    </div>
-                                    <div class="puzzle-booster-grid">
-                                        <button class="btn puzzle-booster-btn w-100 p-1.5 d-flex flex-column align-items-center justify-content-center position-relative" onclick="usePuzzleRotate()" title="Putar 90 Derajat Balok yang Dipilih">
-                                            <i class="bi bi-arrow-repeat text-warning" style="font-size: 13px;"></i>
-                                            <span style="font-size: 8px; margin-top: 1px;">Putar</span>
-                                            <span class="badge rounded-pill bg-warning text-dark position-absolute top-0 end-0 m-0.5" id="puzzleBoosterRotateCount" style="font-size: 7px; padding: 1px 3px;">${dol}{window.puzzleBoosters.rotate}</span>
-                                        </button>
-                                        <button class="btn puzzle-booster-btn ${dol}{window.puzzleActiveMode === 'singleClear' ? 'active' : ''} w-100 p-1.5 d-flex flex-column align-items-center justify-content-center position-relative" onclick="usePuzzleSingleClear()" title="Hapus 1 Balok di Kotak Papan">
-                                            <i class="bi bi-eraser-fill text-info" style="font-size: 13px;"></i>
-                                            <span style="font-size: 8px; margin-top: 1px;">Hapus 1x1</span>
-                                            <span class="badge rounded-pill bg-info text-dark position-absolute top-0 end-0 m-0.5" id="puzzleBoosterClearCount" style="font-size: 7px; padding: 1px 3px;">${dol}{window.puzzleBoosters.clear}</span>
-                                        </button>
-                                        <button class="btn puzzle-booster-btn ${dol}{window.puzzleActiveMode === 'hammer' ? 'active' : ''} w-100 p-1.5 d-flex flex-column align-items-center justify-content-center position-relative" onclick="usePuzzleHammer()" title="Palu: Hancurkan Area 3x3">
-                                            <i class="bi bi-hammer text-danger" style="font-size: 13px;"></i>
-                                            <span style="font-size: 8px; margin-top: 1px;">Palu 3x3</span>
-                                            <span class="badge rounded-pill bg-danger text-white position-absolute top-0 end-0 m-0.5" id="puzzleBoosterHammerCount" style="font-size: 7px; padding: 1px 3px;">${dol}{window.puzzleBoosters.hammer}</span>
-                                        </button>
-                                    </div>
-                                </div>
+                    <!-- QUICKBAR: compact stats + boosters -->
+                    <div class="block-quickbar">
+                        <div class="block-stats">
+                            <div class="block-stat block-stat-high">
+                                <div class="block-stat-top"><i class="bi bi-trophy-fill text-warning"></i><span>Rekor</span></div>
+                                <div class="block-stat-val text-warning" id="puzzleHighScoreText">${dol}{window.puzzleHighScore}</div>
+                            </div>
+                            <div class="block-stat block-stat-score">
+                                <div class="block-stat-top"><i class="bi bi-lightning-charge-fill" style="color: #81D4FA;"></i><span>Skor</span></div>
+                                <div class="block-stat-val" style="color: #81D4FA;" id="puzzleScoreText">${dol}{window.puzzleScore}</div>
+                            </div>
+                            <div class="block-stat block-stat-target">
+                                <div class="block-stat-top"><span>Target</span><span class="badge" id="puzzleProgressPercentText">${dol}{milestone.percent}%</span></div>
+                                <div class="puzzle-progress-bar" style="height: 5px;"><div class="puzzle-progress-fill" id="puzzleProgressFillBar" style="width: ${dol}{milestone.percent}%;"></div></div>
+                                <div class="block-stat-foot"><span id="puzzleCurrentScoreStatText">${dol}{window.puzzleScore}</span><span id="puzzleTargetScoreText" style="color: #81D4FA;">Tgt ${dol}{milestone.nextMilestone}</span></div>
                             </div>
                         </div>
-
-                        <!-- CENTER COLUMN: PUZZLE BOARD & GAMEPLAY AREA -->
-                        <div class="col-12 col-md-6 puzzle-board-col d-flex flex-column align-items-center">
-                            <div class="card card-custom p-2 p-md-3 position-relative h-100 w-100 d-flex flex-column justify-content-center align-items-center" style="border-radius: 18px;">
-                                
-                                <!-- CENTER TITLE & CONTROLS (DIATAS PAPAN GAME) -->
-                                <div class="d-flex align-items-center justify-content-between w-100 mb-2 px-1">
-                                    <div class="d-none d-sm-block" style="width: 76px;"></div>
-                                    <div class="text-center flex-grow-1">
-                                        <h4 class="fw-bold mb-0 text-success d-flex align-items-center justify-content-center gap-1.5" style="font-size: clamp(16px, 4vw, 20px);">
-                                            <i class="bi bi-grid-fill" style="color: #4CAF50;"></i> Block Puzzle Classic
-                                        </h4>
-                                        <small class="text-white-50" style="font-size: 11px;">Susun balok 8x8, eliminasi baris &amp; kolom!</small>
-                                    </div>
-                                    <div class="d-flex align-items-center justify-content-end gap-1.5" style="min-width: 76px;">
-                                        <button class="btn btn-sm ${dol}{window.puzzleSoundEnabled ? 'btn-outline-success' : 'btn-outline-secondary'} rounded-circle d-flex align-items-center justify-content-center" style="width: 32px; height: 32px; padding: 0;" onclick="togglePuzzleSound()" title="Efek Suara">
-                                            <i class="bi ${dol}{window.puzzleSoundEnabled ? 'bi-volume-up-fill' : 'bi-volume-mute-fill'}" style="font-size: 14px;"></i>
-                                        </button>
-                                        <button class="btn btn-sm ${dol}{window.puzzleMusicEnabled ? 'btn-outline-warning' : 'btn-outline-secondary'} rounded-circle d-flex align-items-center justify-content-center" style="width: 32px; height: 32px; padding: 0;" onclick="togglePuzzleMusic()" title="Musik Latar">
-                                            <i class="bi ${dol}{window.puzzleMusicEnabled ? 'bi-music-note-beamed' : 'bi-music-note'}" style="font-size: 14px;"></i>
-                                        </button>
-                                        <button class="btn btn-sm btn-outline-info rounded-circle d-flex align-items-center justify-content-center" style="width: 32px; height: 32px; padding: 0;" onclick="togglePuzzlePause()" title="Jeda Permainan">
-                                            <i class="bi ${dol}{window.puzzleIsPaused ? 'bi-play-circle' : 'bi-pause-circle'}" style="font-size: 14px;"></i>
-                                        </button>
-                                        <button class="btn btn-sm btn-outline-danger rounded-circle d-flex align-items-center justify-content-center" style="width: 32px; height: 32px; padding: 0;" onclick="restartBlockPuzzle()" title="Mulai Ulang Game">
-                                            <i class="bi bi-arrow-clockwise" style="font-size: 14px;"></i>
-                                        </button>
-                                    </div>
-                                </div>
-
-                                <!-- COMBO TOAST OVERLAY -->
-                                <div id="puzzleComboToast" class="puzzle-combo-toast"></div>
-                                ${dol}{window.puzzleIsPaused ? `                                    <div class="position-absolute top-0 start-0 w-100 h-100 d-flex flex-column align-items-center justify-content-center text-center px-3" style="z-index: 60; background: rgba(19, 38, 47, 0.94); border-radius: 18px;">                                        <i class="bi bi-pause-circle-fill mb-2" style="font-size: 44px; color: #81D4FA;"></i>                                        <h5 class="fw-bold text-white mb-2">PERMAINAN JEDA</h5>                                        <p class="small text-white-50 mb-3" style="max-width: 300px;">Layar terkunci atau Anda beralih aplikasi. Progress permainan Anda telah disimpan dengan aman.</p>                                        <button class="btn btn-brand btn-sm w-100 mb-2 fw-bold" onclick="togglePuzzlePause()">Lanjutkan</button>                                        <button class="btn btn-outline-info btn-sm w-100 mb-2" onclick="restartBlockPuzzle(true)">Mulai Ulang</button>                                        <button class="btn btn-outline-light btn-sm w-100" onclick="exitBlockPuzzle()">Keluar Game</button>                                    </div>` : ''}
-
-                                <!-- FIREWORKS CANVAS -->
-                                <canvas id="puzzleFireworksCanvas" width="500" height="500" class="position-absolute top-0 start-0 w-100 h-100 pointer-events-none" style="z-index: 50; display: none;"></canvas>
-
-                                <!-- MODE INDICATOR BANNER IF POWERUP ACTIVE -->
-                                ${dol}{window.puzzleActiveMode === 'singleClear' ? `
-                                    <div class="alert alert-info py-1 px-2.5 mb-2 d-flex align-items-center justify-content-between rounded-pill small w-100" style="font-size: 11px;">
-                                        <span><i class="bi bi-eraser-fill me-1 fs-6"></i> <strong>Hapus 1x1:</strong> Klik 1 balok pada kotak papan!</span>
-                                        <button class="btn btn-sm btn-link text-dark p-0 fw-bold" onclick="cancelPuzzlePowerup()">Batal</button>
-                                    </div>
-                                ` : ''}
-
-                                ${dol}{window.puzzleActiveMode === 'hammer' ? `
-                                    <div class="alert alert-warning py-1 px-2.5 mb-2 d-flex align-items-center justify-content-between rounded-pill small w-100" style="font-size: 11px;">
-                                        <span><i class="bi bi-hammer me-1 fs-6"></i> <strong>Palu 3x3:</strong> Klik kotak di papan untuk hancurkan 3x3!</span>
-                                        <button class="btn btn-sm btn-link text-dark p-0 fw-bold" onclick="cancelPuzzlePowerup()">Batal</button>
-                                    </div>
-                                ` : ''}
-
-                                <!-- 8x8 BOARD GRID (Identical Deep Slate Jewel Theme) -->
-                                <div class="puzzle-board-container mx-auto" 
-                                     id="puzzleBoardContainer">
-                                    <div class="puzzle-grid" id="puzzleBoardGrid">
-                    `;
-
-                    for (let r = 0; r < 8; r++) {
-                        for (let c = 0; c < 8; c++) {
-                            const colorIdx = window.puzzleBoard[r][c];
-                            const filled = colorIdx !== 0;
-                            const bgCol = filled ? (window.PUZZLE_COLORS[colorIdx] || '#2C5E6A') : '';
-                            
-                            html += `
-                                <div class="puzzle-cell ${dol}{filled ? 'puzzle-cell-filled' : 'puzzle-cell-empty'}"
-                                     id="puzzle-cell-${dol}{r}-${dol}{c}"
-                                     data-r="${dol}{r}" data-c="${dol}{c}"
-                                     onclick="handlePuzzleCellClick(${dol}{r}, ${dol}{c})">
-                                    ${dol}{filled ? getJewelBlockSvg(bgCol) : ''}
-                                </div>
-                            `;
-                        }
-                    }
-
-                    html += `
-                                    </div>
-                                </div>
-                            </div>
+                        <div class="block-boosters">
+                            <button class="btn puzzle-booster-btn d-flex flex-column align-items-center justify-content-center position-relative" onclick="usePuzzleRotate()" title="Putar 90 Derajat Balok yang Dipilih">
+                                <i class="bi bi-arrow-repeat text-warning" style="font-size: 14px;"></i>
+                                <span>Putar</span>
+                                <span class="badge rounded-pill bg-warning text-dark position-absolute top-0 end-0" id="puzzleBoosterRotateCount" style="font-size: 7px; padding: 1px 3px;">${dol}{window.puzzleBoosters.rotate}</span>
+                            </button>
+                            <button class="btn puzzle-booster-btn ${dol}{window.puzzleActiveMode === 'singleClear' ? 'active' : ''} d-flex flex-column align-items-center justify-content-center position-relative" onclick="usePuzzleSingleClear()" title="Hapus 1 Balok di Kotak Papan">
+                                <i class="bi bi-eraser-fill text-info" style="font-size: 14px;"></i>
+                                <span>Hapus 1x1</span>
+                                <span class="badge rounded-pill bg-info text-dark position-absolute top-0 end-0" id="puzzleBoosterClearCount" style="font-size: 7px; padding: 1px 3px;">${dol}{window.puzzleBoosters.clear}</span>
+                            </button>
+                            <button class="btn puzzle-booster-btn ${dol}{window.puzzleActiveMode === 'hammer' ? 'active' : ''} d-flex flex-column align-items-center justify-content-center position-relative" onclick="usePuzzleHammer()" title="Palu: Hancurkan Area 3x3">
+                                <i class="bi bi-hammer text-danger" style="font-size: 14px;"></i>
+                                <span>Palu 3x3</span>
+                                <span class="badge rounded-pill bg-danger text-white position-absolute top-0 end-0" id="puzzleBoosterHammerCount" style="font-size: 7px; padding: 1px 3px;">${dol}{window.puzzleBoosters.hammer}</span>
+                            </button>
                         </div>
+                    </div>
 
-                        <!-- RIGHT COLUMN: BLOCKS TRAY (KARTU BLOCK) -->
-                        <div class="col-12 col-md-3 puzzle-tray-col d-flex flex-column">
-                            <div class="puzzle-tray-container p-2.5 d-flex flex-column justify-content-between h-100 w-100" id="puzzleTrayArea" style="border-radius: 16px;">
-                                <div class="d-flex align-items-center justify-content-between pb-1 border-bottom border-white border-opacity-10 w-100 px-1">
-                                    <span class="fw-bold text-info d-flex align-items-center gap-1" style="font-size: 10px;">
-                                        <i class="bi bi-boxes"></i> PILIHAN BALOK
-                                    </span>
-                                    <span class="badge bg-dark bg-opacity-50 text-white-50 px-1 py-0.5" style="font-size: 8px;">3 OPSI</span>
-                                </div>
-
-                                <div class="puzzle-pieces-tray my-2" id="puzzlePiecesTray">
-                    `;
+                    <!-- TRAY: pilihan balok (compact horizontal) -->
+                    <div class="block-trayrow" id="puzzleTrayArea">
+                        <div class="block-tray-head"><i class="bi bi-boxes"></i> Pilihan Balok</div>
+                        <div class="puzzle-pieces-tray" id="puzzlePiecesTray">`;
 
                     window.puzzleCandidates.forEach((cand, idx) => {
                         const isSelected = (window.puzzleSelectedCandIdx === idx);
@@ -16645,12 +16567,46 @@ ${PdfToolsWebScript.getScript(dol)}
                     });
 
                     html += `
-                                </div>
+                        </div>
+                    </div>
 
-                                <small class="text-white-50 text-center d-block mt-0.5" style="font-size: 8.5px; opacity: 0.7;">
-                                    <i class="bi bi-arrows-move me-0.5"></i> Drag / klik ke papan
-                                </small>
+                    <!-- BOARD -->
+                    <div class="puzzle-board-container mx-auto" id="puzzleBoardContainer">
+                        <div id="puzzleComboToast" class="puzzle-combo-toast"></div>
+                        ${dol}{window.puzzleIsPaused ? `                            <div class="block-pause-overlay">                                <i class="bi bi-pause-circle-fill mb-2" style="font-size: 40px; color: #81D4FA;"></i>                                <h5 class="fw-bold text-white mb-2">PERMAINAN JEDA</h5>                                <p class="small text-white-50 mb-3" style="max-width: 280px;">Layar terkunci atau Anda beralih aplikasi. Progress tersimpan aman.</p>                                <button class="btn btn-brand btn-sm mb-2 fw-bold px-4" onclick="togglePuzzlePause()">Lanjutkan</button>                                <button class="btn btn-outline-info btn-sm mb-2 px-3" onclick="restartBlockPuzzle(true)">Mulai Ulang</button>                                <button class="btn btn-outline-light btn-sm px-3" onclick="exitBlockPuzzle()">Keluar Game</button>                            </div>` : ''}
+                        <canvas id="puzzleFireworksCanvas" width="500" height="500" class="position-absolute top-0 start-0 w-100 h-100 pointer-events-none" style="z-index: 50; display: none;"></canvas>
+                        ${dol}{window.puzzleActiveMode === 'singleClear' ? `
+                            <div class="alert alert-info py-1 px-2 mb-1 d-flex align-items-center justify-content-between rounded-pill block-mode-banner" style="font-size: 11px;">
+                                <span><i class="bi bi-eraser-fill me-1"></i> <strong>Hapus 1x1:</strong> Klik 1 balok pada papan!</span>
+                                <button class="btn btn-sm btn-link text-dark p-0 fw-bold" onclick="cancelPuzzlePowerup()">Batal</button>
                             </div>
+                        ` : ''}
+                        ${dol}{window.puzzleActiveMode === 'hammer' ? `
+                            <div class="alert alert-warning py-1 px-2 mb-1 d-flex align-items-center justify-content-between rounded-pill block-mode-banner" style="font-size: 11px;">
+                                <span><i class="bi bi-hammer me-1"></i> <strong>Palu 3x3:</strong> Klik kotak di papan!</span>
+                                <button class="btn btn-sm btn-link text-dark p-0 fw-bold" onclick="cancelPuzzlePowerup()">Batal</button>
+                            </div>
+                        ` : ''}
+                        <div class="puzzle-grid" id="puzzleBoardGrid">
+                    `;
+
+                    for (let r = 0; r < 8; r++) {
+                        for (let c = 0; c < 8; c++) {
+                            const colorIdx = window.puzzleBoard[r][c];
+                            const filled = colorIdx !== 0;
+                            const bgCol = filled ? (window.PUZZLE_COLORS[colorIdx] || '#2C5E6A') : '';
+                            html += `
+                                <div class="puzzle-cell ${dol}{filled ? 'puzzle-cell-filled' : 'puzzle-cell-empty'}"
+                                     id="puzzle-cell-${dol}{r}-${dol}{c}"
+                                     data-r="${dol}{r}" data-c="${dol}{c}"
+                                     onclick="handlePuzzleCellClick(${dol}{r}, ${dol}{c})">
+                                    ${dol}{filled ? getJewelBlockSvg(bgCol) : ''}
+                                </div>
+                            `;
+                        }
+                    }
+
+                    html += `
                         </div>
                     </div>
                 </div>
