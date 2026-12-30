@@ -9695,7 +9695,7 @@ class LocalHttpServer(
         }
 
         /* === Block Puzzle: compact single-column (stats + tray under title, no scroll) === */
-        .puzzle-game-wrapper { max-width: 560px; }
+        .puzzle-game-wrapper { max-width: min(560px, calc(100vh - 340px)); }
         .block-topbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
         .block-title { min-width: 0; }
         .block-title h4 { font-size: clamp(15px, 3.2vw, 19px); margin: 0; }
@@ -9721,7 +9721,19 @@ class LocalHttpServer(
         .block-trayrow .puzzle-tray-card { flex: 1 1 0; min-height: 84px; max-height: 104px; }
         .block-pause-overlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 60; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 12px; background: rgba(19,38,47,0.94); border-radius: 18px; }
         .block-mode-banner { position: relative; z-index: 5; }
-        .puzzle-board-container { max-width: min(520px, calc(100vh - 360px)); }
+        .puzzle-board-container { max-width: 100%; }
+        /* Mode terang: kartu Statistik & Pilihan Balok + shadow agar tidak menyatu dengan tema */
+        [data-theme="light"] .block-stat, :root:not([data-theme="dark"]):not(.dark) .block-stat {
+            background: #16323C;
+            border-color: rgba(44,94,106,0.65);
+            box-shadow: 0 4px 12px rgba(0,0,0,0.22);
+        }
+        [data-theme="light"] .block-boosters .puzzle-booster-btn, :root:not([data-theme="dark"]):not(.dark) .block-boosters .puzzle-booster-btn {
+            box-shadow: 0 3px 9px rgba(0,0,0,0.20);
+        }
+        [data-theme="light"] .block-trayrow, :root:not([data-theme="dark"]):not(.dark) .block-trayrow {
+            box-shadow: 0 6px 18px rgba(0,0,0,0.26);
+        }
         @media (max-width: 767.98px) {
             .puzzle-game-wrapper { max-width: 520px; }
             .block-stats { flex: 1 1 100%; }
