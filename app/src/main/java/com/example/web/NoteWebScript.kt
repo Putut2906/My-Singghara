@@ -74,7 +74,7 @@ object NoteWebScript {
             { name: "Istirahat & Tidur", color: "#455A64", icon: "bi-moon-stars-fill", activities: ["Bangun tidur", "Tidur siang", "Tidur malam", "Bersantai", "Rebahan"] }
         ];
 
-        const JADWAL_DAYS = ["Setiap Hari", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu"];
+        const JADWAL_DAYS = ["Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu"];
 
         function getJadwalCatConfig(catName) {
             const found = JADWAL_CATEGORIES.find(c => c.name.toLowerCase() === (catName || '').toLowerCase());
@@ -1273,16 +1273,23 @@ object NoteWebScript {
             }
         }
 
+        function jadwalTodayName() {
+            const names = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+            return names[new Date().getDay()];
+        }
+
         function renderJadwalUI() {
             const container = document.getElementById('tab-content') || document.getElementById('main-content');
             if (!container) return;
 
             const list = window.jadwalData || [];
-            const completedCount = list.filter(j => j.isCompleted).length;
-            const totalCount = list.length;
+            const todayDay = jadwalTodayName();
+            const todayItems = list.filter(j => j.hari === todayDay);
+            const completedCount = todayItems.filter(j => j.isCompleted).length;
+            const totalCount = todayItems.length;
             const percentage = totalCount > 0 ? Math.round((completedCount / totalCount) * 100) : 0;
-            const selDay = window.jadwalSelectedDay || '';
-            const dayChips = ["Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu"];
+            const d = new Date();
+            const dateLabel = d.getDate() + ' ' + INDO_MONTHS[d.getMonth()] + ' ' + d.getFullYear();
 
             let html = `
                 <div class="container-fluid px-3 py-2 position-relative" id="jadwalMainWrapper">
@@ -1301,7 +1308,7 @@ object NoteWebScript {
 
                     <div class="card card-custom p-3 mb-3" style="background: rgba(67, 160, 71, 0.08); border: 1.2px solid rgba(67, 160, 71, 0.25) !important;">
                         <div class="d-flex justify-content-between align-items-center mb-2">
-                            <span class="fw-bold small text-success">Progres Rencana</span>
+                            <span class="fw-bold small text-success"><i class="bi bi-calendar-check me-1"></i>Jadwal Hari ${dol}{todayDay} &bull; ${dol}{dateLabel}</span>
                             <span class="fw-bold small text-success">${dol}{completedCount}/${dol}{totalCount} Selesai (${dol}{percentage}%)</span>
                         </div>
                         <div class="progress rounded-pill" style="height: 7px; background: rgba(67, 160, 71, 0.18);">
@@ -1309,97 +1316,77 @@ object NoteWebScript {
                                  style="width: ${dol}{percentage}%; transition: width 0.4s ease;"></div>
                         </div>
                     </div>
-
-                    <div class="d-flex flex-wrap gap-2 mb-3">
-                        ${dol}{dayChips.map(d => {
-                            const active = selDay === d;
-                            const cnt = list.filter(j => j.hari === d || j.hari === 'Setiap Hari').length;
-                            return '<button type="button" class="btn btn-sm rounded-pill fw-bold ' + (active ? 'btn-success' : 'btn-outline-success') + '" onclick="setJadwalDay(\'' + d + '\')">' + d + (cnt ? ' (' + cnt + ')' : '') + '</button>';
-                        }).join('')}
-                    </div>
             `;
 
-            if (!selDay) {
+            if (todayItems.length === 0) {
                 html += `
-                    <div class="card card-custom p-5 text-center my-4 border border-dashed">
+                    <div class="card card-custom p-4 text-center my-2 border border-dashed">
                         <div class="mb-3">
-                            <div class="rounded-circle d-inline-flex align-items-center justify-content-center bg-secondary bg-opacity-10" style="width: 72px; height: 72px;">
-                                <i class="bi bi-calendar3 text-secondary opacity-75" style="font-size: 2.2rem;"></i>
+                            <div class="rounded-circle d-inline-flex align-items-center justify-content-center bg-success bg-opacity-10" style="width: 64px; height: 64px;">
+                                <i class="bi bi-calendar-event text-success opacity-75" style="font-size: 2rem;"></i>
                             </div>
                         </div>
-                        <h5 class="fw-bold mb-1">Pilih Hari</h5>
-                        <p class="text-secondary small mb-0">Ketuk salah satu hari (Senin - Minggu) di atas untuk menampilkan tabel kegiatan hari tersebut.</p>
+                        <h6 class="fw-bold mb-1">Belum Ada Kegiatan Hari ${dol}{todayDay}</h6>
+                        <p class="text-secondary small mb-3">Ketuk tombol + di atas untuk menambah kegiatan untuk hari ${dol}{todayDay}.</p>
+                        <button class="btn btn-primary rounded-pill px-4 fw-bold shadow-sm mx-auto" onclick="openAddJadwalModal()">
+                            <i class="bi bi-plus-lg me-1"></i> Tambah Jadwal Baru
+                        </button>
                     </div>
                 `;
             } else {
-                const dayItems = list.filter(j => j.hari === selDay || j.hari === 'Setiap Hari');
-                if (dayItems.length === 0) {
+                html += `
+                    <div class="card card-custom shadow-sm p-0 overflow-hidden" style="border: 1px solid rgba(0,0,0,0.12); border-radius: 12px;">
+                        <div class="table-responsive mb-0">
+                            <table class="table table-bordered table-hover align-middle mb-0 text-nowrap" style="border-color: rgba(0,0,0,0.08);">
+                                <thead style="background: rgba(67, 160, 71, 0.15);">
+                                    <tr>
+                                        <th class="text-center text-success fw-bold py-3" style="width: 55px; font-size: 11px;">CEK</th>
+                                        <th class="text-center text-success fw-bold py-3" style="width: 140px; font-size: 11px;">WAKTU</th>
+                                        <th class="text-success fw-bold py-3" style="font-size: 11px;">AKTIVITAS</th>
+                                        <th class="text-success fw-bold py-3" style="width: 160px; font-size: 11px;">KATEGORI</th>
+                                        <th class="text-center text-success fw-bold py-3" style="width: 105px; font-size: 11px;">AKSI</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                    `;
+                todayItems.forEach(item => {
+                    const catCfg = getJadwalCatConfig(item.kategori);
+                    const isDone = !!item.isCompleted;
                     html += `
-                        <div class="card card-custom p-4 text-center my-2 border border-dashed">
-                            <h6 class="fw-bold mb-1">Belum Ada Kegiatan di Hari ${dol}{selDay}</h6>
-                            <p class="text-secondary small mb-3">Ketuk tombol + di atas untuk menambah kegiatan hari ${dol}{selDay}.</p>
-                            <button class="btn btn-primary rounded-pill px-4 fw-bold shadow-sm" onclick="openAddJadwalModal()">
-                                <i class="bi bi-plus-lg me-1"></i> Tambah Jadwal Baru
-                            </button>
+                        <tr class="${dol}{isDone ? 'table-light' : ''}">
+                            <td class="text-center align-middle" style="width: 55px;">
+                                <input type="checkbox" class="form-check-input cursor-pointer" ${dol}{isDone ? 'checked' : ''} onchange="toggleJadwalCompletion(${dol}{item.id}, this.checked)" style="width: 18px; height: 18px;">
+                            </td>
+                            <td class="text-center align-middle" style="width: 140px;">
+                                <div class="d-inline-flex align-items-center gap-1 fw-bold small ${dol}{isDone ? 'opacity-50 text-secondary' : 'text-body'}">
+                                    <i class="bi bi-clock-fill text-success" style="font-size: 12px;"></i>
+                                    <span>${dol}{escapeHtml(item.waktu || '')}</span>
+                                </div>
+                            </td>
+                            <td class="align-middle">
+                                <span class="fw-medium text-break ${dol}{isDone ? 'text-decoration-line-through text-secondary opacity-50' : 'text-body'}" style="font-size: 13.5px;">${dol}{escapeHtml(item.kegiatan || '')}</span>
+                            </td>
+                            <td class="align-middle" style="width: 160px;">
+                                <span class="badge rounded-pill px-2 py-1 fw-bold d-inline-flex align-items-center gap-1" style="background: ${dol}{catCfg.color}1E; color: ${dol}{catCfg.color}; font-size: 11px; border: 1px solid ${dol}{catCfg.color}35;">
+                                    <i class="bi ${dol}{catCfg.icon}"></i>
+                                    <span>${dol}{escapeHtml(catCfg.name)}</span>
+                                </span>
+                            </td>
+                            <td class="text-center align-middle" style="width: 105px;">
+                                <div class="d-flex align-items-center justify-content-center gap-1">
+                                    <button type="button" class="btn btn-sm btn-light border-0 p-1 text-primary" title="Edit Jadwal" onclick="openEditJadwalModal(${dol}{item.id})"><i class="bi bi-pencil-square"></i></button>
+                                    <button type="button" class="btn btn-sm btn-light border-0 p-1 text-danger" title="Hapus Jadwal" onclick="confirmDeleteJadwal(${dol}{item.id})"><i class="bi bi-trash"></i></button>
+                                </div>
+                            </td>
+                        </tr>
+                    `;
+                });
+                html += `
+                                </tbody>
+                            </table>
                         </div>
-                    `;
-                } else {
-                    html += `
-                        <div class="card card-custom shadow-sm p-0 overflow-hidden" style="border: 1px solid rgba(0,0,0,0.12); border-radius: 12px;">
-                            <div class="table-responsive mb-0">
-                                <table class="table table-bordered table-hover align-middle mb-0 text-nowrap" style="border-color: rgba(0,0,0,0.08);">
-                                    <thead style="background: rgba(67, 160, 71, 0.15);">
-                                        <tr>
-                                            <th class="text-center text-success fw-bold py-3" style="width: 55px; font-size: 11px;">CEK</th>
-                                            <th class="text-center text-success fw-bold py-3" style="width: 140px; font-size: 11px;">WAKTU</th>
-                                            <th class="text-success fw-bold py-3" style="font-size: 11px;">AKTIVITAS</th>
-                                            <th class="text-success fw-bold py-3" style="width: 160px; font-size: 11px;">KATEGORI</th>
-                                            <th class="text-center text-success fw-bold py-3" style="width: 105px; font-size: 11px;">AKSI</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                    `;
-                    dayItems.forEach(item => {
-                        const catCfg = getJadwalCatConfig(item.kategori);
-                        const isDone = !!item.isCompleted;
-                        const everyBadge = item.hari === 'Setiap Hari' ? '<span class="badge rounded-pill ms-1" style="font-size:9px;background:rgba(63,81,181,0.12);color:#3F51B5;">Setiap Hari</span>' : '';
-                        html += `
-                            <tr class="${dol}{isDone ? 'table-light' : ''}">
-                                <td class="text-center align-middle" style="width: 55px;">
-                                    <input type="checkbox" class="form-check-input cursor-pointer" ${dol}{isDone ? 'checked' : ''} onchange="toggleJadwalCompletion(${dol}{item.id}, this.checked)" style="width: 18px; height: 18px;">
-                                </td>
-                                <td class="text-center align-middle" style="width: 140px;">
-                                    <div class="d-inline-flex align-items-center gap-1 fw-bold small ${dol}{isDone ? 'opacity-50 text-secondary' : 'text-body'}">
-                                        <i class="bi bi-clock-fill text-success" style="font-size: 12px;"></i>
-                                        <span>${dol}{escapeHtml(item.waktu || '')}</span>
-                                    </div>
-                                </td>
-                                <td class="align-middle">
-                                    <span class="fw-medium text-break ${dol}{isDone ? 'text-decoration-line-through text-secondary opacity-50' : 'text-body'}" style="font-size: 13.5px;">${dol}{escapeHtml(item.kegiatan || '')}</span>
-                                    ${dol}{everyBadge}
-                                </td>
-                                <td class="align-middle" style="width: 160px;">
-                                    <span class="badge rounded-pill px-2 py-1 fw-bold d-inline-flex align-items-center gap-1" style="background: ${dol}{catCfg.color}1E; color: ${dol}{catCfg.color}; font-size: 11px; border: 1px solid ${dol}{catCfg.color}35;">
-                                        <i class="bi ${dol}{catCfg.icon}"></i>
-                                        <span>${dol}{escapeHtml(catCfg.name)}</span>
-                                    </span>
-                                </td>
-                                <td class="text-center align-middle" style="width: 105px;">
-                                    <div class="d-flex align-items-center justify-content-center gap-1">
-                                        <button type="button" class="btn btn-sm btn-light border-0 p-1 text-primary" title="Edit Jadwal" onclick="openEditJadwalModal(${dol}{item.id})"><i class="bi bi-pencil-square"></i></button>
-                                        <button type="button" class="btn btn-sm btn-light border-0 p-1 text-danger" title="Hapus Jadwal" onclick="confirmDeleteJadwal(${dol}{item.id})"><i class="bi bi-trash"></i></button>
-                                    </div>
-                                </td>
-                            </tr>
-                        `;
-                    });
-                    html += `
-                                    </tbody>
-                                </table>
-                            </div>
-                        </div>
-                    `;
-                }
+                    </div>
+                `;
             }
 
             html += `</div>`;
@@ -1454,7 +1441,7 @@ object NoteWebScript {
 
         function openAddJadwalModal() {
             window.jadwalItemToEdit = null;
-            showJadwalFormModal("Tambah Jadwal Baru", "07:00", "08:00", "", JADWAL_CATEGORIES[0].name, false, window.jadwalSelectedDay || 'Setiap Hari');
+            showJadwalFormModal("Tambah Jadwal Baru", "07:00", "08:00", "", JADWAL_CATEGORIES[0].name, false, jadwalTodayName());
         }
 
         function openEditJadwalModal(jadwalId) {
@@ -1464,7 +1451,7 @@ object NoteWebScript {
             const parts = (found.waktu || "07.00 - 08.00").split(" - ");
             const startT = jadwalToColonTime(parts[0] || "07.00");
             const endT = jadwalToColonTime(parts[1] || "08.00");
-            showJadwalFormModal("Edit Jadwal Kegiatan", startT, endT, found.kegiatan || "", found.kategori || JADWAL_CATEGORIES[0].name, false, found.hari || 'Setiap Hari');
+            showJadwalFormModal("Edit Jadwal Kegiatan", startT, endT, found.kegiatan || "", found.kategori || JADWAL_CATEGORIES[0].name, false, (found.hari && found.hari !== 'Setiap Hari' ? found.hari : jadwalTodayName()));
         }
 
         function jadwalToColonTime(dotStr) {
@@ -1600,7 +1587,7 @@ object NoteWebScript {
             document.getElementById('jadwalInputSelesai').value = defaultEnd || '08:00';
             document.getElementById('jadwalInputKegiatan').value = defaultKegiatan || '';
             document.getElementById('jadwalInputKategori').value = defaultKategori || JADWAL_CATEGORIES[0].name;
-            document.getElementById('jadwalInputHari').value = defaultHari || 'Setiap Hari';
+            document.getElementById('jadwalInputHari').value = defaultHari || jadwalTodayName();
             jadwalHideSuggest();
 
             new bootstrap.Modal(modalEl).show();
@@ -1611,7 +1598,7 @@ object NoteWebScript {
             const selesai = (document.getElementById('jadwalInputSelesai')?.value || '').trim();
             const kegiatan = (document.getElementById('jadwalInputKegiatan')?.value || '').trim();
             const kategori = (document.getElementById('jadwalInputKategori')?.value || '').trim() || JADWAL_CATEGORIES[0].name;
-            const hari = (document.getElementById('jadwalInputHari')?.value || '').trim() || 'Setiap Hari';
+            const hari = (document.getElementById('jadwalInputHari')?.value || '').trim() || jadwalTodayName();
 
             if (!mulai || !selesai) return alert('Waktu mulai dan selesai wajib diisi!');
             if (!kegiatan) return alert('Nama kegiatan wajib diisi!');

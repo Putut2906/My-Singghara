@@ -17316,6 +17316,7 @@ ${PdfToolsWebScript.getScript(dol)}
         window.spCustomPhoto = null;
         window.spNewRecord = false;
         window.spTimerId = null;
+        window.spImageOk = {};
 
         function spThemeObj() {
             for (let i = 0; i < SP_THEMES.length; i++) { if (SP_THEMES[i].id === window.spTheme) return SP_THEMES[i]; }
@@ -17388,7 +17389,7 @@ ${PdfToolsWebScript.getScript(dol)}
                 + '.sp-board{display:grid;gap:6px;position:relative;aspect-ratio:1;}'
                 + '.sp-tile{position:absolute;border-radius:9px;overflow:hidden;cursor:pointer;'
                 + 'box-shadow:0 2px 6px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.25);'
-                + 'transition:transform .15s cubic-bezier(.22,.9,.36,1);display:flex;align-items:center;justify-content:center;}'
+                 + 'transition:left .17s ease, top .17s ease, box-shadow .15s ease;display:flex;align-items:center;justify-content:center;}'
                 + '.sp-tile:hover{filter:brightness(1.07);}'
                 + '.sp-tile-img{background-size:cover;background-position:center;}'
                 + '.sp-tile-num{font-weight:800;color:#fff;background:rgba(0,0,0,.42);border-radius:8px;padding:2px 8px;'
@@ -17699,38 +17700,61 @@ ${PdfToolsWebScript.getScript(dol)}
 
         // Papan digambar absolut supaya ubin bisa beranimasi (transform), meniru
         // animasi offset 150ms pada mobile.
+        function spPreloadThemeImage(src){
+            if (window.spImageOk[src] === undefined) window.spImageOk[src] = true;
+            const img = new Image();
+            img.onload = function(){ window.spImageOk[src] = true; };
+            img.onerror = function(){ window.spImageOk[src] = false; try { spRenderBoard(); } catch(e){} };
+            img.src = src;
+        }
         function spRenderBoard() {
             const host = document.getElementById('spBoard');
             if (!host) return;
-            const size = window.spDifficulty, b = window.spBoard;
+            const size = window.spDifficulty, b = window.spBoard, total = size * size;
             host.style.gridTemplateColumns = 'repeat(' + size + ', 1fr)';
             const src = spImageSrc();
-            const useImage = !!src && !spIsNumeric();
+            const numeric = spIsNumeric();
+            if (src && !numeric && window.spImageOk[src] === undefined) spPreloadThemeImage(src);
+            const useImage = !!src && !numeric && window.spImageOk[src] !== false;
             const cell = 100 / size;
-            let html = '';
-            for (let idx = 0; idx < b.length; idx++) {
-                const val = b[idx];
-                if (val === 0) {
-                    // Saat selesai, ubin terakhir ikut ditampilkan agar gambar utuh (ala mobile).
-                    if (!window.spSolved) continue;
+            const sig = size + '|' + (useImage ? src : 'plain');
+            if (!host._tiles || host._sig !== sig) {
+                host.innerHTML = '';
+                host._tiles = {};
+                host._sig = sig;
+                for (let v = 1; v <= total; v++) {
+                    const t = document.createElement('div');
+                    t.className = 'sp-tile ' + (useImage ? 'sp-tile-img' : 'sp-tile-plain');
+                    t.setAttribute('data-v', String(v));
+                    host.appendChild(t);
+                    host._tiles[v] = t;
                 }
-                const r = Math.floor(idx / size), c = idx % size;
-                const solvedR = Math.floor((val === 0 ? b.length - 1 : val - 1) / size);
-                const solvedC = (val === 0 ? b.length - 1 : val - 1) % size;
-                let bg = '';
-                if (useImage) {
-                    const bx = size > 1 ? (solvedC * 100) / (size - 1) : 0;
-                    const by = size > 1 ? (solvedR * 100) / (size - 1) : 0;
-                    bg = 'background-image:url("' + src + '");background-size:' + (size * 100) + '% ' + (size * 100) + '%;'
-                        + 'background-position:' + bx + '% ' + by + '%;';
-                }
-                const showNum = useImage ? (window.spShowNumbers && val !== 0) : true;
-                const numHtml = showNum ? '<span class="' + (useImage ? 'sp-tile-num' : '') + '">' + (val === 0 ? size * size : val) + '</span>' : '';
-                html += '<div class="sp-tile ' + (useImage ? 'sp-tile-img' : 'sp-tile-plain') + '" '
-                    + 'style="width:' + cell + '%;height:' + cell + '%;left:' + (c * cell) + '%;top:' + (r * cell) + '%;' + bg + '"'
-                    + ' onclick="spSlideTo(' + idx + ')">' + numHtml + '</div>';
             }
-            host.innerHTML = html;
+            const zeroIdx = b.indexOf(0);
+            for (let v = 1; v <= total; v++) {
+                const tile = host._tiles[v];
+                if (!tile) continue;
+                const idx = (v < total) ? b.indexOf(v) : zeroIdx;
+                const visible = (v < total) || window.spSolved;
+                if (idx < 0 || !visible) { tile.style.display = 'none'; continue; }
+                const r = Math.floor(idx / size), c = idx % size;
+                tile.style.display = '';
+                tile.style.width = cell + '%'; tile.style.height = cell + '%';
+                tile.style.left = (c * cell) + '%'; tile.style.top = (r * cell) + '%';
+                const solvedIdx = v - 1; const sR = Math.floor(solvedIdx / size), sC = solvedIdx % size;
+                if (useImage) {
+                    const bx = size > 1 ? (sC * 100) / (size - 1) : 0;
+                    const by = size > 1 ? (sR * 100) / (size - 1) : 0;
+                    tile.style.backgroundImage = 'url("' + src + '")';
+                    tile.style.backgroundSize = (size * 100) + '% ' + (size * 100) + '%';
+                    tile.style.backgroundPosition = bx + '% ' + by + '%';
+                } else {
+                    tile.style.backgroundImage = '';
+                }
+                const showNum = useImage ? window.spShowNumbers : true;
+                tile.innerHTML = showNum ? '<span class="' + (useImage ? 'sp-tile-num' : '') + '">' + v + '</span>' : '';
+                tile.setAttribute('onclick', 'spSlideTo(' + idx + ')');
+            }
         }
 
         function spReshuffle() {
@@ -17828,7 +17852,8 @@ ${PdfToolsWebScript.getScript(dol)}
         }
 
         function spPreviewInner() {
-            if (spIsNumeric() || !spImageSrc()) {
+            const psrc = spImageSrc();
+            if (spIsNumeric() || !psrc || window.spImageOk[psrc] === false) {
                 return '<div class="sp-preview-note"><i class="bi bi-info-circle me-1"></i> Mode Angka Tradisional '
                     + '(Susun angka berurutan 1 sampai ' + (window.spDifficulty * window.spDifficulty - 1) + ')</div>';
             }
