@@ -12823,6 +12823,32 @@ class LocalHttpServer(
             box-shadow: 0 10px 22px rgba(0, 0, 0, 0.12);
             border-color: var(--brand-green);
         }
+
+        /* ===== WEB CONNECT GATE REDESAIN (fokus PIN 6 digit) ===== */
+        .wcg-inner { max-width: 440px; margin: 0 auto; text-align: center; }
+        .wcg-brand { display: flex; align-items: center; gap: 14px; justify-content: center; margin-bottom: 6px; }
+        .wcg-lock { position: relative; width: 52px; height: 52px; border-radius: 16px; display: grid; place-items: center; color: #fff; flex: none; background: linear-gradient(135deg, var(--brand-green), #0d9488); box-shadow: 0 10px 22px rgba(16, 185, 129, 0.25); }
+        .wcg-lock i { font-size: 24px; }
+        .wcg-lock::after { content: ""; position: absolute; inset: 0; border-radius: 16px; border: 2px solid var(--brand-green); opacity: 0.45; animation: wcgPulse 2.4s ease-out infinite; }
+        @keyframes wcgPulse { 0% { transform: scale(1); opacity: 0.45; } 70% { transform: scale(1.5); opacity: 0; } 100% { opacity: 0; } }
+        .wcg-title { font-size: 1.35rem; font-weight: 800; margin: 0; }
+        .wcg-sub { font-size: 12.5px; color: var(--text-sub); margin: 2px 0 0; }
+        .wcg-lead { font-size: 13.5px; color: var(--text-sub); line-height: 1.55; margin: 14px 2px 22px; }
+        .wcg-pin-label { display: flex; align-items: center; gap: 7px; justify-content: center; font-size: 13px; font-weight: 700; margin-bottom: 12px; }
+        .wcg-row { display: flex; gap: 10px; margin-bottom: 6px; }
+        .wcg-box { flex: 1; min-width: 0; height: 60px; border-radius: 16px; text-align: center; font-size: 26px; font-weight: 800; background: var(--bg-hover); color: var(--text-main); border: 2px solid var(--border-color); transition: border-color 0.18s, box-shadow 0.18s, transform 0.12s; font-family: ui-monospace, Consolas, monospace; }
+        .wcg-box:focus { outline: none; border-color: var(--brand-green); box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.22); }
+        .wcg-box.filled { border-color: var(--brand-green); animation: wcgPop 0.2s ease; }
+        @keyframes wcgPop { 0% { transform: scale(1); } 45% { transform: scale(1.12); } 100% { transform: scale(1); } }
+        .wcg-row.wcg-err { animation: wcgShake 0.4s; }
+        .wcg-row.wcg-err .wcg-box { border-color: #ef4444; }
+        @keyframes wcgShake { 10%, 90% { transform: translateX(-2px); } 20%, 80% { transform: translateX(4px); } 30%, 50%, 70% { transform: translateX(-7px); } 40%, 60% { transform: translateX(7px); } }
+        .wcg-go { width: 100%; margin-top: 16px; height: 54px; border: none; border-radius: 16px; font-size: 15px; font-weight: 800; color: #fff; background: linear-gradient(135deg, var(--brand-green), #0d9488); box-shadow: 0 12px 26px rgba(16, 185, 129, 0.28); transition: transform 0.16s, box-shadow 0.16s, filter 0.2s; display: inline-flex; align-items: center; justify-content: center; gap: 9px; cursor: pointer; }
+        .wcg-go:hover { transform: translateY(-2px); filter: saturate(1.08); }
+        .wcg-go:active { transform: translateY(0); }
+        .wcg-status { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 16px; font-size: 12px; color: var(--text-sub); }
+        .wcg-hint { margin-top: 14px; padding-top: 14px; border-top: 1px dashed var(--border-color); font-size: 11.5px; color: var(--text-sub); line-height: 1.5; }
+        @media (max-width: 420px) { .wcg-box { height: 54px; font-size: 22px; } }
     </style>
 </head>
 <body>
@@ -12848,89 +12874,70 @@ class LocalHttpServer(
 
             <!-- 1. PENDING VERIFICATION VIEW (PIN & QR CODE) -->
             <div id="authPendingView">
-                <div class="row g-4 align-items-center">
-                    <div class="col-12 col-md-7">
-                        <div class="d-flex align-items-center gap-2 mb-2">
-                            <img src="/app-logo-light.png?v=4" alt="My Singghara Logo" width="36" height="36" class="rounded-circle shadow-sm app-brand-logo">
-                            <div>
-                                <h3 class="fw-black mb-0 auth-title" style="font-size: 1.35rem;">My Singghara</h3>
-                                <div class="d-flex align-items-center gap-1 flex-wrap mt-1">
-                                    <span class="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25 rounded-pill" style="font-size: 10px;"><i class="bi bi-shield-check"></i> 100% Offline</span>
-                                    <span class="badge bg-primary bg-opacity-10 text-primary border border-primary border-opacity-25 rounded-pill" style="font-size: 10px;"><i class="bi bi-globe"></i> mysingghara.com</span>
-                                </div>
-                            </div>
-                        </div>
-                        <p class="auth-subtitle small mb-3">Untuk membuka dashboard Singghara Web, silakan konfirmasi notifikasi di HP atau masukkan kode PIN akses di bawah ini.</p>
-                        
-                        <!-- DIRECT PIN ENTRY FORM ON PC BROWSER -->
-                        <div class="p-3 mb-3 rounded-4 bg-light border border-success border-opacity-25" style="background: rgba(0, 168, 132, 0.06) !important;">
-                            <label class="form-label small fw-bold text-success mb-1 d-flex align-items-center gap-1">
-                                <i class="bi bi-key-fill"></i> Masukkan Kode PIN Akses PC (6 Digit)
-                            </label>
-                            <div class="input-group mb-1">
-                                <input type="text" id="authPinInput" class="form-control form-control-lg text-center fw-bold" placeholder="Contoh: 123456" maxlength="8" onkeydown="if(event.key==='Enter') verifyPinFromWeb()" style="font-family: monospace; font-size: 20px; letter-spacing: 4px;">
-                                <button class="btn btn-success px-3 fw-bold" type="button" id="authPinVerifyBtn" onclick="verifyPinFromWeb()">
-                                    <i class="bi bi-shield-check me-1"></i> Masuk
-                                </button>
-                            </div>
-                            <div id="authPinErrorMsg" class="text-danger small mt-1 d-none fw-semibold"></div>
-                            <small class="text-muted d-block mt-1" style="font-size: 11px;">
-                                *PIN dapat dilihat pada pop-up notifikasi atau menu <b>Web Connect</b> di aplikasi smartphone Anda.
-                            </small>
-                        </div>
-
-                        <div class="d-flex flex-column gap-2 mb-3">
-                            <div class="auth-step-item d-flex align-items-start gap-3">
-                                <div class="auth-step-circle">1</div>
-                                <div>
-                                    <span class="auth-step-title small d-block">Konfirmasi Notifikasi di Smartphone</span>
-                                    <small class="auth-step-desc">Ketuk notifikasi status bar atau buka pop-up verifikasi di HP.</small>
-                                </div>
-                            </div>
-                            <div class="auth-step-item d-flex align-items-start gap-3">
-                                <div class="auth-step-circle">2</div>
-                                <div>
-                                    <span class="auth-step-title small d-block">Pindai QR Barcode / Cek PIN</span>
-                                    <small class="auth-step-desc">Scan kode QR di samping melalui tombol <b>"Scan QR Barcode PC"</b> di HP.</small>
-                                </div>
-                            </div>
-                        </div>
-
-                        <div class="d-flex align-items-center gap-2 auth-subtitle small" id="authPollStatus">
-                            <div class="spinner-grow spinner-grow-sm text-success" role="status"></div>
-                            <span id="authPollStatusText">Menunggu persetujuan HP atau masukkan PIN di atas...</span>
-                        </div>
-
-                        <div class="mt-3 p-3 rounded-4 bg-success bg-opacity-10 border border-success border-opacity-25 text-start">
-                            <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
-                                <span class="text-success fw-bold small"><i class="bi bi-hdd-network"></i> Bebas Kuota (100% Offline PC)</span>
-                                <div class="d-flex gap-1 flex-wrap">
-                                    <button type="button" class="btn btn-sm btn-outline-primary py-1 px-3 rounded-pill fw-bold pwa-install-trigger d-none" onclick="triggerPwaInstall()" style="font-size: 11px;" title="Pasang Progressive Web App langsung dari browser">
-                                        <i class="bi bi-box-arrow-in-down me-1"></i> Pasang PWA
-                                    </button>
-                                    <a href="/pc-installer.exe" download="MySingghara-Pc-Installer.exe" class="btn btn-sm btn-primary py-1 px-3 rounded-pill fw-bold" style="font-size: 11px;" title="Unduh Aplikasi PC Native (.exe) - satu jendela mandiri tanpa browser dan tanpa terminal">
-                                        <i class="bi bi-window-desktop me-1"></i> Aplikasi PC Native (.exe)
-                                    </a>
-                                </div>
-                            </div>
-                            <small class="auth-subtitle d-block" style="font-size: 11px; line-height: 1.4;">
-                                Akses offline melalui domain <b>http://mysingghara.com:8080</b> atau <b>http://mysingghara.com</b>. Unduh <b>Aplikasi PC Native (.exe)</b> untuk memasang satu jendela mandiri My Singghara di Windows 64-bit &mdash; tanpa browser dan tanpa terminal, alamat HP sudah tertanam di dalam berkasnya. Berkas yang sama otomatis tersedia di folder <b>My Singghara/MySingghara-Pc-Installer.exe</b> pada HP.
-                            </small>
+                <div class="wcg-inner">
+                    <div class="wcg-brand">
+                        <div class="wcg-lock"><i class="bi bi-shield-lock-fill"></i></div>
+                        <div style="text-align: left;">
+                            <h3 class="wcg-title">My Singghara</h3>
+                            <p class="wcg-sub">Singghara Web &middot; 100% Offline</p>
                         </div>
                     </div>
 
-                    <div class="col-12 col-md-5 text-center">
-                        <div class="qr-box mb-3" id="authQrContainer">
-                            <div id="authQrCode">
-                                <div class="spinner-border text-success"></div>
-                            </div>
-                        </div>
-                        <div>
-                            <small class="auth-subtitle d-block mb-1 fw-semibold">Kode PIN Sesi Ini:</small>
-                            <span class="qr-pin-badge d-inline-block" id="authPinDisplay">------</span>
-                        </div>
+                    <p class="wcg-lead">Masukkan kode PIN akses untuk membuka dashboard. PIN tampil pada notifikasi atau menu <b>Web Connect</b> di HP Anda.</p>
+
+                    <div class="wcg-pin-label"><i class="bi bi-key-fill"></i> Kode PIN Akses PC (6 Digit)</div>
+                    <input type="hidden" id="authPinInput">
+                    <div class="wcg-row" id="wcgRow">
+                        <input class="wcg-box" inputmode="numeric" maxlength="1" aria-label="Digit 1">
+                        <input class="wcg-box" inputmode="numeric" maxlength="1" aria-label="Digit 2">
+                        <input class="wcg-box" inputmode="numeric" maxlength="1" aria-label="Digit 3">
+                        <input class="wcg-box" inputmode="numeric" maxlength="1" aria-label="Digit 4">
+                        <input class="wcg-box" inputmode="numeric" maxlength="1" aria-label="Digit 5">
+                        <input class="wcg-box" inputmode="numeric" maxlength="1" aria-label="Digit 6">
                     </div>
+                    <div id="authPinErrorMsg" class="text-danger small mt-1 d-none fw-semibold"></div>
+
+                    <button type="button" class="wcg-go" id="authPinVerifyBtn" onclick="verifyPinFromWeb()">
+                        <i class="bi bi-shield-check"></i> Masuk
+                    </button>
+
+                    <div class="wcg-status" id="authPollStatus">
+                        <div class="spinner-grow spinner-grow-sm text-success" role="status"></div>
+                        <span id="authPollStatusText">Menunggu persetujuan HP atau masukkan PIN di atas...</span>
+                    </div>
+
+                    <div class="wcg-hint">Koneksi berjalan penuh di jaringan lokal &mdash; <b>tanpa internet, tanpa kuota.</b></div>
                 </div>
+
+                <script>
+                (function() {
+                    var boxes = [].slice.call(document.querySelectorAll('#wcgRow .wcg-box'));
+                    var hidden = document.getElementById('authPinInput');
+                    function sync() { var p = ''; for (var k = 0; k < boxes.length; k++) { p += boxes[k].value || ''; } hidden.value = p; }
+                    boxes.forEach(function(b, i) {
+                        b.addEventListener('input', function() {
+                            b.value = (b.value || '').replace(/[^0-9]/g, '').slice(0, 1);
+                            if (b.value) { b.classList.add('filled'); if (i < boxes.length - 1) boxes[i + 1].focus(); }
+                            else { b.classList.remove('filled'); }
+                            sync();
+                        });
+                        b.addEventListener('keydown', function(e) {
+                            if (e.key === 'Backspace' && !b.value && i > 0) { boxes[i - 1].focus(); boxes[i - 1].value = ''; boxes[i - 1].classList.remove('filled'); sync(); e.preventDefault(); }
+                            if (e.key === 'ArrowLeft' && i > 0) boxes[i - 1].focus();
+                            if (e.key === 'ArrowRight' && i < boxes.length - 1) boxes[i + 1].focus();
+                            if (e.key === 'Enter') verifyPinFromWeb();
+                        });
+                        b.addEventListener('paste', function(e) {
+                            e.preventDefault();
+                            var t = ((e.clipboardData || window.clipboardData).getData('text') || '').replace(/[^0-9]/g, '').slice(0, 6);
+                            for (var k = 0; k < t.length && k < boxes.length; k++) { boxes[k].value = t[k]; boxes[k].classList.add('filled'); }
+                            if (t.length) boxes[Math.min(t.length, boxes.length) - 1].focus();
+                            sync();
+                        });
+                    });
+                    if (boxes[0]) boxes[0].focus();
+                })();
+                </script>
             </div>
 
             <!-- 2. ACCESS REJECTED VIEW (ANIMASI BERGERAK AKSES DITOLAK) -->
