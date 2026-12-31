@@ -9701,9 +9701,10 @@ class LocalHttpServer(
         .block-title h4 { font-size: clamp(15px, 3.2vw, 19px); margin: 0; }
         .block-title small { font-size: 11px; }
         .block-controls { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
-        .block-quickbar { display: flex; flex-direction: column; align-items: stretch; gap: 6px; width: fit-content; max-width: 100%; margin: 0 auto 10px; background: #14303B; border: 1.5px solid #285664; border-radius: 14px; padding: 8px 12px; }
+        .block-quickbar { display: flex; flex-direction: column; align-items: stretch; justify-content: center; gap: 6px; width: 100%; height: 132px; margin: 0 0 10px; background: #14303B; border: 1.5px solid #285664; border-radius: 14px; padding: 8px 12px; }
         .block-stats { display: flex; gap: 0; flex: 1 1 260px; min-width: 0; }
         .block-stat { flex: 1 1 0; min-width: 0; background: transparent; border: none; border-radius: 0; padding: 1px 7px; display: flex; flex-direction: column; justify-content: center; }
+        .block-stat + .block-stat { border-left: 1px solid rgba(255,255,255,0.14); }
         .block-stat-high { border-color: rgba(251,192,45,0.35); }
         .block-stat-score { border-color: rgba(0,188,212,0.35); }
         .block-stat-top { display: flex; align-items: center; gap: 4px; font-size: 8.5px; font-weight: 700; text-transform: uppercase; color: rgba(255,255,255,0.55); }
@@ -9715,7 +9716,7 @@ class LocalHttpServer(
         .block-boosters .puzzle-booster-btn { flex: 0 1 50px; min-width: 42px; height: 42px; gap: 1px; }
         .block-boosters .puzzle-booster-btn span { font-size: 8px; margin-top: 1px; }
         .block-boosters .block-controls { align-self: center; margin-left: auto; padding-left: 8px; border-left: 1px solid rgba(255,255,255,0.18); gap: 4px; }
-        .block-trayrow { background: #14303B; border: 1.5px solid #285664; border-radius: 14px; padding: 6px 8px; margin-bottom: 10px; }
+        .block-trayrow { background: #14303B; border: 1.5px solid #285664; border-radius: 14px; padding: 6px 8px; margin-bottom: 10px; height: 132px; display: flex; flex-direction: column; justify-content: center; }
         .block-tray-head { display: flex; align-items: center; gap: 5px; font-size: 9px; font-weight: 700; text-transform: uppercase; color: rgba(255,255,255,0.6); margin-bottom: 5px; }
         .block-tray-head i { color: #4DD0E1; }
         .block-trayrow .puzzle-pieces-tray { flex-direction: row; justify-content: space-around; align-items: stretch; gap: 8px; }
@@ -9735,7 +9736,8 @@ class LocalHttpServer(
         }
         @media (max-width: 767.98px) {
             .puzzle-game-wrapper { max-width: 520px; }
-            .block-quickbar { width: 100%; }
+            .block-quickbar { width: 100%; height: auto; }
+            .block-trayrow { height: auto; }
             .block-stats { flex: 1 1 100%; }
             .block-boosters { flex-wrap: wrap; }
             .block-boosters .puzzle-booster-btn { flex: 1 1 0; width: auto; min-width: 44px; height: 42px; }
