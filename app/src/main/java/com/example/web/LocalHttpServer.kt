@@ -9701,21 +9701,21 @@ class LocalHttpServer(
         .block-title h4 { font-size: clamp(15px, 3.2vw, 19px); margin: 0; }
         .block-title small { font-size: 11px; }
         .block-controls { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
-        .block-quickbar { display: flex; flex-direction: column; align-items: stretch; gap: 8px; margin-bottom: 10px; background: #14303B; border: 1.5px solid #285664; border-radius: 14px; padding: 10px 12px; }
+        .block-quickbar { display: flex; flex-direction: column; align-items: stretch; gap: 6px; margin-bottom: 10px; background: #14303B; border: 1.5px solid #285664; border-radius: 14px; padding: 8px 10px; }
         .block-stats { display: flex; gap: 0; flex: 1 1 260px; min-width: 0; }
-        .block-stat { flex: 1 1 0; min-width: 0; background: transparent; border: none; border-radius: 0; padding: 2px 10px; display: flex; flex-direction: column; justify-content: center; }
+        .block-stat { flex: 1 1 0; min-width: 0; background: transparent; border: none; border-radius: 0; padding: 1px 8px; display: flex; flex-direction: column; justify-content: center; }
         .block-stat + .block-stat { border-left: 1px solid rgba(255,255,255,0.14); }
         .block-stat-high { border-color: rgba(251,192,45,0.35); }
         .block-stat-score { border-color: rgba(0,188,212,0.35); }
         .block-stat-top { display: flex; align-items: center; gap: 4px; font-size: 8.5px; font-weight: 700; text-transform: uppercase; color: rgba(255,255,255,0.55); }
         .block-stat-top i { font-size: 10px; }
         .block-stat-top .badge { background: rgba(0,188,212,0.2); color: #81D4FA; border: 1px solid #00BCD4; font-size: 8px; padding: 1px 4px; margin-left: auto; }
-        .block-stat-val { font-size: 16px; font-weight: 800; line-height: 1.2; text-align: right; margin-top: 1px; }
+        .block-stat-val { font-size: 15px; font-weight: 800; line-height: 1.15; text-align: right; margin-top: 1px; }
         .block-stat-foot { display: flex; justify-content: space-between; font-size: 8px; color: rgba(255,255,255,0.55); margin-top: 2px; }
         .block-boosters { display: flex; gap: 6px; width: 100%; align-items: stretch; }
-        .block-boosters .puzzle-booster-btn { width: 58px; height: 48px; gap: 1px; }
+        .block-boosters .puzzle-booster-btn { flex: 0 1 50px; min-width: 42px; height: 42px; gap: 1px; }
         .block-boosters .puzzle-booster-btn span { font-size: 8px; margin-top: 1px; }
-        .block-boosters .block-controls { align-self: center; margin-left: auto; padding-left: 10px; border-left: 1px solid rgba(255,255,255,0.18); gap: 6px; }
+        .block-boosters .block-controls { align-self: center; margin-left: auto; padding-left: 8px; border-left: 1px solid rgba(255,255,255,0.18); gap: 4px; }
         .block-trayrow { background: #14303B; border: 1.5px solid #285664; border-radius: 14px; padding: 6px 8px; margin-bottom: 10px; }
         .block-tray-head { display: flex; align-items: center; gap: 5px; font-size: 9px; font-weight: 700; text-transform: uppercase; color: rgba(255,255,255,0.6); margin-bottom: 5px; }
         .block-tray-head i { color: #4DD0E1; }
@@ -9738,7 +9738,7 @@ class LocalHttpServer(
             .puzzle-game-wrapper { max-width: 520px; }
             .block-stats { flex: 1 1 100%; }
             .block-boosters { flex-wrap: wrap; }
-            .block-boosters .puzzle-booster-btn { flex: 1 1 0; width: auto; min-width: 50px; }
+            .block-boosters .puzzle-booster-btn { flex: 1 1 0; width: auto; min-width: 44px; height: 42px; }
             .block-boosters .block-controls { margin-left: auto; padding-left: 6px; gap: 5px; }
             .block-trayrow .puzzle-tray-card { min-height: 72px !important; max-height: 92px !important; }
             .puzzle-board-container { max-width: 100% !important; }
@@ -16543,17 +16543,17 @@ ${PdfToolsWebScript.getScript(dol)}
                                 <span class="badge rounded-pill bg-danger text-white position-absolute top-0 end-0" id="puzzleBoosterHammerCount" style="font-size: 7px; padding: 1px 3px;">${dol}{window.puzzleBoosters.hammer}</span>
                             </button>
                             <div class="block-controls">
-                                <button class="btn btn-sm ${dol}{window.puzzleSoundEnabled ? 'btn-outline-success' : 'btn-outline-secondary'} rounded-3 d-flex align-items-center justify-content-center" style="width: 40px; height: 48px; padding: 0; border-width: 1.5px;" onclick="togglePuzzleSound()" title="Efek Suara">
-                                    <i class="bi ${dol}{window.puzzleSoundEnabled ? 'bi-volume-up-fill' : 'bi-volume-mute-fill'}" style="font-size: 16px;"></i>
+                                <button class="btn btn-sm ${dol}{window.puzzleSoundEnabled ? 'btn-outline-success' : 'btn-outline-secondary'} rounded-3 d-flex align-items-center justify-content-center" style="width: 30px; height: 38px; padding: 0; border-width: 1.5px;" onclick="togglePuzzleSound()" title="Efek Suara">
+                                    <i class="bi ${dol}{window.puzzleSoundEnabled ? 'bi-volume-up-fill' : 'bi-volume-mute-fill'}" style="font-size: 14px;"></i>
                                 </button>
-                                <button class="btn btn-sm ${dol}{window.puzzleMusicEnabled ? 'btn-outline-warning' : 'btn-outline-secondary'} rounded-3 d-flex align-items-center justify-content-center" style="width: 40px; height: 48px; padding: 0; border-width: 1.5px;" onclick="togglePuzzleMusic()" title="Musik Latar">
-                                    <i class="bi ${dol}{window.puzzleMusicEnabled ? 'bi-music-note-beamed' : 'bi-music-note'}" style="font-size: 16px;"></i>
+                                <button class="btn btn-sm ${dol}{window.puzzleMusicEnabled ? 'btn-outline-warning' : 'btn-outline-secondary'} rounded-3 d-flex align-items-center justify-content-center" style="width: 30px; height: 38px; padding: 0; border-width: 1.5px;" onclick="togglePuzzleMusic()" title="Musik Latar">
+                                    <i class="bi ${dol}{window.puzzleMusicEnabled ? 'bi-music-note-beamed' : 'bi-music-note'}" style="font-size: 14px;"></i>
                                 </button>
-                                <button class="btn btn-sm btn-outline-info rounded-3 d-flex align-items-center justify-content-center" style="width: 40px; height: 48px; padding: 0; border-width: 1.5px;" onclick="togglePuzzlePause()" title="Jeda Permainan">
-                                    <i class="bi ${dol}{window.puzzleIsPaused ? 'bi-play-circle' : 'bi-pause-circle'}" style="font-size: 16px;"></i>
+                                <button class="btn btn-sm btn-outline-info rounded-3 d-flex align-items-center justify-content-center" style="width: 30px; height: 38px; padding: 0; border-width: 1.5px;" onclick="togglePuzzlePause()" title="Jeda Permainan">
+                                    <i class="bi ${dol}{window.puzzleIsPaused ? 'bi-play-circle' : 'bi-pause-circle'}" style="font-size: 14px;"></i>
                                 </button>
-                                <button class="btn btn-sm btn-outline-danger rounded-3 d-flex align-items-center justify-content-center" style="width: 40px; height: 48px; padding: 0; border-width: 1.5px;" onclick="restartBlockPuzzle()" title="Mulai Ulang Game">
-                                    <i class="bi bi-arrow-clockwise" style="font-size: 16px;"></i>
+                                <button class="btn btn-sm btn-outline-danger rounded-3 d-flex align-items-center justify-content-center" style="width: 30px; height: 38px; padding: 0; border-width: 1.5px;" onclick="restartBlockPuzzle()" title="Mulai Ulang Game">
+                                    <i class="bi bi-arrow-clockwise" style="font-size: 14px;"></i>
                                 </button>
                             </div>
                         </div>
