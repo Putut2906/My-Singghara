@@ -7191,18 +7191,18 @@ class LocalHttpServer(
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>My Singghara</title>
     <!-- Favicon Adaptif Bulat My Singghara (Mode Terang & Gelap - 100% Offline PC) -->
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=3">
-    <link id="favLight32" rel="icon" type="image/png" sizes="32x32" href="/favicon-light-32x32.png?v=3" media="(prefers-color-scheme: light)">
-    <link id="favDark32" rel="icon" type="image/png" sizes="32x32" href="/favicon-dark-32x32.png?v=3" media="(prefers-color-scheme: dark)">
-    <link id="favLight16" rel="icon" type="image/png" sizes="16x16" href="/favicon-light-16x16.png?v=3" media="(prefers-color-scheme: light)">
-    <link id="favDark16" rel="icon" type="image/png" sizes="16x16" href="/favicon-dark-16x16.png?v=3" media="(prefers-color-scheme: dark)">
-    <link id="favDefault" rel="icon" type="image/png" href="/favicon.png?v=3">
-    <link id="favShortcut" rel="shortcut icon" href="/favicon.ico?v=3">
-    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=3">
-    <meta name="msapplication-TileImage" content="/app-logo-dark.png?v=3">
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=4">
+    <link id="favLight32" rel="icon" type="image/png" sizes="32x32" href="/favicon-light-32x32.png?v=4" media="(prefers-color-scheme: light)">
+    <link id="favDark32" rel="icon" type="image/png" sizes="32x32" href="/favicon-dark-32x32.png?v=4" media="(prefers-color-scheme: dark)">
+    <link id="favLight16" rel="icon" type="image/png" sizes="16x16" href="/favicon-light-16x16.png?v=4" media="(prefers-color-scheme: light)">
+    <link id="favDark16" rel="icon" type="image/png" sizes="16x16" href="/favicon-dark-16x16.png?v=4" media="(prefers-color-scheme: dark)">
+    <link id="favDefault" rel="icon" type="image/png" href="/favicon.png?v=4">
+    <link id="favShortcut" rel="shortcut icon" href="/favicon.ico?v=4">
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=4">
+    <meta name="msapplication-TileImage" content="/app-logo-dark.png?v=4">
     <meta name="theme-color" content="#3674B5" id="metaThemeColor">
     <!-- Progressive Web App (PWA) Manifest & Capabilities -->
-    <link rel="manifest" href="/manifest.json?v=3">
+    <link rel="manifest" href="/manifest.json?v=4">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -12851,7 +12851,7 @@ class LocalHttpServer(
                 <div class="row g-4 align-items-center">
                     <div class="col-12 col-md-7">
                         <div class="d-flex align-items-center gap-2 mb-2">
-                            <img src="/app-logo-light.png?v=3" alt="My Singghara Logo" width="36" height="36" class="rounded-circle shadow-sm app-brand-logo">
+                            <img src="/app-logo-light.png?v=4" alt="My Singghara Logo" width="36" height="36" class="rounded-circle shadow-sm app-brand-logo">
                             <div>
                                 <h3 class="fw-black mb-0 auth-title" style="font-size: 1.35rem;">My Singghara</h3>
                                 <div class="d-flex align-items-center gap-1 flex-wrap mt-1">
@@ -13053,7 +13053,7 @@ class LocalHttpServer(
         <!-- MOBILE SIDEBAR HEADER (Hanya tampil di layar mobile) -->
         <div class="sidebar-mobile-header align-items-center justify-content-between px-3 py-3 border-bottom border-secondary border-opacity-25" style="background: var(--sidebar-bg); flex-shrink: 0;">
             <div class="d-flex align-items-center gap-2">
-                <img src="/app-logo-light.png?v=3" alt="My Singghara Logo" width="32" height="32" class="rounded-circle shadow-sm app-brand-logo">
+                <img src="/app-logo-light.png?v=4" alt="My Singghara Logo" width="32" height="32" class="rounded-circle shadow-sm app-brand-logo">
                 <div>
                     <div class="fw-bold text-main" style="font-size: 14px; line-height: 1.2;">My Singghara</div>
                     <div class="text-success fw-semibold d-flex align-items-center gap-1" style="font-size: 10px;">
@@ -13993,9 +13993,9 @@ class LocalHttpServer(
 
         function updateRoundFaviconTheme(theme) {
             const isDark = (theme === 'dark');
-            const fav32 = (isDark ? '/favicon-dark-32x32.png' : '/favicon-light-32x32.png') + '?v=3';
-            const fav16 = (isDark ? '/favicon-dark-16x16.png' : '/favicon-light-16x16.png') + '?v=3';
-            const favIco = (isDark ? '/favicon-dark.ico' : '/favicon-light.ico') + '?v=3';
+            const fav32 = (isDark ? '/favicon-dark-32x32.png' : '/favicon-light-32x32.png') + '?v=4';
+            const fav16 = (isDark ? '/favicon-dark-16x16.png' : '/favicon-light-16x16.png') + '?v=4';
+            const favIco = (isDark ? '/favicon-dark.ico' : '/favicon-light.ico') + '?v=4';
 
             const favDefault = document.getElementById('favDefault');
             if (favDefault) favDefault.href = fav32;
@@ -14005,7 +14005,7 @@ class LocalHttpServer(
             // Update in-page round brand logos
             const brandLogos = document.querySelectorAll('.app-brand-logo');
             brandLogos.forEach(img => {
-                img.src = '/app-logo-' + (isDark ? 'dark' : 'light') + '.png?v=3';
+                img.src = '/app-logo-' + (isDark ? 'dark' : 'light') + '.png?v=4';
             });
 
             const metaTheme = document.getElementById('metaThemeColor');

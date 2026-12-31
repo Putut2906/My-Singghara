@@ -423,7 +423,7 @@ object CalendarExportHelper {
         canvas.drawRect(RectF(60f, 150f, width - 60f, 156f), paint)
 
         // Logo aplikasi My Singghara (kanan-atas, menggantikan badge kertas)
-        drawAppLogo(canvas, logo, width - 60f - 110f, 40f, 110f, 110f)
+        drawAppLogo(canvas, logo, width - 64f - 96f, 32f, 96f, 96f)
 
         // 2. Day Header Bar (7 columns)
         val gridLeft = 36f
@@ -712,7 +712,7 @@ object CalendarExportHelper {
         canvas.drawRect(RectF(100f, 220f, width - 100f, 230f), paint)
 
         // Logo aplikasi My Singghara (kanan-atas, menggantikan badge kertas)
-        drawAppLogo(canvas, logo, width - 100f - 160f, 60f, 160f, 160f)
+        drawAppLogo(canvas, logo, width - 120f - 130f, 56f, 130f, 130f)
 
         // 2. 12-Month Grid (3 Columns x 4 Rows)
         val gridLeft = 60f
