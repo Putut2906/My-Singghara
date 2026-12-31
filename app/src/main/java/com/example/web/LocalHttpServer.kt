@@ -9695,7 +9695,7 @@ class LocalHttpServer(
         }
 
         /* === Block Puzzle: compact single-column (stats + tray under title, no scroll) === */
-        .puzzle-game-wrapper { max-width: min(560px, calc(100vh - 390px)); }
+        .puzzle-game-wrapper { max-width: min(760px, calc(100vh - 200px)); }
         .block-topbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
         .block-title { min-width: 0; }
         .block-title h4 { font-size: clamp(15px, 3.2vw, 19px); margin: 0; }
