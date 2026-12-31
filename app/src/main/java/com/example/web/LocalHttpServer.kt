@@ -9701,9 +9701,10 @@ class LocalHttpServer(
         .block-title h4 { font-size: clamp(15px, 3.2vw, 19px); margin: 0; }
         .block-title small { font-size: 11px; }
         .block-controls { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
-        .block-quickbar { display: flex; flex-direction: column; align-items: stretch; gap: 6px; margin-bottom: 8px; }
-        .block-stats { display: flex; gap: 6px; flex: 1 1 260px; min-width: 0; }
-        .block-stat { flex: 1 1 0; min-width: 0; background: rgba(0,0,0,0.22); border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; padding: 5px 7px; display: flex; flex-direction: column; justify-content: center; }
+        .block-quickbar { display: flex; flex-direction: column; align-items: stretch; gap: 8px; margin-bottom: 10px; background: #14303B; border: 1.5px solid #285664; border-radius: 14px; padding: 10px 12px; }
+        .block-stats { display: flex; gap: 0; flex: 1 1 260px; min-width: 0; }
+        .block-stat { flex: 1 1 0; min-width: 0; background: transparent; border: none; border-radius: 0; padding: 2px 10px; display: flex; flex-direction: column; justify-content: center; }
+        .block-stat + .block-stat { border-left: 1px solid rgba(255,255,255,0.14); }
         .block-stat-high { border-color: rgba(251,192,45,0.35); }
         .block-stat-score { border-color: rgba(0,188,212,0.35); }
         .block-stat-top { display: flex; align-items: center; gap: 4px; font-size: 8.5px; font-weight: 700; text-transform: uppercase; color: rgba(255,255,255,0.55); }
@@ -9723,11 +9724,9 @@ class LocalHttpServer(
         .block-pause-overlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 60; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 12px; background: rgba(19,38,47,0.94); border-radius: 18px; }
         .block-mode-banner { position: relative; z-index: 5; }
         .puzzle-board-container { max-width: 100%; }
-        /* Mode terang: kartu Statistik & Pilihan Balok + shadow agar tidak menyatu dengan tema */
-        [data-theme="light"] .block-stat, :root:not([data-theme="dark"]):not(.dark) .block-stat {
-            background: #16323C;
-            border-color: rgba(44,94,106,0.65);
-            box-shadow: 0 4px 12px rgba(0,0,0,0.22);
+        /* Mode terang: kartu Quickbar (statistik+booster+ikon) & Pilihan Balok + shadow agar tidak menyatu dengan tema */
+        [data-theme="light"] .block-quickbar, :root:not([data-theme="dark"]):not(.dark) .block-quickbar {
+            box-shadow: 0 6px 18px rgba(0,0,0,0.26);
         }
         [data-theme="light"] .block-boosters .puzzle-booster-btn, :root:not([data-theme="dark"]):not(.dark) .block-boosters .puzzle-booster-btn {
             box-shadow: 0 3px 9px rgba(0,0,0,0.20);
