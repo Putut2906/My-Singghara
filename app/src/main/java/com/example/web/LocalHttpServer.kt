@@ -16545,17 +16545,17 @@ ${PdfToolsWebScript.getScript(dol)}
                                 <span class="badge rounded-pill bg-danger text-white position-absolute top-0 end-0" id="puzzleBoosterHammerCount" style="font-size: 7px; padding: 1px 3px;">${dol}{window.puzzleBoosters.hammer}</span>
                             </button>
                             <div class="block-controls">
-                                <button class="btn btn-sm ${dol}{window.puzzleSoundEnabled ? 'btn-outline-success' : 'btn-outline-secondary'} rounded-3 d-flex align-items-center justify-content-center" style="width: 30px; height: 38px; padding: 0; border-width: 1.5px;" onclick="togglePuzzleSound()" title="Efek Suara">
-                                    <i class="bi ${dol}{window.puzzleSoundEnabled ? 'bi-volume-up-fill' : 'bi-volume-mute-fill'}" style="font-size: 14px;"></i>
+                                <button class="btn btn-sm ${dol}{window.puzzleSoundEnabled ? 'btn-outline-success' : 'btn-outline-secondary'} rounded-3 d-flex align-items-center justify-content-center" style="width: 10px; height: 13px; padding: 0; border-width: 1px;" onclick="togglePuzzleSound()" title="Efek Suara">
+                                    <i class="bi ${dol}{window.puzzleSoundEnabled ? 'bi-volume-up-fill' : 'bi-volume-mute-fill'}" style="font-size: 5px;"></i>
                                 </button>
-                                <button class="btn btn-sm ${dol}{window.puzzleMusicEnabled ? 'btn-outline-warning' : 'btn-outline-secondary'} rounded-3 d-flex align-items-center justify-content-center" style="width: 30px; height: 38px; padding: 0; border-width: 1.5px;" onclick="togglePuzzleMusic()" title="Musik Latar">
-                                    <i class="bi ${dol}{window.puzzleMusicEnabled ? 'bi-music-note-beamed' : 'bi-music-note'}" style="font-size: 14px;"></i>
+                                <button class="btn btn-sm ${dol}{window.puzzleMusicEnabled ? 'btn-outline-warning' : 'btn-outline-secondary'} rounded-3 d-flex align-items-center justify-content-center" style="width: 10px; height: 13px; padding: 0; border-width: 1px;" onclick="togglePuzzleMusic()" title="Musik Latar">
+                                    <i class="bi ${dol}{window.puzzleMusicEnabled ? 'bi-music-note-beamed' : 'bi-music-note'}" style="font-size: 5px;"></i>
                                 </button>
-                                <button class="btn btn-sm btn-outline-info rounded-3 d-flex align-items-center justify-content-center" style="width: 30px; height: 38px; padding: 0; border-width: 1.5px;" onclick="togglePuzzlePause()" title="Jeda Permainan">
-                                    <i class="bi ${dol}{window.puzzleIsPaused ? 'bi-play-circle' : 'bi-pause-circle'}" style="font-size: 14px;"></i>
+                                <button class="btn btn-sm btn-outline-info rounded-3 d-flex align-items-center justify-content-center" style="width: 10px; height: 13px; padding: 0; border-width: 1px;" onclick="togglePuzzlePause()" title="Jeda Permainan">
+                                    <i class="bi ${dol}{window.puzzleIsPaused ? 'bi-play-circle' : 'bi-pause-circle'}" style="font-size: 5px;"></i>
                                 </button>
-                                <button class="btn btn-sm btn-outline-danger rounded-3 d-flex align-items-center justify-content-center" style="width: 30px; height: 38px; padding: 0; border-width: 1.5px;" onclick="restartBlockPuzzle()" title="Mulai Ulang Game">
-                                    <i class="bi bi-arrow-clockwise" style="font-size: 14px;"></i>
+                                <button class="btn btn-sm btn-outline-danger rounded-3 d-flex align-items-center justify-content-center" style="width: 10px; height: 13px; padding: 0; border-width: 1px;" onclick="restartBlockPuzzle()" title="Mulai Ulang Game">
+                                    <i class="bi bi-arrow-clockwise" style="font-size: 5px;"></i>
                                 </button>
                             </div>
                         </div>
