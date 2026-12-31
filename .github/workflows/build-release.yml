@@ -33,6 +33,26 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: 🧮 Hitung Versi Rilis (skema v2.0.x, cap 60 per major)
+        id: version
+        run: |
+          git fetch --tags --force >/dev/null 2>&1 || true
+          # Hitung rilis skema baru yang sudah ada: tag v<MAJOR>.0.<PATCH> dengan MAJOR >= 2.
+          COUNT=0
+          for t in $(git tag -l 'v*.0.*'); do
+            major=$(echo "$t" | sed -E 's/^v([0-9]+)\.0\..*/\1/')
+            if [ "$major" -ge 2 ] 2>/dev/null; then COUNT=$((COUNT+1)); fi
+          done
+          N=$((COUNT+1))
+          # Setiap major menampung maksimal 60 rilis: v2.0.1..v2.0.60 -> v3.0.1..v3.0.60 -> dst.
+          MAJOR=$((2 + (N-1)/60))
+          PATCH=$(( (N-1)%60 + 1 ))
+          VERSION_NAME="${MAJOR}.0.${PATCH}"
+          TAG_NAME="v${VERSION_NAME}"
+          echo "version_name=$VERSION_NAME" >> $GITHUB_OUTPUT
+          echo "tag_name=$TAG_NAME" >> $GITHUB_OUTPUT
+          echo "Rilis berikutnya: $TAG_NAME (urutan ke-$N dari skema baru, cap 60/major)"
+
       - name: ☕ Setup Java JDK 21 (Zulu)
         uses: actions/setup-java@v4
         with:
@@ -58,11 +78,11 @@ jobs:
 
       - name: 🚀 Build Debug APK
         run: |
-          # Keep BuildConfig.VERSION_NAME in sync with the release tag (v1.0.<run>)
-          # and bump versionCode monotonically so updates are accepted.
+          # VERSION_NAME mengikuti tag skema baru (v2.0.x). versionCode = run_number
+          # agar selalu naik (Android menerima update) meski skema versi berubah.
           set +e
           gradle assembleDebug \
-            -PappVersionName="1.0.${GITHUB_RUN_NUMBER}" \
+            -PappVersionName="${{ steps.version.outputs.version_name }}" \
             -PappVersionCode="${GITHUB_RUN_NUMBER}" \
             --no-daemon --stacktrace 2>&1 | tee /tmp/catbuild.log
           STATUS=${PIPESTATUS[0]}
@@ -82,7 +102,7 @@ jobs:
         run: |
           RUN_NUM="${{ github.run_number }}"
           SHORT_SHA=$(echo ${{ github.sha }} | cut -c1-7)
-          TAG_NAME="v1.0.${RUN_NUM}"
+          TAG_NAME="${{ steps.version.outputs.tag_name }}"
           
           # Extract commits for changelog
           PREV_TAG=$(git describe --tags --abbrev=0 2>/dev/null || echo "")
