@@ -94,6 +94,7 @@ class LocalHttpServer(
         var isVerified: Boolean = false,
         var isRejected: Boolean = false,
         var isLoggedOut: Boolean = false,
+        var notified: Boolean = false,
         val connectedAt: Long = System.currentTimeMillis(),
         var lastActiveAt: Long = System.currentTimeMillis()
     )
@@ -1025,6 +1026,7 @@ class LocalHttpServer(
                 latestPinCode = device.pinCode
                 notifyDevicesChanged()
                 triggerAccessNotification(clientIp, device)
+                device.notified = true
                 response.put("success", true)
                 response.put("authenticated", false)
                 response.put("rejected", false)
@@ -1087,8 +1089,12 @@ class LocalHttpServer(
         val isRejected = isAccessRejected || device.isRejected
         val isLoggedOut = device.isLoggedOut || isRejected
 
-        // Only trigger notification to phone if unverified, not rejected, and not logged out
-        if (!isVerified && !isRejected && !device.isLoggedOut) {
+        // Only trigger notification to phone if unverified, not rejected, not logged out,
+        // and NOT already notified for this pending session. The PC page polls every ~1.5s;
+        // without the `notified` guard the phone would be re-notified endlessly while the
+        // user leaves the verification pending. "Minta Izin Ulang" resets this flag.
+        if (!isVerified && !isRejected && !device.isLoggedOut && !device.notified) {
+            device.notified = true
             triggerAccessNotification(clientIp, device)
         }
 
@@ -9845,6 +9851,31 @@ class LocalHttpServer(
             border: 1px solid rgba(255, 255, 255, 0.12);
             box-shadow: 0 25px 60px rgba(0,0,0,0.6);
         }
+
+        /* === Web Connect gate: polish & micro-interactions (additive) === */
+        .auth-card { position: relative; }
+        .auth-card::before {
+            content: ""; position: absolute; top: 0; left: 0; right: 0; height: 5px;
+            background: linear-gradient(90deg, #0F766E, #14b8a6, #3B82F6, #0F766E);
+            background-size: 300% 100%; animation: wcgAccent 7s linear infinite;
+        }
+        @keyframes wcgAccent { 0% { background-position: 0% 50%; } 100% { background-position: 300% 50%; } }
+        .wcg-inner, .auth-logged-out-container, .auth-rejected-container { animation: wcgRise 0.5s cubic-bezier(0.16, 1, 0.3, 1) both; }
+        @keyframes wcgRise { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: translateY(0); } }
+        .wcg-status { display: inline-flex; align-items: center; gap: 10px; }
+        .wcg-status .spinner-grow { width: 1.15rem; height: 1.15rem; }
+        .auth-logged-out-icon-badge { position: relative; }
+        .auth-logged-out-icon-badge::after {
+            content: ""; position: absolute; inset: -8px; border-radius: 50%;
+            border: 2px solid rgba(15, 118, 110, 0.45); animation: loRing 2.4s ease-out infinite;
+        }
+        .auth-logged-out-icon-badge.is-rejected::after { border-color: rgba(239, 68, 68, 0.5); }
+        @keyframes loRing { 0% { transform: scale(0.85); opacity: 0.9; } 100% { transform: scale(1.32); opacity: 0; } }
+        .wcg-go, .btn-retry-auth, .auth-logged-out-container .btn { transition: transform 0.18s ease, box-shadow 0.18s ease, filter 0.18s ease; }
+        .wcg-go:hover, .btn-retry-auth:hover, .auth-logged-out-container .btn:hover { transform: translateY(-2px); box-shadow: 0 12px 26px rgba(0,0,0,0.16); filter: brightness(1.04); }
+        .wcg-go:active, .btn-retry-auth:active, .auth-logged-out-container .btn:active { transform: translateY(0); }
+        .wcg-box { transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease; }
+        .wcg-box:hover { border-color: var(--brand-green); }
 
         .auth-card-header-badge {
             background: rgba(22, 163, 74, 0.12);
