@@ -9704,7 +9704,6 @@ class LocalHttpServer(
         .block-quickbar { display: flex; flex-direction: column; align-items: stretch; gap: 6px; width: fit-content; max-width: 100%; margin: 0 auto 10px; background: #14303B; border: 1.5px solid #285664; border-radius: 14px; padding: 8px 12px; }
         .block-stats { display: flex; gap: 0; flex: 1 1 260px; min-width: 0; }
         .block-stat { flex: 1 1 0; min-width: 0; background: transparent; border: none; border-radius: 0; padding: 1px 7px; display: flex; flex-direction: column; justify-content: center; }
-        .block-stat + .block-stat { border-left: 1px solid rgba(255,255,255,0.14); }
         .block-stat-high { border-color: rgba(251,192,45,0.35); }
         .block-stat-score { border-color: rgba(0,188,212,0.35); }
         .block-stat-top { display: flex; align-items: center; gap: 4px; font-size: 8.5px; font-weight: 700; text-transform: uppercase; color: rgba(255,255,255,0.55); }
