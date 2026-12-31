@@ -1,5 +1,5 @@
 // Service Worker untuk Progressive Web App (PWA) My Singghara - Akses PC 100% Offline
-const CACHE_NAME = 'my-singghara-pwa-v4';
+const CACHE_NAME = 'my-singghara-pwa-v5';
 
 const STATIC_ASSETS = [
     '/',

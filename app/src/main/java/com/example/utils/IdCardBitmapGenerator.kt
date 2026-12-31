@@ -128,8 +128,8 @@ object IdCardBitmapGenerator {
         val goldDarkPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = goldDark }
 
         val appLogoBitmap: Bitmap? = try {
-            BitmapFactory.decodeResource(context.resources, com.example.R.drawable.img_app_icon_1786282576281)
-                ?: BitmapFactory.decodeResource(context.resources, com.example.R.drawable.ic_app_logo)
+            BitmapFactory.decodeResource(context.resources, com.example.R.drawable.ic_app_logo)
+                ?: BitmapFactory.decodeResource(context.resources, com.example.R.drawable.img_app_icon_1786282576281)
         } catch (e: Exception) {
             null
         }
@@ -173,17 +173,19 @@ object IdCardBitmapGenerator {
             val iconSize = 52f
             val iconY = 85f
             if (appLogoBitmap != null) {
-                val circularLogo = getCircularBitmap(appLogoBitmap, iconSize.toInt())
+                val scaledLogo = Bitmap.createScaledBitmap(appLogoBitmap, iconSize.toInt(), iconSize.toInt(), true)
                 val iconStartX = (width - iconSize) / 2f
-                canvas.drawBitmap(circularLogo, iconStartX, iconY, null)
+                canvas.drawBitmap(scaledLogo, iconStartX, iconY, null)
 
-                // Subtle circular border around logo
+                // Rounded-rect border around the app-icon (matching its squircle shape)
                 val logoBorderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                     color = goldPrimary
                     style = Paint.Style.STROKE
                     strokeWidth = 2.5f
                 }
-                canvas.drawCircle(width / 2f, iconY + iconSize / 2f, iconSize / 2f, logoBorderPaint)
+                val logoRect = RectF(iconStartX, iconY, iconStartX + iconSize, iconY + iconSize)
+                val logoRadius = iconSize * 0.2237f
+                canvas.drawRoundRect(logoRect, logoRadius, logoRadius, logoBorderPaint)
             }
 
             val logoTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -464,16 +466,18 @@ object IdCardBitmapGenerator {
             val backIconSize = 46f
             val backIconY = 50f
             if (appLogoBitmap != null) {
-                val circularLogo = getCircularBitmap(appLogoBitmap, backIconSize.toInt())
+                val scaledLogo = Bitmap.createScaledBitmap(appLogoBitmap, backIconSize.toInt(), backIconSize.toInt(), true)
                 val backIconX = (width - backIconSize) / 2f
-                canvas.drawBitmap(circularLogo, backIconX, backIconY, null)
+                canvas.drawBitmap(scaledLogo, backIconX, backIconY, null)
 
                 val backLogoBorderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                     color = goldPrimary
                     style = Paint.Style.STROKE
                     strokeWidth = 2.5f
                 }
-                canvas.drawCircle(width / 2f, backIconY + backIconSize / 2f, backIconSize / 2f, backLogoBorderPaint)
+                val backLogoRect = RectF(backIconX, backIconY, backIconX + backIconSize, backIconY + backIconSize)
+                val backLogoRadius = backIconSize * 0.2237f
+                canvas.drawRoundRect(backLogoRect, backLogoRadius, backLogoRadius, backLogoBorderPaint)
             }
 
             val backLogoTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
