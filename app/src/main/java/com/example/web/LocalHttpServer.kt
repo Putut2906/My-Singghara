@@ -1007,14 +1007,21 @@ class LocalHttpServer(
                 lastLogoutTime = System.currentTimeMillis()
                 connectedDevices.remove(device.id)
                 forgetSession(device, false)
+                // Rotasi PIN: setelah logout/refresh, PIN sesi lama HARUS mati.
+                // Entri remembered + latestPinCode diberi PIN baru, sehingga PIN lama
+                // (yang mungkin sudah diketik/dilihat orang) tidak bisa dipakai login ulang.
+                val freshPin = generateNewPin()
+                rememberedDevices[device.id]?.let { rememberedDevices[device.id] = it.copy(pinCode = freshPin) }
+                device.pinCode = freshPin
+                latestPinCode = freshPin
                 notifyDevicesChanged()
                 response.put("success", true)
                 response.put("authenticated", false)
                 response.put("rejected", false)
                 response.put("logged_out", true)
                 response.put("token", device.id)
-                response.put("pin", device.pinCode)
-                response.put("qrPayload", "SINGGHARA_AUTH:${device.id}:${device.pinCode}")
+                response.put("pin", freshPin)
+                response.put("qrPayload", "SINGGHARA_AUTH:${device.id}:$freshPin")
                 response.put("message", "Sesi PC berhasil diakhiri")
             } else if (action == "request_retry" || action == "retry") {
                 lastLogoutTime = 0L
@@ -9876,6 +9883,29 @@ class LocalHttpServer(
         .wcg-go:active, .btn-retry-auth:active, .auth-logged-out-container .btn:active { transform: translateY(0); }
         .wcg-box { transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease; }
         .wcg-box:hover { border-color: var(--brand-green); }
+        /* QR verification panel (restored) */
+        .wcg-or { display: flex; align-items: center; gap: 12px; margin: 18px 0 10px; color: #94a3b8; font-size: 12px; font-weight: 600; }
+        .wcg-or::before, .wcg-or::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, transparent, rgba(148,163,184,0.5), transparent); }
+        .wcg-qr-wrap { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+        .wcg-qr-box { width: 180px; height: 180px; padding: 8px; background: #ffffff; border-radius: 18px; border: 1px solid #e2e8f0; box-shadow: 0 8px 22px rgba(15,118,110,0.12); display: flex; align-items: center; justify-content: center; }
+        .wcg-qr-box #authQrCode { display: flex; align-items: center; justify-content: center; }
+        .wcg-qr-cap { font-size: 12px; color: #64748b; max-width: 330px; line-height: 1.45; }
+        .wcg-qr-pin { font-size: 12.5px; color: #475569; }
+        .wcg-qr-pin #authPinDisplay { font-weight: 800; letter-spacing: 3px; color: #0F766E; background: rgba(15,118,110,0.1); padding: 2px 10px; border-radius: 8px; }
+        body.dark .wcg-qr-pin #authPinDisplay, [data-theme="dark"] .wcg-qr-pin #authPinDisplay { color: #2dd4bf; }
+        /* logged-out redesign */
+        .lo-hero { padding: 4px 0 2px; }
+        .lo-hero .auth-logged-out-icon-wrapper { margin-bottom: 14px; }
+        .lo-card { max-width: 460px; background: rgba(15,118,110,0.05); border: 1px solid rgba(15,118,110,0.18); border-radius: 18px; padding: 16px 18px; margin-top: 8px; }
+        body.dark .lo-card, [data-theme="dark"] .lo-card { background: rgba(45,212,191,0.08); border-color: rgba(45,212,191,0.22); }
+        .lo-features { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+        .lo-feature { display: flex; align-items: center; gap: 10px; font-size: 12.5px; color: #475569; }
+        .lo-feature i { color: #0F766E; font-size: 15px; width: 18px; text-align: center; }
+        .lo-card .lo-feature + .lo-feature { padding-top: 8px; border-top: 1px dashed rgba(100,116,139,0.25); }
+        body.dark .lo-feature, [data-theme="dark"] .lo-feature { color: #cbd5e1; }
+        body.dark .lo-feature i, [data-theme="dark"] .lo-feature i { color: #2dd4bf; }
+        .auth-logged-out-icon-wrapper::before { content: ""; position: absolute; inset: 4px; border-radius: 50%; border: 2px solid rgba(15,118,110,0.25); animation: loRing2 2.4s ease-out infinite 0.6s; }
+        @keyframes loRing2 { 0% { transform: scale(0.8); opacity: 0.7; } 100% { transform: scale(1.45); opacity: 0; } }
 
         .auth-card-header-badge {
             background: rgba(22, 163, 74, 0.12);
@@ -12937,6 +12967,15 @@ class LocalHttpServer(
                         <span id="authPollStatusText">Menunggu persetujuan HP atau masukkan PIN di atas...</span>
                     </div>
 
+                    <div class="wcg-or"><span>atau pindai</span></div>
+                    <div class="wcg-qr-wrap">
+                        <div class="wcg-qr-box" id="authQrContainer">
+                            <div id="authQrCode"><div class="spinner-border spinner-border-sm text-success" role="status"></div></div>
+                        </div>
+                        <div class="wcg-qr-cap"><i class="bi bi-qr-code-scan me-1"></i>Pindai QR ini lewat tombol <b>Scan QR Barcode PC</b> di menu Web Connect HP Anda.</div>
+                        <div class="wcg-qr-pin">Kode PIN sesi ini: <span id="authPinDisplay">------</span></div>
+                    </div>
+
                     <div class="wcg-hint">Koneksi berjalan penuh di jaringan lokal &mdash; <b>tanpa internet, tanpa kuota.</b></div>
                 </div>
 
@@ -13004,33 +13043,38 @@ class LocalHttpServer(
 
             <!-- 3. SPECIAL LOGGED OUT VIEW (HALAMAN KHUSUS KELUAR DARI WEB - TANPA MEMINTA VERIFIKASI) -->
             <div id="authLoggedOutView" class="auth-logged-out-container d-none">
-                <div class="auth-logged-out-icon-wrapper">
-                    <div class="auth-logged-out-icon-badge" id="authLoggedOutIconBadge">
-                        <i class="bi bi-box-arrow-right" id="authLoggedOutIcon"></i>
+                <div class="lo-hero">
+                    <div class="auth-logged-out-icon-wrapper">
+                        <div class="auth-logged-out-icon-badge" id="authLoggedOutIconBadge">
+                            <i class="bi bi-box-arrow-right" id="authLoggedOutIcon"></i>
+                        </div>
                     </div>
+                    <div class="mb-1">
+                        <span class="badge rounded-pill px-3 py-1 fw-bold" id="authLoggedOutStatusBadge" style="background: rgba(15, 118, 110, 0.15); color: #0F766E;">
+                            <i class="bi bi-check2-circle me-1"></i> Sesi Telah Berakhir
+                        </span>
+                    </div>
+                    <h3 class="auth-logged-out-title" id="authLoggedOutTitle">Anda Telah Keluar dari Web Connect</h3>
+                    <p class="auth-logged-out-desc" id="authLoggedOutDesc">
+                        Sesi akses komputer (PC) telah diakhiri. Sambungan antara browser ini dan smartphone My Singghara telah ditutup dengan aman.
+                    </p>
                 </div>
 
-                <div class="mb-2">
-                    <span class="badge rounded-pill px-3 py-1 fw-bold" id="authLoggedOutStatusBadge" style="background: rgba(15, 118, 110, 0.15); color: #0F766E;">
-                        <i class="bi bi-check2-circle me-1"></i> Sesi Telah Berakhir
-                    </span>
-                </div>
-
-                <h3 class="auth-logged-out-title" id="authLoggedOutTitle">Anda Telah Keluar dari Web Connect</h3>
-                <p class="auth-logged-out-desc" id="authLoggedOutDesc">
-                    Sesi akses komputer (PC) telah diakhiri. Sambungan antara browser ini dan smartphone My Singghara telah ditutup dengan aman.
-                </p>
-
-                <div class="auth-logged-out-box mx-auto text-start">
+                <div class="lo-card mx-auto text-start">
                     <div class="d-flex align-items-center gap-2 fw-bold small mb-1" id="authLoggedOutBoxHeader" style="color: #0F766E;">
-                        <i class="bi bi-shield-check"></i> Privasi & Keamanan Terlindungi
+                        <i class="bi bi-shield-check"></i> Privasi &amp; Keamanan Terlindungi
                     </div>
                     <small class="text-secondary d-block" id="authLoggedOutBoxDesc" style="font-size: 12px; line-height: 1.45;">
                         Sistem tidak meminta verifikasi ulang secara otomatis. Anda dapat menutup tab browser ini atau menghubungkan kembali sewaktu-waktu jika ingin melanjutkan pekerjaan.
                     </small>
+                    <div class="lo-features">
+                        <div class="lo-feature"><i class="bi bi-lock-fill"></i><span>Sambungan ditutup dengan aman</span></div>
+                        <div class="lo-feature"><i class="bi bi-wifi-off"></i><span>Data tetap di HP &mdash; 100% offline</span></div>
+                        <div class="lo-feature"><i class="bi bi-arrow-repeat"></i><span>Hubungkan ulang kapan saja</span></div>
+                    </div>
                 </div>
 
-                <div class="d-flex flex-wrap justify-content-center gap-2 mt-2">
+                <div class="d-flex flex-wrap justify-content-center gap-2 mt-3">
                     <button type="button" class="btn btn-outline-secondary rounded-pill px-4 py-2 fw-bold" onclick="window.close()" title="Tutup Halaman Ini">
                         <i class="bi bi-x-circle me-1"></i> Tutup Tab Browser
                     </button>
@@ -14336,6 +14380,8 @@ class LocalHttpServer(
         function renderAuthQrCode(qrPayload) {
             const container = document.getElementById('authQrCode');
             if (!container) return;
+            if (qrPayload && renderAuthQrCode._last === qrPayload && qrCodeInstance) return;
+            renderAuthQrCode._last = qrPayload || '';
             container.innerHTML = '';
             if (typeof QRCode !== 'undefined' && qrPayload) {
                 try {
