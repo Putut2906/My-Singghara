@@ -16507,7 +16507,6 @@ ${PdfToolsWebScript.getScript(dol)}
                             <h4 class="fw-bold mb-0 text-success d-flex align-items-center gap-1.5">
                                 <i class="bi bi-grid-fill" style="color: #4CAF50;"></i> Block Puzzle Classic
                             </h4>
-                            <small class="text-white-50">Susun balok 8x8, eliminasi baris &amp; kolom!</small>
                         </div>
                         <div class="block-controls">
                             <button class="btn btn-sm ${dol}{window.puzzleSoundEnabled ? 'btn-outline-success' : 'btn-outline-secondary'} rounded-circle d-flex align-items-center justify-content-center" style="width: 32px; height: 32px; padding: 0;" onclick="togglePuzzleSound()" title="Efek Suara">
