@@ -332,11 +332,8 @@ object DashboardWebScript {
             isAdzanPlaying = false;
             activePlayingPrayerName = null;
 
-            const btn = document.getElementById('btnAdzanTest');
-            if (btn) {
-                btn.innerHTML = '<i class="bi bi-volume-up-fill me-1"></i> Uji Azan';
-                btn.className = 'btn btn-sm btn-outline-primary rounded-pill px-2 py-1';
-            }
+            const stopBtn = document.getElementById('btnAdzanStop');
+            if (stopBtn) stopBtn.classList.add('d-none');
 
             const alertBanner = document.getElementById('activeAzanAlertBanner');
             if (alertBanner) {
@@ -359,11 +356,8 @@ object DashboardWebScript {
                 alertBanner.classList.remove('d-none');
             }
 
-            const btn = document.getElementById('btnAdzanTest');
-            if (btn && isTest) {
-                btn.innerHTML = '<i class="bi bi-stop-circle-fill me-1"></i> Berhenti';
-                btn.className = 'btn btn-sm btn-danger rounded-pill px-2 py-1';
-            }
+            const stopBtn = document.getElementById('btnAdzanStop');
+            if (stopBtn) stopBtn.classList.remove('d-none');
 
             const cleanPrayer = (prayerName || 'subuh').toLowerCase();
             const audioSrc = `/api/azan/audio?prayer=${dol}{encodeURIComponent(cleanPrayer)}&t=${dol}{Date.now()}`;
@@ -1270,7 +1264,7 @@ object DashboardWebScript {
                                     </div>
                                 </div>
 
-                                <!-- Right: Location Text, Sync GPS, and Test Azan Button -->
+                                <!-- Right: Location Text, Sync GPS, and Matikan Azan (auto show/hide) Button -->
                                 <div class="d-flex flex-wrap align-items-center gap-2">
                                     <div class="d-flex align-items-center gap-1 px-3 py-1 rounded-pill prayer-location-pill" style="background: var(--sidebar-bg, rgba(0,0,0,0.04)); border: 1px solid var(--border-color); font-size: 12px;">
                                         <i class="bi bi-geo-alt-fill text-danger me-1"></i>
@@ -1282,8 +1276,8 @@ object DashboardWebScript {
                                             <i class="bi bi-arrow-clockwise" id="prayerRefreshIcon"></i>
                                         </button>
                                     </div>
-                                    <button type="button" id="btnAdzanTest" class="btn btn-sm btn-outline-primary rounded-pill px-3 py-1 prayer-test-btn" onclick="playAdzanSoundTest()" title="Uji lantunan azan My Singghara">
-                                        <i class="bi bi-volume-up-fill me-1"></i> Uji Azan
+                                    <button type="button" id="btnAdzanStop" class="btn btn-sm btn-danger rounded-pill px-3 py-1 prayer-test-btn d-none" onclick="stopActiveAzan()" title="Matikan lantunan azan yang sedang berbunyi">
+                                        <i class="bi bi-stop-circle-fill me-1"></i> Matikan Azan
                                     </button>
                                 </div>
                             </div>

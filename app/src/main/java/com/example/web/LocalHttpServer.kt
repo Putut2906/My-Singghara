@@ -677,9 +677,9 @@ class LocalHttpServer(
                         }
                     }
                     path == "/" || path == "/index.html" || path == "/ht" || path == "/handy_talky" || path == "/walkie_talkie" || path == "/telegram_ai" || path == "/telegram" || path == "/tg" -> {
-                        if (!isAccessRejected) {
-                            triggerAccessNotification(clientIp)
-                        }
+                        // Verifikasi ditangani gerbang auth JS (initAuth -> GET /api/auth), yang
+                        // menghormati status terverifikasi PER-DEVICE. Tidak memicu notifikasi di sini,
+                        // supaya PC yang SUDAH terverifikasi tidak diminta verifikasi ulang tiap memuat halaman.
                         sendHtmlResponse(output, getWebUiHtml())
                     }
                     path.startsWith("/favicon") || path.startsWith("/app-logo") ||
