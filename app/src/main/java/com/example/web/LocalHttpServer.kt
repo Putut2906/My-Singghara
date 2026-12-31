@@ -9714,6 +9714,7 @@ class LocalHttpServer(
         .block-boosters { display: flex; gap: 6px; flex: 0 0 auto; }
         .block-boosters .puzzle-booster-btn { width: 58px; height: 48px; gap: 1px; }
         .block-boosters .puzzle-booster-btn span { font-size: 8px; margin-top: 1px; }
+        .block-boosters .block-controls { align-self: center; margin-left: 2px; padding-left: 8px; border-left: 1px solid rgba(255,255,255,0.18); }
         .block-trayrow { background: #14303B; border: 1.5px solid #285664; border-radius: 14px; padding: 6px 8px; margin-bottom: 10px; }
         .block-tray-head { display: flex; align-items: center; gap: 5px; font-size: 9px; font-weight: 700; text-transform: uppercase; color: rgba(255,255,255,0.6); margin-bottom: 5px; }
         .block-tray-head i { color: #4DD0E1; }
@@ -9739,6 +9740,7 @@ class LocalHttpServer(
             .block-stats { flex: 1 1 100%; }
             .block-boosters { flex: 1 1 100%; justify-content: space-between; }
             .block-boosters .puzzle-booster-btn { flex: 1 1 0; width: auto; }
+            .block-boosters .block-controls { flex: 0 0 auto; padding-left: 6px; gap: 4px; }
             .block-trayrow .puzzle-tray-card { min-height: 72px !important; max-height: 92px !important; }
             .puzzle-board-container { max-width: 100% !important; }
         }
@@ -16504,23 +16506,7 @@ ${PdfToolsWebScript.getScript(dol)}
                     <!-- TOPBAR: title + controls -->
                     <div class="block-topbar">
                         <div class="block-title flex-grow-1">
-                            <h4 class="fw-bold mb-0 text-success d-flex align-items-center gap-1.5">
-                                <i class="bi bi-grid-fill" style="color: #4CAF50;"></i> Block Puzzle Classic
-                            </h4>
-                        </div>
-                        <div class="block-controls">
-                            <button class="btn btn-sm ${dol}{window.puzzleSoundEnabled ? 'btn-outline-success' : 'btn-outline-secondary'} rounded-circle d-flex align-items-center justify-content-center" style="width: 32px; height: 32px; padding: 0;" onclick="togglePuzzleSound()" title="Efek Suara">
-                                <i class="bi ${dol}{window.puzzleSoundEnabled ? 'bi-volume-up-fill' : 'bi-volume-mute-fill'}" style="font-size: 14px;"></i>
-                            </button>
-                            <button class="btn btn-sm ${dol}{window.puzzleMusicEnabled ? 'btn-outline-warning' : 'btn-outline-secondary'} rounded-circle d-flex align-items-center justify-content-center" style="width: 32px; height: 32px; padding: 0;" onclick="togglePuzzleMusic()" title="Musik Latar">
-                                <i class="bi ${dol}{window.puzzleMusicEnabled ? 'bi-music-note-beamed' : 'bi-music-note'}" style="font-size: 14px;"></i>
-                            </button>
-                            <button class="btn btn-sm btn-outline-info rounded-circle d-flex align-items-center justify-content-center" style="width: 32px; height: 32px; padding: 0;" onclick="togglePuzzlePause()" title="Jeda Permainan">
-                                <i class="bi ${dol}{window.puzzleIsPaused ? 'bi-play-circle' : 'bi-pause-circle'}" style="font-size: 14px;"></i>
-                            </button>
-                            <button class="btn btn-sm btn-outline-danger rounded-circle d-flex align-items-center justify-content-center" style="width: 32px; height: 32px; padding: 0;" onclick="restartBlockPuzzle()" title="Mulai Ulang Game">
-                                <i class="bi bi-arrow-clockwise" style="font-size: 14px;"></i>
-                            </button>
+                            <h4 class="fw-bold mb-0 text-success">Block Puzzle</h4>
                         </div>
                     </div>
 
@@ -16557,6 +16543,20 @@ ${PdfToolsWebScript.getScript(dol)}
                                 <span>Palu 3x3</span>
                                 <span class="badge rounded-pill bg-danger text-white position-absolute top-0 end-0" id="puzzleBoosterHammerCount" style="font-size: 7px; padding: 1px 3px;">${dol}{window.puzzleBoosters.hammer}</span>
                             </button>
+                            <div class="block-controls">
+                                <button class="btn btn-sm ${dol}{window.puzzleSoundEnabled ? 'btn-outline-success' : 'btn-outline-secondary'} rounded-circle d-flex align-items-center justify-content-center" style="width: 30px; height: 30px; padding: 0;" onclick="togglePuzzleSound()" title="Efek Suara">
+                                    <i class="bi ${dol}{window.puzzleSoundEnabled ? 'bi-volume-up-fill' : 'bi-volume-mute-fill'}" style="font-size: 13px;"></i>
+                                </button>
+                                <button class="btn btn-sm ${dol}{window.puzzleMusicEnabled ? 'btn-outline-warning' : 'btn-outline-secondary'} rounded-circle d-flex align-items-center justify-content-center" style="width: 30px; height: 30px; padding: 0;" onclick="togglePuzzleMusic()" title="Musik Latar">
+                                    <i class="bi ${dol}{window.puzzleMusicEnabled ? 'bi-music-note-beamed' : 'bi-music-note'}" style="font-size: 13px;"></i>
+                                </button>
+                                <button class="btn btn-sm btn-outline-info rounded-circle d-flex align-items-center justify-content-center" style="width: 30px; height: 30px; padding: 0;" onclick="togglePuzzlePause()" title="Jeda Permainan">
+                                    <i class="bi ${dol}{window.puzzleIsPaused ? 'bi-play-circle' : 'bi-pause-circle'}" style="font-size: 13px;"></i>
+                                </button>
+                                <button class="btn btn-sm btn-outline-danger rounded-circle d-flex align-items-center justify-content-center" style="width: 30px; height: 30px; padding: 0;" onclick="restartBlockPuzzle()" title="Mulai Ulang Game">
+                                    <i class="bi bi-arrow-clockwise" style="font-size: 13px;"></i>
+                                </button>
+                            </div>
                         </div>
                     </div>
 
