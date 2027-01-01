@@ -1368,6 +1368,19 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         connectedWebDevices.addAll(list)
     }
 
+    // Sinkronkan daftar perangkat, lalu jika sudah tidak ada sesi yang menunggu
+    // verifikasi (mis. PIN/QR PC sudah berhasil diverifikasi dari sisi PC), tutup
+    // popup "Verifikasi Akses PC" di HP dan batalkan notifikasinya secara otomatis.
+    private fun handleDevicesChanged(list: List<com.example.web.LocalHttpServer.ConnectedDevice>) {
+        connectedWebDevices.clear()
+        connectedWebDevices.addAll(list)
+        val hasPending = list.any { !it.isVerified && !it.isRejected && !it.isLoggedOut }
+        if (!hasPending && webAccessSecurityState != WebAccessSecurityState.NONE) {
+            webAccessSecurityState = WebAccessSecurityState.NONE
+            NotificationScheduler.cancelWebAccessNotification(getApplication())
+        }
+    }
+
     fun approveDeviceSession(sessionId: String) {
         webServer?.approveDeviceSession(sessionId)
         refreshConnectedWebDevices()
@@ -1394,8 +1407,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     }
                 }
                 onDevicesChanged = { list ->
-                    connectedWebDevices.clear()
-                    connectedWebDevices.addAll(list)
+                    handleDevicesChanged(list)
                 }
                 onBackupRestored = {
                     viewModelScope.launch {
@@ -1414,8 +1426,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 }
             }
             webServer?.onDevicesChanged = { list ->
-                connectedWebDevices.clear()
-                connectedWebDevices.addAll(list)
+                handleDevicesChanged(list)
             }
             webServer?.onBackupRestored = {
                 viewModelScope.launch {

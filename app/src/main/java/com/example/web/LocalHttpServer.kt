@@ -9906,6 +9906,12 @@ class LocalHttpServer(
         body.dark .lo-feature i, [data-theme="dark"] .lo-feature i { color: #2dd4bf; }
         .auth-logged-out-icon-wrapper::before { content: ""; position: absolute; inset: 4px; border-radius: 50%; border: 2px solid rgba(15,118,110,0.25); animation: loRing2 2.4s ease-out infinite 0.6s; }
         @keyframes loRing2 { 0% { transform: scale(0.8); opacity: 0.7; } 100% { transform: scale(1.45); opacity: 0; } }
+        /* theme parity: pending + logged-out adapt to light/dark like the rest of the app */
+        .wcg-qr-cap { color: var(--text-sub); }
+        .wcg-qr-box { border-color: var(--border-color); }
+        body.dark #authLoggedOutStatusBadge, [data-theme="dark"] #authLoggedOutStatusBadge { color: #2dd4bf !important; background: rgba(45,212,191,0.14) !important; }
+        body.dark #authLoggedOutBoxHeader, [data-theme="dark"] #authLoggedOutBoxHeader { color: #2dd4bf !important; }
+        body.dark #authLoggedOutBoxDesc, [data-theme="dark"] #authLoggedOutBoxDesc { color: #94a3b8 !important; }
 
         .auth-card-header-badge {
             background: rgba(22, 163, 74, 0.12);
@@ -12973,7 +12979,6 @@ class LocalHttpServer(
                             <div id="authQrCode"><div class="spinner-border spinner-border-sm text-success" role="status"></div></div>
                         </div>
                         <div class="wcg-qr-cap"><i class="bi bi-qr-code-scan me-1"></i>Pindai QR ini lewat tombol <b>Scan QR Barcode PC</b> di menu Web Connect HP Anda.</div>
-                        <div class="wcg-qr-pin">Kode PIN sesi ini: <span id="authPinDisplay">------</span></div>
                     </div>
 
                     <div class="wcg-hint">Koneksi berjalan penuh di jaringan lokal &mdash; <b>tanpa internet, tanpa kuota.</b></div>
