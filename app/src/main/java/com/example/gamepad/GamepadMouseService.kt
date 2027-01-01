@@ -34,8 +34,7 @@ class GamepadMouseService : AccessibilityService(), GamepadOverlayView.PadAction
     private var screenW = 1080
     private var screenH = 1920
     private var currentForeground: String = ""
-    private var scrollBusy = false
-    private var scrollStart = 0L
+    private var lastScrollAt = 0L
 
     companion object {
         @Volatile
@@ -265,23 +264,19 @@ class GamepadMouseService : AccessibilityService(), GamepadOverlayView.PadAction
     override fun onScrollLeft(x: Float, y: Float) = swipe(x, y, x - 340f, y)
     override fun onScrollRight(x: Float, y: Float) = swipe(x, y, x + 340f, y)
 
-    // Scroll berkelanjutan: satu gesture swipe harus selesai dulu sebelum berikutnya
-    // agar tidak tumpang-tindih/antre (penyebab patah-patah). Ada guard waktu (900ms)
-    // supaya tidak bisa macet bila callback tidak terpanggil.
+    // Scroll berkelanjutan: guard waktu disamakan dengan durasi gesture (~300ms) agar
+    // swipe berikutnya tidak tumpang-tindih dengan yang sedang berjalan (penyebab
+    // patah-patah). Tidak memakai GestureResultCallback karena signature-nya bermasalah
+    // di SDK build ini.
     private fun swipe(fromX: Float, fromY: Float, toX: Float, toY: Float) {
         val now = System.currentTimeMillis()
-        if (scrollBusy && now - scrollStart < 900) return
-        scrollBusy = true
-        scrollStart = now
+        if (now - lastScrollAt < 300) return
+        lastScrollAt = now
         val p = Path()
         p.moveTo(fromX.coerceIn(0f, screenW.toFloat()), fromY.coerceIn(0f, screenH.toFloat()))
         p.lineTo(toX.coerceIn(0f, screenW.toFloat()), toY.coerceIn(0f, screenH.toFloat()))
-        val gesture = GestureDescription.Builder().addStroke(
-            GestureDescription.StrokeDescription(p, 0, 280)
-        ).build()
-        dispatchGesture(gesture, object : GestureResultCallback() {
-            override fun onCompleted(strokeDescription: GestureDescription.StrokeDescription) { scrollBusy = false }
-            override fun onCancelled(strokeDescription: GestureDescription.StrokeDescription) { scrollBusy = false }
-        }, null)
+        dispatchGesture(GestureDescription.Builder().addStroke(
+            GestureDescription.StrokeDescription(p, 0, 300)
+        ).build(), null, null)
     }
 }
