@@ -12894,8 +12894,7 @@ class LocalHttpServer(
         /* ===== WEB CONNECT GATE REDESAIN (fokus PIN 6 digit) ===== */
         .wcg-inner { max-width: 440px; margin: 0 auto; text-align: center; }
         .wcg-brand { display: flex; align-items: center; gap: 14px; justify-content: center; margin-bottom: 6px; }
-        .wcg-lock { position: relative; width: 52px; height: 52px; border-radius: 16px; display: grid; place-items: center; color: #fff; flex: none; background: linear-gradient(135deg, var(--brand-green), #0d9488); box-shadow: 0 10px 22px rgba(16, 185, 129, 0.25); }
-        .wcg-lock i { font-size: 24px; }
+        .wcg-lock { position: relative; width: 52px; height: 52px; border-radius: 16px; flex: none; object-fit: cover; background: transparent; box-shadow: 0 10px 22px rgba(16, 185, 129, 0.25); }
         .wcg-lock::after { content: ""; position: absolute; inset: 0; border-radius: 16px; border: 2px solid var(--brand-green); opacity: 0.45; animation: wcgPulse 2.4s ease-out infinite; }
         @keyframes wcgPulse { 0% { transform: scale(1); opacity: 0.45; } 70% { transform: scale(1.5); opacity: 0; } 100% { opacity: 0; } }
         .wcg-title { font-size: 1.35rem; font-weight: 800; margin: 0; }
@@ -12943,7 +12942,7 @@ class LocalHttpServer(
             <div id="authPendingView">
                 <div class="wcg-inner">
                     <div class="wcg-brand">
-                        <div class="wcg-lock"><i class="bi bi-shield-lock-fill"></i></div>
+                        <img src="/app-logo-light.png?v=4" alt="My Singghara" class="wcg-lock app-brand-logo" width="52" height="52">
                         <div style="text-align: left;">
                             <h3 class="wcg-title">My Singghara</h3>
                             <p class="wcg-sub">Singghara Web &middot; 100% Offline</p>

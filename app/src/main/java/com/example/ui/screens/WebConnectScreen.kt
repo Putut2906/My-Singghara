@@ -928,40 +928,6 @@ fun WebConnectScreen(
 
                         Spacer(modifier = Modifier.height(8.dp))
 
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            // Quick 1-Tap Approve Button
-                            OutlinedButton(
-                                onClick = {
-                                    val success = viewModel.approveAllPendingWebSessions()
-                                    if (success) {
-                                        viewModel.showToastPopup("Akses PC Berhasil Disetujui!")
-                                    }
-                                },
-                                shape = RoundedCornerShape(10.dp),
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Icon(imageVector = Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp), tint = Color(0xFF00A884))
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text("Izinkan PC", fontSize = 12.sp, color = Color(0xFF00A884))
-                            }
-
-                            // Manual PIN Entry Button
-                            OutlinedButton(
-                                onClick = { showPinDialog = true },
-                                shape = RoundedCornerShape(10.dp),
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Icon(imageVector = Icons.Default.VpnKey, contentDescription = null, modifier = Modifier.size(16.dp))
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text("Input PIN", fontSize = 12.sp)
-                            }
-                        }
-
-                        Spacer(modifier = Modifier.height(8.dp))
-
                         // Reset / Revoke Sessions Button
                         TextButton(
                             onClick = {

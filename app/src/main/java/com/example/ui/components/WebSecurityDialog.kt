@@ -368,32 +368,6 @@ fun WebSecurityDialog(viewModel: MainViewModel) {
 
                         Spacer(modifier = Modifier.height(10.dp))
 
-                        // DIRECT APPROVE BUTTON
-                        OutlinedButton(
-                            onClick = { viewModel.onDirectApproveWebAccess() },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(46.dp),
-                            shape = RoundedCornerShape(14.dp),
-                            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF00A884).copy(alpha = 0.5f))
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.CheckCircle,
-                                contentDescription = null,
-                                tint = Color(0xFF00A884),
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = "Setujui Akses Langsung",
-                                color = Color(0xFF00A884),
-                                fontWeight = FontWeight.SemiBold,
-                                fontSize = 13.sp
-                            )
-                        }
-
-                        Spacer(modifier = Modifier.height(10.dp))
-
                         // REJECT BUTTON
                         TextButton(
                             onClick = { viewModel.onRejectWebAccess() },
