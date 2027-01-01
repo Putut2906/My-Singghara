@@ -2035,8 +2035,7 @@ fun MainAppContent(viewModel: MainViewModel, desktopMode: Boolean = false) {
                                     Triple("pemutar_video", "Pemutar Video", if (viewModel.currentRoute == "pemutar_video") Icons.Default.VideoLibrary else Icons.Outlined.VideoLibrary),
                                     Triple("handy_talky", "HT (Handy Talky)", Icons.Default.SettingsVoice),
                                     Triple("pemutar_musik", "Pemutar Musik", Icons.Default.MusicNote),
-                                    Triple("stopwatch", "Stopwatch", if (viewModel.currentRoute == "stopwatch") Icons.Default.Timer else Icons.Outlined.Timer),
-                                    Triple("gamepad_mouse", "Gamepad Mouse", if (viewModel.currentRoute == "gamepad_mouse") Icons.Default.Gamepad else Icons.Outlined.Gamepad)
+                                    Triple("stopwatch", "Stopwatch", if (viewModel.currentRoute == "stopwatch") Icons.Default.Timer else Icons.Outlined.Timer)
                                 )
 
                                 mediaEntries.forEach { (route, title, iconVec) ->
@@ -4599,13 +4598,6 @@ fun MainAppContent(viewModel: MainViewModel, desktopMode: Boolean = false) {
                                 viewModel.showAllAppsPage = true
                             }
                         )
-                        "gamepad_mouse" -> com.example.ui.screens.GamepadMouseScreen(
-                            viewModel = viewModel,
-                            onBackClick = {
-                                viewModel.currentRoute = "home"
-                                viewModel.showAllAppsPage = true
-                            }
-                        )
                         "web_connect" -> WebConnectScreen(
                             viewModel = viewModel,
                             onBackClick = {
@@ -4821,12 +4813,8 @@ fun LockScreenLayout(
         onExit()
     }
 
-    // Pemicu otomatis biometric saat dimuat pertama kali.
-    // Diberi jeda: pada Samsung/Note10+, meluncurkan BiometricPrompt tepat saat
-    // komposisi (sebelum window/Dialog benar-benar RESUMED) gagal senyap, sehingga
-    // sidik jari baru muncul setelah masuk input PIN. Jeda membuat prompt tampil di awal.
+    // Pemicu otomatis biometric saat dimuat pertama kali
     LaunchedEffect(Unit) {
-        kotlinx.coroutines.delay(750)
         val biometricManager = BiometricManager.from(context)
         val canAuth = biometricManager.canAuthenticate(
             BiometricManager.Authenticators.BIOMETRIC_STRONG or BiometricManager.Authenticators.BIOMETRIC_WEAK
