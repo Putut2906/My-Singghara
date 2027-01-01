@@ -280,8 +280,8 @@ class GamepadMouseService : AccessibilityService(), GamepadOverlayView.PadAction
             GestureDescription.StrokeDescription(p, 0, 280)
         ).build()
         dispatchGesture(gesture, object : GestureResultCallback() {
-            override fun onCompleted(strokeDescription: GestureDescription.StrokeDescription?) { scrollBusy = false }
-            override fun onCancelled(strokeDescription: GestureDescription.StrokeDescription?) { scrollBusy = false }
+            override fun onCompleted(strokeDescription: GestureDescription.StrokeDescription) { scrollBusy = false }
+            override fun onCancelled(strokeDescription: GestureDescription.StrokeDescription) { scrollBusy = false }
         }, null)
     }
 }
