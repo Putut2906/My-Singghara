@@ -2035,7 +2035,8 @@ fun MainAppContent(viewModel: MainViewModel, desktopMode: Boolean = false) {
                                     Triple("pemutar_video", "Pemutar Video", if (viewModel.currentRoute == "pemutar_video") Icons.Default.VideoLibrary else Icons.Outlined.VideoLibrary),
                                     Triple("handy_talky", "HT (Handy Talky)", Icons.Default.SettingsVoice),
                                     Triple("pemutar_musik", "Pemutar Musik", Icons.Default.MusicNote),
-                                    Triple("stopwatch", "Stopwatch", if (viewModel.currentRoute == "stopwatch") Icons.Default.Timer else Icons.Outlined.Timer)
+                                    Triple("stopwatch", "Stopwatch", if (viewModel.currentRoute == "stopwatch") Icons.Default.Timer else Icons.Outlined.Timer),
+                                    Triple("gamepad_mouse", "Gamepad Mouse", if (viewModel.currentRoute == "gamepad_mouse") Icons.Default.Gamepad else Icons.Outlined.Gamepad)
                                 )
 
                                 mediaEntries.forEach { (route, title, iconVec) ->
