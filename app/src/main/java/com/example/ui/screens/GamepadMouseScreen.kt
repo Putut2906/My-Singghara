@@ -327,7 +327,7 @@ private val mappings: List<Triple<String, String, ImageVector>> = listOf(
     Triple("Bulat (B)", "Kembali / Back", Icons.Default.Gamepad),
     Triple("Silang (A)", "Tap / Buka di kursor", Icons.Default.Gamepad),
     Triple("Kotak (X)", "Recent Apps", Icons.Default.Gamepad),
-    Triple("D-Pad", "Kotak seleksi (best-effort)", Icons.Default.Gamepad),
+    Triple("D-Pad", "Scroll (atas/bawah/kiri/kanan)", Icons.Default.Gamepad),
     Triple("L1 / R1", "Scroll Atas / Bawah", Icons.Default.Gamepad),
     Triple("L2 / R2", "Scroll Kiri / Kanan", Icons.Default.Gamepad),
     Triple("Stik Kiri", "Gerak kursor", Icons.Default.Gamepad),
@@ -348,7 +348,7 @@ private fun MappingCard() {
             Text("Pemetaan tombol", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurface)
             Spacer(Modifier.height(2.dp))
             Text(
-                "Label memakai nama tombol PlayStation. Catatan jujur: kursor adalah pointer gambar (bukan pointer sistem), R3 didekati sebagai long-press, dan kotak seleksi D-Pad bisa tidak konsisten di sebagian aplikasi.",
+                "Label memakai nama tombol PlayStation. Catatan jujur: kursor adalah pointer gambar (bukan pointer sistem) dan R3 didekati sebagai long-press karena Android tidak punya tombol context-menu universal.",
                 fontSize = 11.5.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
