@@ -1,3 +1,4 @@
 <resources>
     <string name="app_name">My Singghara</string>
+    <string name="gamepad_mouse_service_description">Mengubah gamepad/Bluetooth controller menjadi mouse dan kontrol HP: tombol Home/Back/Recent, tap, scroll, dan kursor dari stik analog. Nonaktif otomatis saat game terdeteksi.</string>
 </resources>

@@ -39,9 +39,10 @@ object AppRegistry {
         "block_puzzle" to AppMetadata("block_puzzle", "Block Puzzle", Icons.Default.GridOn, Color(0xFF2C5E6A), gameSection = "block_puzzle"),
         "tetris" to AppMetadata("tetris", "Brick Game", Icons.Default.Gamepad, Color(0xFF306230), gameSection = "tetris"),
         "undian_spinner" to AppMetadata("undian_spinner", "Spinner", Icons.Default.Refresh, Color(0xFF8338EC), gameSection = "undian_spinner"),
-        "jadwal_harian" to AppMetadata("jadwal_harian", "Jadwal Harian", Icons.Default.AccessTime, Color(0xFF43A047), route = "jadwal_harian")
+        "jadwal_harian" to AppMetadata("jadwal_harian", "Jadwal Harian", Icons.Default.AccessTime, Color(0xFF43A047), route = "jadwal_harian"),
+        "gamepad_mouse" to AppMetadata("gamepad_mouse", "Gamepad Mouse", Icons.Default.Gamepad, Color(0xFF3B82F6), route = "gamepad_mouse")
     )
 
-    val defaultOrder = listOf("sliding_puzzle", "rekap_belanja_pasar", "belanja_online", "arisan_keluarga", "quran", "pembukuan_usaha", "mindmap", "pemutar_musik", "block_puzzle", "tetris", "undian_spinner", "jadwal_harian")
+    val defaultOrder = listOf("sliding_puzzle", "rekap_belanja_pasar", "belanja_online", "arisan_keluarga", "quran", "pembukuan_usaha", "mindmap", "pemutar_musik", "block_puzzle", "tetris", "undian_spinner", "jadwal_harian", "gamepad_mouse")
 }
 

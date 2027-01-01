@@ -4598,6 +4598,13 @@ fun MainAppContent(viewModel: MainViewModel, desktopMode: Boolean = false) {
                                 viewModel.showAllAppsPage = true
                             }
                         )
+                        "gamepad_mouse" -> com.example.ui.screens.GamepadMouseScreen(
+                            viewModel = viewModel,
+                            onBackClick = {
+                                viewModel.currentRoute = "home"
+                                viewModel.showAllAppsPage = true
+                            }
+                        )
                         "web_connect" -> WebConnectScreen(
                             viewModel = viewModel,
                             onBackClick = {
