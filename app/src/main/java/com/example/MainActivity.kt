@@ -4821,8 +4821,12 @@ fun LockScreenLayout(
         onExit()
     }
 
-    // Pemicu otomatis biometric saat dimuat pertama kali
+    // Pemicu otomatis biometric saat dimuat pertama kali.
+    // Diberi jeda: pada Samsung/Note10+, meluncurkan BiometricPrompt tepat saat
+    // komposisi (sebelum window/Dialog benar-benar RESUMED) gagal senyap, sehingga
+    // sidik jari baru muncul setelah masuk input PIN. Jeda membuat prompt tampil di awal.
     LaunchedEffect(Unit) {
+        kotlinx.coroutines.delay(750)
         val biometricManager = BiometricManager.from(context)
         val canAuth = biometricManager.canAuthenticate(
             BiometricManager.Authenticators.BIOMETRIC_STRONG or BiometricManager.Authenticators.BIOMETRIC_WEAK

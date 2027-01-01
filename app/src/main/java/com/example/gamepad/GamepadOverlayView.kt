@@ -49,10 +49,17 @@ class GamepadOverlayView(context: Context) : View(context) {
     private var selY = 0f
 
     private val deadzone = 0.15f
-    private val cursorSpeed = 26f
     private val selStep = 64f
 
-    private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#3B82F6"); style = Paint.Style.FILL }
+    // Kecepatan kursor per detik (integrasi berbasis frame, bukan per-event,
+    // supaya gerakan mulus 60fps & tidak patah-patak walau laju event stik rendah/berubah-ubah).
+    private var stickVX = 0f
+    private var stickVY = 0f
+    private var lastMoveNanos = 0L
+    private var lastFrameNanos = 0L
+    private val maxSpeedPxPerSec = 1750f
+
+    private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.BLACK; style = Paint.Style.FILL }
     private val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; style = Paint.Style.STROKE; strokeWidth = 3f }
     private val boxFill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(60, 59, 130, 246); style = Paint.Style.FILL }
     private val boxStroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#3B82F6"); style = Paint.Style.STROKE; strokeWidth = 4f }
@@ -69,6 +76,40 @@ class GamepadOverlayView(context: Context) : View(context) {
         selX = cursorX - selSize / 2f
         selY = cursorY - selSize / 2f
         invalidate()
+    }
+
+    // Loop animasi: gerakkan kursor tiap frame berdasarkan kecepatan stik terakhir.
+    private val frameCb = object : android.view.Choreographer.FrameCallback {
+        override fun doFrame(frameTimeNanos: Long) {
+            if (!isAttachedToWindow) return
+            if (lastFrameNanos != 0L) {
+                val dt = (frameTimeNanos - lastFrameNanos) / 1_000_000_000f
+                if (frameTimeNanos - lastMoveNanos > 130_000_000L) { stickVX = 0f; stickVY = 0f }
+                if (!selectionMode && (abs(stickVX) > deadzone || abs(stickVY) > deadzone)) {
+                    cursorX = (cursorX + stickVX * maxSpeedPxPerSec * dt).coerceIn(0f, width.toFloat())
+                    cursorY = (cursorY + stickVY * maxSpeedPxPerSec * dt).coerceIn(0f, height.toFloat())
+                    invalidate()
+                }
+            }
+            lastFrameNanos = frameTimeNanos
+            android.view.Choreographer.getInstance().postFrameCallback(this)
+        }
+    }
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        lastFrameNanos = 0L
+        android.view.Choreographer.getInstance().postFrameCallback(frameCb)
+    }
+
+    override fun onDetachedFromWindow() {
+        super.onDetachedFromWindow()
+        stickVX = 0f
+        stickVY = 0f
+        try {
+            android.view.Choreographer.getInstance().removeFrameCallback(frameCb)
+        } catch (_: Exception) {
+        }
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
@@ -134,15 +175,17 @@ class GamepadOverlayView(context: Context) : View(context) {
         if (!isPad) return super.onGenericMotionEvent(event)
         var moved = false
 
-        // Stik kiri = kursor
+        // Stik kiri = kursor (simpan kecepatan; integrasi dilakukan di frame loop)
         val lx = event.getAxisValue(MotionEvent.AXIS_X)
         val ly = event.getAxisValue(MotionEvent.AXIS_Y)
         if (abs(lx) > deadzone || abs(ly) > deadzone) {
-            if (!selectionMode) {
-                cursorX = (cursorX + lx * cursorSpeed).coerceIn(0f, width.toFloat())
-                cursorY = (cursorY + ly * cursorSpeed).coerceIn(0f, height.toFloat())
-                moved = true
-            }
+            stickVX = lx
+            stickVY = ly
+            lastMoveNanos = System.nanoTime()
+            moved = true
+        } else {
+            stickVX = 0f
+            stickVY = 0f
         }
 
         // Stik kanan = scroll vertikal/horizontal

@@ -34,6 +34,7 @@ class GamepadMouseService : AccessibilityService(), GamepadOverlayView.PadAction
     private var screenW = 1080
     private var screenH = 1920
     private var currentForeground: String = ""
+    private var lastScrollAt = 0L
 
     companion object {
         @Volatile
@@ -211,7 +212,25 @@ class GamepadMouseService : AccessibilityService(), GamepadOverlayView.PadAction
     }
 
     override fun onBack() {
-        performGlobalAction(GLOBAL_ACTION_BACK)
+        // Overlay kita adalah jendela aktif/berfokus, sehingga GLOBAL_ACTION_BACK bisa
+        // terserap ke overlay (bukan menavigasi aplikasi di belakangnya). Lepas fokus
+        // sebentar agar "back" benar-benar mengenai aplikasi aktif, lalu pulihkan fokus
+        // supaya gamepad tetap tertangkap.
+        val v = overlay
+        val w = wm
+        val params = v?.layoutParams as? WindowManager.LayoutParams
+        if (v == null || w == null || params == null) {
+            performGlobalAction(GLOBAL_ACTION_BACK)
+            return
+        }
+        params.flags = params.flags or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+        runCatching { w.updateViewLayout(v, params) }
+        v.post {
+            performGlobalAction(GLOBAL_ACTION_BACK)
+            params.flags = params.flags and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE.inv()
+            runCatching { w.updateViewLayout(v, params) }
+            v.requestFocus()
+        }
     }
 
     override fun onRecents() {
@@ -246,6 +265,9 @@ class GamepadMouseService : AccessibilityService(), GamepadOverlayView.PadAction
     override fun onScrollRight(x: Float, y: Float) = swipe(x, y, x + 260f, y)
 
     private fun swipe(fromX: Float, fromY: Float, toX: Float, toY: Float) {
+        val now = System.currentTimeMillis()
+        if (now - lastScrollAt < 150) return
+        lastScrollAt = now
         val p = Path()
         p.moveTo(fromX.coerceIn(0f, screenW.toFloat()), fromY.coerceIn(0f, screenH.toFloat()))
         p.lineTo(toX.coerceIn(0f, screenW.toFloat()), toY.coerceIn(0f, screenH.toFloat()))
