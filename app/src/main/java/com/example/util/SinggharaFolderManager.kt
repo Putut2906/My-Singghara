@@ -589,7 +589,7 @@ object SinggharaFolderManager {
     /**
      * Mengambil file audio azan default dari folder mp3 (My Singghara/Data/mp3).
      * Jika folder kosong, otomatis mengekstrak file dari paket aplikasi (assets/mp3) terlebih dahulu.
-     * Mengutamakan file adzan yang cocok dengan nama sholat (misal: Subuh/Fajr -> fajr_128_44 / Madina-Adzan-Fajr).
+     * Default suara azan: Subuh/Fajr -> fajr_128_44.mp3; semua waktu lain -> adzan_turkey-1.mp3.
      */
     fun getDefaultAzanFile(context: Context? = null, prayerName: String? = null): File? {
         var mp3Files = getAvailableMp3Files()
@@ -600,12 +600,22 @@ object SinggharaFolderManager {
         if (mp3Files.isEmpty()) return null
 
         val pName = prayerName?.lowercase(Locale.getDefault()) ?: ""
-        if (pName.contains("subuh") || pName.contains("fajr")) {
-            val fajrCandidate = mp3Files.firstOrNull {
+        val isSubuh = pName.contains("subuh") || pName.contains("fajr") || pName.contains("shubuh")
+
+        // Default utama: Subuh -> fajr_128_44.mp3; semua waktu lain -> adzan_turkey-1.mp3.
+        // Samakan dengan fallback aset: cocokkan NAMA PERSIS lebih dulu (sebelumnya
+        // "Madina-Adzan-Fajr.mp3" bisa terpilih lebih awal karena urutan sort nama).
+        val preferredName = if (isSubuh) "fajr_128_44.mp3" else "adzan_turkey-1.mp3"
+        mp3Files.firstOrNull { it.name.equals(preferredName, ignoreCase = true) }?.let { return it }
+
+        // Fallback longgar bila file persis belum tersedia.
+        if (isSubuh) {
+            mp3Files.firstOrNull {
                 val n = it.name.lowercase(Locale.getDefault())
                 n.contains("fajr") || n.contains("subuh") || n.contains("shubuh")
-            }
-            if (fajrCandidate != null) return fajrCandidate
+            }?.let { return it }
+        } else {
+            mp3Files.firstOrNull { it.name.lowercase(Locale.getDefault()).contains("turkey") }?.let { return it }
         }
 
         val adzanCandidate = mp3Files.firstOrNull {
